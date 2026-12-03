@@ -133,19 +133,44 @@ export function requireRole(...roles: string[]) {
   };
 }
 
-/** requireAuth + (requireRole ADMIN when DB is configured). In dev demo mode
- *  only authentication is required so the local demo stays usable. */
-export function requireAdmin(req: any, res: any, next: any): void {
+/** requireAuth + ADMIN/SUPERADMIN resolved FROM THE DATABASE when a
+ *  DB is configured (audit Batch 1 / M1). The JWT role claim is a
+ *  snapshot minted at login (7-day default lifetime): a demoted
+ *  admin kept requireAdmin access until the token expired. The role
+ *  is now read fresh via getCallerDbInfo — the same memoized,
+ *  DB-fresh resolution the permission engine uses — so a demotion
+ *  takes effect on the very next request. Fail closed: no caller
+ *  row or a DB error denies (the permission engine's behaviour).
+ *  In dev demo mode (no DB) the token claim is all there is, so it
+ *  is still consulted — production 503s without a DB before these
+ *  routes run, so the claim path never serves production traffic. */
+export async function requireAdmin(req: any, res: any, next: any): Promise<void> {
   if (!req.currentUser) {
     res.status(401).json({ success: false, message: 'Unauthorized. Please log in again.' });
     return;
   }
-  const role = normalizeRole(req.currentUser.role || req.currentUser.roleCode);
-  if (role !== 'ADMIN' && role !== 'SUPERADMIN') {
-    res.status(403).json({ success: false, message: 'You do not have permission to perform this action.' });
+  if (!useDb()) {
+    const role = normalizeRole(req.currentUser.role || req.currentUser.roleCode);
+    if (role !== 'ADMIN' && role !== 'SUPERADMIN') {
+      res.status(403).json({ success: false, message: 'You do not have permission to perform this action.' });
+      return;
+    }
+    next();
     return;
   }
-  next();
+  try {
+    const caller = await getCallerDbInfo(req);
+    const role = normalizeRole(caller?.role_code);
+    if (!caller || (role !== 'ADMIN' && role !== 'SUPERADMIN')) {
+      res.status(403).json({ success: false, message: 'You do not have permission to perform this action.' });
+      return;
+    }
+    next();
+  } catch {
+    // getCallerDbInfo already fails closed (null on DB error); this
+    // is belt-and-braces so the gate can never throw into Express.
+    res.status(403).json({ success: false, message: 'You do not have permission to perform this action.' });
+  }
 }
 
 export function callerIsAdmin(req: any): boolean {
@@ -404,6 +429,40 @@ export function mapUserRow(row: any, managerEmployeeId?: string | null) {
     hierarchyLevel: Number(row.hierarchy_level) > 0 ? Number(row.hierarchy_level) : 0,
     createdDate: row.created_at,
     updatedAt: row.updated_at,
+  };
+}
+
+/**
+ * Roster PII guard (audit Batch 1 / H1). GET /users and GET
+ * /users/:id are requireAuth-only roster reads every picker uses,
+ * but the mapped payload carried every colleague's email, phone,
+ * IDRA FA code, last login and lockout state to ANY logged-in
+ * employee. The full payload now stays with ADMIN/SUPERADMIN
+ * callers (DB role, resolved fresh by getCallerDbInfo) and with
+ * the person themselves; everyone else gets the same rows with
+ * the contact/security fields blanked to the mapper's empty
+ * defaults. Picker fields (id, employeeId, name, designation,
+ * role, department, manager, reportingChain, subordinates,
+ * isActive, …) are untouched. An unresolvable caller strips
+ * everything (fail closed, like the permission engine).
+ */
+export function stripUserPiiForCaller(mappedUser: any, caller: CallerDbInfo | null): any {
+  if (!mappedUser) return mappedUser;
+  const callerRole = normalizeRole(caller?.role_code);
+  if (callerRole === 'ADMIN' || callerRole === 'SUPERADMIN') return mappedUser;
+  const isSelf = Boolean(caller) && (
+    String(mappedUser.id || '') === String(caller!.id || '') ||
+    String(mappedUser.employeeId || '').toUpperCase() === String(caller!.employee_id || '').toUpperCase()
+  );
+  if (isSelf) return mappedUser;
+  return {
+    ...mappedUser,
+    email: '',
+    phone: '',
+    idraFaCode: '',
+    lastLogin: null,
+    failedLoginAttempts: 0,
+    lockedUntil: null,
   };
 }
 

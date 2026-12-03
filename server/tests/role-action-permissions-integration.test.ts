@@ -42,9 +42,15 @@ describe('Role Action Permissions — server persistence & enforcement', () => {
   let employeeRoleId = '';
   let adminRoleId = '';
   let userId = '';
+  let adminUserId = '';
   const permIds: Record<string, string> = {};
 
-  const adminToken = () => signToken({ id: 'admin-uuid', employeeId: 'ADMIN1', role: 'ADMIN', email: 'admin@test.com', name: 'Admin' });
+  // Audit Batch 1 (M1): requireAdmin now resolves the caller's role
+  // from the DB, so the admin token must belong to a REAL admin
+  // account — the old phantom 'admin-uuid' token no longer passes.
+  // The fixture seeds that account below; every assertion is
+  // unchanged (admin still PUTs/GETs the matrix, employee still 403).
+  const adminToken = () => signToken({ id: adminUserId, employeeId: 'ADMIN1', role: 'ADMIN', email: 'admin@test.com', name: 'Admin' });
   const employeeToken = () => signToken({ id: userId, employeeId: 'EMP1', role: 'EMPLOYEE', email: 'emp1@test.com', name: 'Emp' });
 
   function caller(roleCode = 'EMPLOYEE'): CallerDbInfo {
@@ -152,6 +158,15 @@ describe('Role Action Permissions — server persistence & enforcement', () => {
       [employeeRoleId]
     );
     userId = u.rows[0].id;
+
+    // The real admin account behind adminToken (see the note at the
+    // token helper): requireAdmin reads the role from this row.
+    const a = await pool.query(
+      `INSERT INTO users (employee_id, full_name, email, password, role_id, is_active)
+       VALUES ('ADMIN1', 'Admin', 'admin@test.com', 'x', $1, true) RETURNING id`,
+      [adminRoleId]
+    );
+    adminUserId = a.rows[0].id;
 
     app = express();
     app.use(express.json({ limit: '50mb' }));
