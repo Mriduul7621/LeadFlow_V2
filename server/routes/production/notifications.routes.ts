@@ -89,11 +89,19 @@ const NOTIFICATION_SELECT = `
 
 router.get('/notifications/users/:userId', requireAuth, requireSelfOrAdmin('userId'), async (req, res) => {
   if (sendDbUnavailable(res)) return;
+  // Bounded history (audit Batch 1 / M2): notifications are never
+  // pruned, so the bell read must not grow without limit. Default
+  // 100 most recent; ?limit= is honoured up to a 500 cap (junk or
+  // non-positive values fall back to the default). Response shape
+  // unchanged — a plain array, newest first; the client
+  // (notificationService) sorts again and caches what it gets.
+  const rawLimit = Number(req.query?.limit);
+  const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(Math.floor(rawLimit), 500) : 100;
   if (!useDb()) {
     const list = fallbackStore.notifications
       .filter(item => item.userId === req.params.userId)
       .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
-    return sendJson(res, 200, list);
+    return sendJson(res, 200, list.slice(0, limit));
   }
   try {
     const pool = getPool();
@@ -117,8 +125,9 @@ router.get('/notifications/users/:userId', requireAuth, requireSelfOrAdmin('user
     const result = await pool.query(
       `${NOTIFICATION_SELECT}
        WHERE n.recipient_key = $1 OR n.user_id = $2 OR n.user_id = $3
-       ORDER BY n.created_at DESC`,
-      [req.params.userId, uuid || null, empUserId]
+       ORDER BY n.created_at DESC
+       LIMIT $4`,
+      [req.params.userId, uuid || null, empUserId, limit]
     );
     return sendJson(res, 200, result.rows.map(mapNotificationRow));
   } catch (error: any) {

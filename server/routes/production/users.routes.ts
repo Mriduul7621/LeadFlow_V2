@@ -124,6 +124,7 @@ import {
   resolveUserId,
   sendDbUnavailable,
   sendJson,
+  stripUserPiiForCaller,
   summarizeAccessChanges,
   useDb,
   withMembershipDepartments,
@@ -538,12 +539,21 @@ router.get('/users/check-admin', requireAuth, async (_req, res) => {
 router.get('/users', requireAuth, async (req, res) => {
   if (sendDbUnavailable(res)) return;
   if (!useDb()) {
-    const users = fallbackStore.users.map(({ password: _pw, ...safe }) => safe);
+    // Demo mode keeps the same roster PII guard as the DB path:
+    // the caller resolves from fallbackStore (role included), so
+    // a non-admin demo caller still only sees their own contact
+    // fields. Stripped demo rows gain the DB payload's empty
+    // defaults (idraFaCode '', lastLogin null) — additive only.
+    const caller = await getCallerDbInfo(req as any);
+    const users = fallbackStore.users.map(({ password: _pw, ...safe }) => stripUserPiiForCaller(safe, caller));
     return sendJson(res, 200, users);
   }
   try {
     const pool = getPool();
-    const result = await pool.query(`${USER_SELECT} ORDER BY u.created_at DESC`);
+    // Bounded roster read (audit Batch 1 / H1): the list feeds
+    // pickers, so cap it at a constant 1000 rows — ORDER BY
+    // unchanged (newest first), shape unchanged.
+    const result = await pool.query(`${USER_SELECT} ORDER BY u.created_at DESC LIMIT 1000`);
     // One bulk membership query for the whole roster (never N+1): the client
     // needs each person's member departments to mirror the server's scope.
     const memberships = await getMembershipDepartmentMap(pool);
@@ -553,10 +563,12 @@ router.get('/users', requireAuth, async (req, res) => {
     const caller = await getCallerDbInfo(req as any);
     const visibility = await resolveCallerVisibility(caller as any);
     const masked = maskOpenLeadCountsForCaller(withCounts, visibility);
-    return sendJson(res, 200, masked.map(row => mapUserRow(
+    // Roster PII guard (audit Batch 1 / H1): contact/security
+    // fields ride along only for admins and the person themselves.
+    return sendJson(res, 200, masked.map(row => stripUserPiiForCaller(mapUserRow(
       { ...row, department_ids: memberships.get(String(row.id)) || [] },
       row.manager_employee_id
-    )));
+    ), caller)));
   } catch (error: any) {
     return sendJson(res, dbErrorStatus(error), { success: false, message: error?.message || 'User fetch failed' });
   }
@@ -1303,7 +1315,9 @@ router.get('/users/:id', requireAuth, async (req, res) => {
     const user = fallbackStore.users.find(u => u.id === req.params.id || u.employeeId === req.params.id);
     if (!user) return sendJson(res, 404, { success: false, message: 'User not found' });
     const { password: _pw, ...safeUser } = user;
-    return sendJson(res, 200, safeUser);
+    // Same roster PII guard as the list (audit Batch 1 / H1).
+    const caller = await getCallerDbInfo(req as any);
+    return sendJson(res, 200, stripUserPiiForCaller(safeUser, caller));
   }
   try {
     const uuid = asUuid(req.params.id);
@@ -1319,7 +1333,9 @@ router.get('/users/:id', requireAuth, async (req, res) => {
     const caller = await getCallerDbInfo(req as any);
     const visibility = await resolveCallerVisibility(caller as any);
     const [masked] = maskOpenLeadCountsForCaller([withCount || row], visibility);
-    return sendJson(res, 200, mapUserRow(masked || row, row.manager_employee_id));
+    // Roster PII guard (audit Batch 1 / H1): contact/security
+    // fields ride along only for admins and the person themselves.
+    return sendJson(res, 200, stripUserPiiForCaller(mapUserRow(masked || row, row.manager_employee_id), caller));
   } catch (error: any) {
     return sendJson(res, dbErrorStatus(error), { success: false, message: error?.message || 'User fetch failed' });
   }
