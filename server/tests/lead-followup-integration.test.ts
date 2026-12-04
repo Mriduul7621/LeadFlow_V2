@@ -298,7 +298,7 @@ describe('Lead Follow-up / Activity History — Server-authoritative (Step 4A)',
     const lead = await createLeadAs(employeeA, { mobile: '01700001001', customerName: 'FollowUp A' });
     const token = signToken({ id: employeeA.id, employeeId: employeeA.employeeId, role: employeeA.role, email: employeeA.email });
     const res = await request(app).post(`/api/leads/${lead.id}/follow-up`).set('Authorization', `Bearer ${token}`).send({
-      status: 'Contacted',
+      status: 'Contacted', nextFollowUpDate: '2026-12-05T04:00:00.000Z',
       remarks: 'Called, left voicemail',
     });
     assert.equal(res.status, 200, `follow-up should succeed: ${JSON.stringify(res.body)}`);
@@ -310,7 +310,7 @@ describe('Lead Follow-up / Activity History — Server-authoritative (Step 4A)',
   it('B. current_status updates correctly', async () => {
     const lead = await createLeadAs(employeeA, { mobile: '01700001002' });
     const token = signToken({ id: employeeA.id, employeeId: employeeA.employeeId, role: employeeA.role, email: employeeA.email });
-    const res = await request(app).post(`/api/leads/${lead.id}/follow-up`).set('Authorization', `Bearer ${token}`).send({ status: 'Interested', remarks: 'very interested' });
+    const res = await request(app).post(`/api/leads/${lead.id}/follow-up`).set('Authorization', `Bearer ${token}`).send({ status: 'Interested', nextFollowUpDate: '2026-12-05T04:00:00.000Z', remarks: 'very interested' });
     assert.equal(res.status, 200);
     const returnedLead = res.body.data.lead;
     assert.equal(returnedLead.currentStatus, 'Interested');
@@ -322,7 +322,7 @@ describe('Lead Follow-up / Activity History — Server-authoritative (Step 4A)',
   it('C. activity row is created', async () => {
     const lead = await createLeadAs(employeeA, { mobile: '01700001003' });
     const token = signToken({ id: employeeA.id, employeeId: employeeA.employeeId, role: employeeA.role, email: employeeA.email });
-    await request(app).post(`/api/leads/${lead.id}/follow-up`).set('Authorization', `Bearer ${token}`).send({ status: 'Busy', remarks: 'busy' });
+    await request(app).post(`/api/leads/${lead.id}/follow-up`).set('Authorization', `Bearer ${token}`).send({ status: 'Busy', nextFollowUpDate: '2026-12-05T04:00:00.000Z', remarks: 'busy' });
     const leadRow: any = await pool.query(`SELECT id FROM leads WHERE lead_code = $1`, [lead.id]);
     const dbId = leadRow.rows[0].id;
     const acts: any = await pool.query(`SELECT * FROM lead_activities WHERE lead_id = $1`, [dbId]);
@@ -334,7 +334,7 @@ describe('Lead Follow-up / Activity History — Server-authoritative (Step 4A)',
   it('D. actor comes from authenticated caller', async () => {
     const lead = await createLeadAs(employeeA, { mobile: '01700001004' });
     const token = signToken({ id: employeeA.id, employeeId: employeeA.employeeId, role: employeeA.role, email: employeeA.email });
-    const res = await request(app).post(`/api/leads/${lead.id}/follow-up`).set('Authorization', `Bearer ${token}`).send({ status: 'Contacted', remarks: 'hi' });
+    const res = await request(app).post(`/api/leads/${lead.id}/follow-up`).set('Authorization', `Bearer ${token}`).send({ status: 'Contacted', nextFollowUpDate: '2026-12-05T04:00:00.000Z', remarks: 'hi' });
     assert.equal(res.status, 200);
     const activity = res.body.data.activity;
     // created_by should be employeeA's uuid, not spoofed
@@ -354,7 +354,7 @@ describe('Lead Follow-up / Activity History — Server-authoritative (Step 4A)',
     const beforeLen = (typeof before.rows[0].status_history === 'string' ? JSON.parse(before.rows[0].status_history) : before.rows[0].status_history).length;
 
     const res = await request(app).post(`/api/leads/${lead.id}/follow-up`).set('Authorization', `Bearer ${token}`).send({
-      status: 'Contacted',
+      status: 'Contacted', nextFollowUpDate: '2026-12-05T04:00:00.000Z',
       remarks: 'spoof test',
       changedBy: 'HACKER',
       updatedBy: 'HACKER',
@@ -385,7 +385,7 @@ describe('Lead Follow-up / Activity History — Server-authoritative (Step 4A)',
     const lead = await createLeadAs(employeeA, { mobile: '01700001006' });
     const token = signToken({ id: employeeA.id, employeeId: employeeA.employeeId, role: employeeA.role, email: employeeA.email });
     const before = Date.now();
-    const res = await request(app).post(`/api/leads/${lead.id}/follow-up`).set('Authorization', `Bearer ${token}`).send({ status: 'Contacted', remarks: 'time test', date: '2000-01-01T00:00:00.000Z' });
+    const res = await request(app).post(`/api/leads/${lead.id}/follow-up`).set('Authorization', `Bearer ${token}`).send({ status: 'Contacted', nextFollowUpDate: '2026-12-05T04:00:00.000Z', remarks: 'time test', date: '2000-01-01T00:00:00.000Z' });
     const after = Date.now();
     assert.equal(res.status, 200);
     const activity = res.body.data.activity;
@@ -416,7 +416,7 @@ describe('Lead Follow-up / Activity History — Server-authoritative (Step 4A)',
   it('H. remarks persist', async () => {
     const lead = await createLeadAs(employeeA, { mobile: '01700001008' });
     const token = signToken({ id: employeeA.id, employeeId: employeeA.employeeId, role: employeeA.role, email: employeeA.email });
-    const res = await request(app).post(`/api/leads/${lead.id}/follow-up`).set('Authorization', `Bearer ${token}`).send({ status: 'Contacted', remarks: 'UniqueRemark123' });
+    const res = await request(app).post(`/api/leads/${lead.id}/follow-up`).set('Authorization', `Bearer ${token}`).send({ status: 'Contacted', nextFollowUpDate: '2026-12-05T04:00:00.000Z', remarks: 'UniqueRemark123' });
     assert.equal(res.status, 200);
     assert.equal(res.body.data.activity.remarks, 'UniqueRemark123');
     const pgLead: any = await pool.query(`SELECT notes FROM leads WHERE lead_code = $1`, [lead.id]);
@@ -439,7 +439,7 @@ describe('Lead Follow-up / Activity History — Server-authoritative (Step 4A)',
     assert.ok(activity.meetingAt || activity.meetingDate);
     // Also nextCallDate? test separate
     const nextCallDate = new Date(Date.now() + 86400000).toISOString();
-    const res2 = await request(app).post(`/api/leads/${lead.id}/follow-up`).set('Authorization', `Bearer ${token}`).send({ status: 'Contacted', remarks: 'call', nextCallDate });
+    const res2 = await request(app).post(`/api/leads/${lead.id}/follow-up`).set('Authorization', `Bearer ${token}`).send({ status: 'Contacted', nextFollowUpDate: '2026-12-05T04:00:00.000Z', remarks: 'call', nextCallDate });
     assert.equal(res2.status, 200);
     const pgLead2: any = await pool.query(`SELECT custom_fields FROM leads WHERE lead_code = $1`, [lead.id]);
     const cf2 = typeof pgLead2.rows[0].custom_fields === 'string' ? JSON.parse(pgLead2.rows[0].custom_fields) : pgLead2.rows[0].custom_fields;
@@ -449,7 +449,7 @@ describe('Lead Follow-up / Activity History — Server-authoritative (Step 4A)',
   it('J. NCP fields persist where supported', async () => {
     const lead = await createLeadAs(employeeA, { mobile: '01700001010' });
     const token = signToken({ id: employeeA.id, employeeId: employeeA.employeeId, role: employeeA.role, email: employeeA.email });
-    const res = await request(app).post(`/api/leads/${lead.id}/follow-up`).set('Authorization', `Bearer ${token}`).send({ status: 'Interested', remarks: 'ncp', collectedNCP: 1234, projectedNCP: 5678, sumAssured: 99999, productName: 'TestProduct' });
+    const res = await request(app).post(`/api/leads/${lead.id}/follow-up`).set('Authorization', `Bearer ${token}`).send({ status: 'Interested', nextFollowUpDate: '2026-12-05T04:00:00.000Z', remarks: 'ncp', collectedNCP: 1234, projectedNCP: 5678, sumAssured: 99999, productName: 'TestProduct' });
     assert.equal(res.status, 200);
     const pgLead: any = await pool.query(`SELECT expected_premium, expected_value, custom_fields FROM leads WHERE lead_code = $1`, [lead.id]);
     assert.equal(Number(pgLead.rows[0].expected_premium), 5678);
@@ -478,7 +478,7 @@ describe('Lead Follow-up / Activity History — Server-authoritative (Step 4A)',
   it('L. unauthorized/invisible user cannot update', async () => {
     const lead = await createLeadAs(employeeA, { mobile: '01700001012' });
     const tokenB = signToken({ id: employeeB.id, employeeId: employeeB.employeeId, role: employeeB.role, email: employeeB.email });
-    const res = await request(app).post(`/api/leads/${lead.id}/follow-up`).set('Authorization', `Bearer ${tokenB}`).send({ status: 'Contacted', remarks: 'hacker' });
+    const res = await request(app).post(`/api/leads/${lead.id}/follow-up`).set('Authorization', `Bearer ${tokenB}`).send({ status: 'Contacted', nextFollowUpDate: '2026-12-05T04:00:00.000Z', remarks: 'hacker' });
     // Should be forbidden (403) or not found (404) — both indicate invisible
     assert.ok(res.status === 403 || res.status === 404, `expected 403/404 got ${res.status} ${JSON.stringify(res.body)}`);
     const pgLead: any = await pool.query(`SELECT current_status FROM leads WHERE lead_code = $1`, [lead.id]);
@@ -500,7 +500,7 @@ describe('Lead Follow-up / Activity History — Server-authoritative (Step 4A)',
     const leadRowInsert: any = await pool.query(`INSERT INTO leads (lead_code, customer_name, mobile, assigned_to, created_by, updated_by, current_status) VALUES ($1, $2, $3, $4, $4, $4, 'New') RETURNING lead_code`, [`perm_${Date.now()}`, 'Perm Test', '01700001014', employeeA.id]);
     const leadCode = leadRowInsert.rows[0].lead_code;
     const tokenA = signToken({ id: employeeA.id, employeeId: employeeA.employeeId, role: employeeA.role, email: employeeA.email });
-    const res = await request(app).post(`/api/leads/${leadCode}/follow-up`).set('Authorization', `Bearer ${tokenA}`).send({ status: 'Contacted', remarks: 'perm test' });
+    const res = await request(app).post(`/api/leads/${leadCode}/follow-up`).set('Authorization', `Bearer ${tokenA}`).send({ status: 'Contacted', nextFollowUpDate: '2026-12-05T04:00:00.000Z', remarks: 'perm test' });
     assert.equal(res.status, 403, `expected 403 for missing permission got ${res.status} ${JSON.stringify(res.body)}`);
     // Restore permission for subsequent tests
     await pool.query(`INSERT INTO role_permissions (role_id, permission_id, is_allowed) VALUES ($1, $2, true) ON CONFLICT DO NOTHING`, [employeeRoleId, permIds['leads.edit']]);
@@ -514,7 +514,7 @@ describe('Lead Follow-up / Activity History — Server-authoritative (Step 4A)',
     // Soft delete via admin delete endpoint
     await request(app).delete(`/api/leads/${lead.id}`).set('Authorization', `Bearer ${tokenAdmin}`);
     const tokenA = signToken({ id: employeeA.id, employeeId: employeeA.employeeId, role: employeeA.role, email: employeeA.email });
-    const res = await request(app).post(`/api/leads/${lead.id}/follow-up`).set('Authorization', `Bearer ${tokenA}`).send({ status: 'Contacted', remarks: 'deleted' });
+    const res = await request(app).post(`/api/leads/${lead.id}/follow-up`).set('Authorization', `Bearer ${tokenA}`).send({ status: 'Contacted', nextFollowUpDate: '2026-12-05T04:00:00.000Z', remarks: 'deleted' });
     assert.equal(res.status, 404);
     // Verify no activity
     const leadIdRow: any = await pool.query(`SELECT id FROM leads WHERE lead_code = $1`, [lead.id]);
@@ -529,7 +529,7 @@ describe('Lead Follow-up / Activity History — Server-authoritative (Step 4A)',
     const token = signToken({ id: employeeA.id, employeeId: employeeA.employeeId, role: employeeA.role, email: employeeA.email });
     // Simulate DB failure by dropping the activities table
     await pool.query(`DROP TABLE lead_activities`);
-    const res = await request(app).post(`/api/leads/${lead.id}/follow-up`).set('Authorization', `Bearer ${token}`).send({ status: 'Contacted', remarks: 'should rollback' });
+    const res = await request(app).post(`/api/leads/${lead.id}/follow-up`).set('Authorization', `Bearer ${token}`).send({ status: 'Contacted', nextFollowUpDate: '2026-12-05T04:00:00.000Z', remarks: 'should rollback' });
     // Should be 500 error
     assert.ok(res.status === 500 || res.status === 503, `expected DB failure 500 got ${res.status}`);
     // Verify lead was NOT updated (rollback)
@@ -561,9 +561,9 @@ describe('Lead Follow-up / Activity History — Server-authoritative (Step 4A)',
   it('P. concurrent/sequential follow-ups append; previous activity is not lost', async () => {
     const lead = await createLeadAs(employeeA, { mobile: '01700001017' });
     const token = signToken({ id: employeeA.id, employeeId: employeeA.employeeId, role: employeeA.role, email: employeeA.email });
-    const res1 = await request(app).post(`/api/leads/${lead.id}/follow-up`).set('Authorization', `Bearer ${token}`).send({ status: 'Contacted', remarks: 'first' });
+    const res1 = await request(app).post(`/api/leads/${lead.id}/follow-up`).set('Authorization', `Bearer ${token}`).send({ status: 'Contacted', nextFollowUpDate: '2026-12-05T04:00:00.000Z', remarks: 'first' });
     assert.equal(res1.status, 200);
-    const res2 = await request(app).post(`/api/leads/${lead.id}/follow-up`).set('Authorization', `Bearer ${token}`).send({ status: 'Interested', remarks: 'second' });
+    const res2 = await request(app).post(`/api/leads/${lead.id}/follow-up`).set('Authorization', `Bearer ${token}`).send({ status: 'Interested', nextFollowUpDate: '2026-12-05T04:00:00.000Z', remarks: 'second' });
     assert.equal(res2.status, 200);
 
     const leadRow: any = await pool.query(`SELECT id, status_history FROM leads WHERE lead_code = $1`, [lead.id]);
@@ -583,9 +583,9 @@ describe('Lead Follow-up / Activity History — Server-authoritative (Step 4A)',
     const lead = await createLeadAs(employeeA, { mobile: '01700001018' });
     // Also add a first follow-up to have history
     const token = signToken({ id: employeeA.id, employeeId: employeeA.employeeId, role: employeeA.role, email: employeeA.email });
-    await request(app).post(`/api/leads/${lead.id}/follow-up`).set('Authorization', `Bearer ${token}`).send({ status: 'Contacted', remarks: 'first without history' });
+    await request(app).post(`/api/leads/${lead.id}/follow-up`).set('Authorization', `Bearer ${token}`).send({ status: 'Contacted', nextFollowUpDate: '2026-12-05T04:00:00.000Z', remarks: 'first without history' });
     // Second follow-up without sending any history array (just business fields)
-    const res = await request(app).post(`/api/leads/${lead.id}/follow-up`).set('Authorization', `Bearer ${token}`).send({ status: 'Interested', remarks: 'second without history' });
+    const res = await request(app).post(`/api/leads/${lead.id}/follow-up`).set('Authorization', `Bearer ${token}`).send({ status: 'Interested', nextFollowUpDate: '2026-12-05T04:00:00.000Z', remarks: 'second without history' });
     assert.equal(res.status, 200);
     // Should succeed and have 2 activities total
     const leadRow: any = await pool.query(`SELECT id FROM leads WHERE lead_code = $1`, [lead.id]);
@@ -657,7 +657,7 @@ describe('Lead Follow-up / Activity History — Server-authoritative (Step 4A)',
     const token = signToken({ id: employeeA.id, employeeId: employeeA.employeeId, role: employeeA.role, email: employeeA.email });
     // Cause DB failure again by dropping table
     await pool.query(`DROP TABLE lead_activities`);
-    const res = await request(app).post(`/api/leads/${lead.id}/follow-up`).set('Authorization', `Bearer ${token}`).send({ status: 'Contacted', remarks: 'db fail local fallback test' });
+    const res = await request(app).post(`/api/leads/${lead.id}/follow-up`).set('Authorization', `Bearer ${token}`).send({ status: 'Contacted', nextFollowUpDate: '2026-12-05T04:00:00.000Z', remarks: 'db fail local fallback test' });
     assert.ok(res.status >= 500, `expected 500 on DB failure got ${res.status}`);
     assert.equal(res.body.success, false);
     // Verify no success was reported and lead not updated
@@ -699,7 +699,7 @@ describe('Lead Follow-up / Activity History — Server-authoritative (Step 4A)',
     assert.equal(beforeActs.rows.length, 0);
 
     const token = signToken({ id: employeeA.id, employeeId: employeeA.employeeId, role: employeeA.role, email: employeeA.email });
-    const res = await request(app).post(`/api/leads/${leadCode}/follow-up`).set('Authorization', `Bearer ${token}`).send({ status: 'Contacted', remarks: 'first new activity after legacy import' });
+    const res = await request(app).post(`/api/leads/${leadCode}/follow-up`).set('Authorization', `Bearer ${token}`).send({ status: 'Contacted', nextFollowUpDate: '2026-12-05T04:00:00.000Z', remarks: 'first new activity after legacy import' });
     assert.equal(res.status, 200);
     assert.equal(res.body.data.lead.currentStatus, 'Contacted');
     const afterActs: any = await pool.query(`SELECT * FROM lead_activities WHERE lead_id = $1`, [leadRow.rows[0].id]);
@@ -719,9 +719,9 @@ describe('Lead Follow-up / Activity History — Server-authoritative (Step 4A)',
     assert.equal(emptyRes.status, 200);
     assert.equal(emptyRes.body.length, 0);
 
-    await request(app).post(`/api/leads/${lead.id}/follow-up`).set('Authorization', `Bearer ${token}`).send({ status: 'Contacted', remarks: 'act1' });
+    await request(app).post(`/api/leads/${lead.id}/follow-up`).set('Authorization', `Bearer ${token}`).send({ status: 'Contacted', nextFollowUpDate: '2026-12-05T04:00:00.000Z', remarks: 'act1' });
     await new Promise(r => setTimeout(r, 10));
-    await request(app).post(`/api/leads/${lead.id}/follow-up`).set('Authorization', `Bearer ${token}`).send({ status: 'Interested', remarks: 'act2' });
+    await request(app).post(`/api/leads/${lead.id}/follow-up`).set('Authorization', `Bearer ${token}`).send({ status: 'Interested', nextFollowUpDate: '2026-12-05T04:00:00.000Z', remarks: 'act2' });
 
     const actsRes = await request(app).get(`/api/leads/${lead.id}/activities`).set('Authorization', `Bearer ${token}`);
     assert.equal(actsRes.status, 200);
@@ -738,7 +738,7 @@ describe('Lead Follow-up / Activity History — Server-authoritative (Step 4A)',
   it('W. Actor display regression: server activity returns EMPA as actorEmployeeId and Lead360 prefers it over UUID', async () => {
     const lead = await createLeadAs(employeeA, { mobile: '01700009910', customerName: 'Actor Regression Prospect' });
     const token = signToken({ id: employeeA.id, employeeId: employeeA.employeeId, role: employeeA.role, email: employeeA.email });
-    const res = await request(app).post(`/api/leads/${lead.id}/follow-up`).set('Authorization', `Bearer ${token}`).send({ status: 'Contacted', remarks: 'actor regression' });
+    const res = await request(app).post(`/api/leads/${lead.id}/follow-up`).set('Authorization', `Bearer ${token}`).send({ status: 'Contacted', nextFollowUpDate: '2026-12-05T04:00:00.000Z', remarks: 'actor regression' });
     assert.equal(res.status, 200);
     const activity = res.body.data.activity;
     // Server-authoritative: createdBy is UUID, but human identifier is actorEmployeeId
@@ -798,7 +798,7 @@ describe('Lead Follow-up / Activity History — Server-authoritative (Step 4A)',
     const token = signToken({ id: employeeA.id, employeeId: employeeA.employeeId, role: employeeA.role, email: employeeA.email });
 
     // Follow-up BEFORE the 037 fix should fail (column does not exist)
-    const before = await request(app).post(`/api/leads/${lead.id}/follow-up`).set('Authorization', `Bearer ${token}`).send({ status: 'Contacted', remarks: 'before migration' });
+    const before = await request(app).post(`/api/leads/${lead.id}/follow-up`).set('Authorization', `Bearer ${token}`).send({ status: 'Contacted', nextFollowUpDate: '2026-12-05T04:00:00.000Z', remarks: 'before migration' });
     assert.ok(before.status === 500 || before.status === 503, `before migration follow-up should fail with 500 due to missing column, got ${before.status} ${JSON.stringify(before.body)}`);
 
     // Apply the idempotent fix that 037 performs (simulating upgrade)
@@ -811,7 +811,7 @@ describe('Lead Follow-up / Activity History — Server-authoritative (Step 4A)',
     assert.ok(afterCheck.rows[0] !== undefined, 'follow_up_count column should exist after migration');
 
     // Follow-up AFTER migration must succeed and increment counter
-    const after = await request(app).post(`/api/leads/${lead.id}/follow-up`).set('Authorization', `Bearer ${token}`).send({ status: 'Contacted', remarks: 'after migration' });
+    const after = await request(app).post(`/api/leads/${lead.id}/follow-up`).set('Authorization', `Bearer ${token}`).send({ status: 'Contacted', nextFollowUpDate: '2026-12-05T04:00:00.000Z', remarks: 'after migration' });
     assert.equal(after.status, 200, `after migration follow-up should succeed: ${JSON.stringify(after.body)}`);
     assert.equal(after.body.data.activity.actorEmployeeId, employeeA.employeeId);
 
@@ -820,7 +820,7 @@ describe('Lead Follow-up / Activity History — Server-authoritative (Step 4A)',
     assert.ok(Number(pgLead.rows[0].follow_up_count) >= 1, `follow_up_count should be >=1 after migration, got ${pgLead.rows[0].follow_up_count}`);
 
     // Second follow-up should increment again without duplicating failure
-    const second = await request(app).post(`/api/leads/${lead.id}/follow-up`).set('Authorization', `Bearer ${token}`).send({ status: 'Interested', remarks: 'second after migration' });
+    const second = await request(app).post(`/api/leads/${lead.id}/follow-up`).set('Authorization', `Bearer ${token}`).send({ status: 'Interested', nextFollowUpDate: '2026-12-05T04:00:00.000Z', remarks: 'second after migration' });
     assert.equal(second.status, 200);
     const pgLead2: any = await pool.query(`SELECT follow_up_count FROM leads WHERE lead_code = $1`, [lead.id]);
     assert.ok(Number(pgLead2.rows[0].follow_up_count) >= 2, `follow_up_count should increment to >=2, got ${pgLead2.rows[0].follow_up_count}`);
@@ -845,7 +845,7 @@ describe('Lead Follow-up / Activity History — Server-authoritative (Step 4A)',
     // Verify follow-up still works
     const lead = await createLeadAs(employeeA, { mobile: '01700009913' });
     const token = signToken({ id: employeeA.id, employeeId: employeeA.employeeId, role: employeeA.role, email: employeeA.email });
-    const res = await request(app).post(`/api/leads/${lead.id}/follow-up`).set('Authorization', `Bearer ${token}`).send({ status: 'Busy', remarks: 'idempotency check' });
+    const res = await request(app).post(`/api/leads/${lead.id}/follow-up`).set('Authorization', `Bearer ${token}`).send({ status: 'Busy', nextFollowUpDate: '2026-12-05T04:00:00.000Z', remarks: 'idempotency check' });
     assert.equal(res.status, 200);
   });
 
@@ -880,17 +880,18 @@ describe('Lead Follow-up / Activity History — Server-authoritative (Step 4A)',
     assert.equal(good.status, 200, JSON.stringify(good.body));
   });
 
-  it('Z3. Proposal Sent demands product + sum assured + projected FYCP', async () => {
+  it('Z3. Proposal Sent demands product + sum assured + projected FYCP + chase date', async () => {
     const lead = await createLeadAs(employeeA, { mobile: '01700009922' });
     const token = signToken({ id: employeeA.id, employeeId: employeeA.employeeId, role: employeeA.role, email: employeeA.email });
     const bad = await request(app).post(`/api/leads/${lead.id}/follow-up`).set('Authorization', `Bearer ${token}`).send({ status: 'Proposal Sent', remarks: 'forgot the numbers' });
     assert.equal(bad.status, 400, JSON.stringify(bad.body));
-    assert.deepEqual((bad.body.errors || []).map((e: any) => e.field), ['productName', 'sumAssured', 'projectedNCP'], JSON.stringify(bad.body));
+    // Must Batch A: the chase date joined the money fields.
+    assert.deepEqual((bad.body.errors || []).map((e: any) => e.field), ['productName', 'sumAssured', 'projectedNCP', 'nextFollowUpDate'], JSON.stringify(bad.body));
     // zero is NOT a premium: "0" used to pass the client-side non-empty check
     const zero = await request(app).post(`/api/leads/${lead.id}/follow-up`).set('Authorization', `Bearer ${token}`).send({ status: 'Proposal Sent', productName: 'SCEP', sumAssured: 0, projectedNCP: 0 });
     assert.equal(zero.status, 400, JSON.stringify(zero.body));
     assert.match(String(zero.body.message), /greater than zero/i);
-    const good = await request(app).post(`/api/leads/${lead.id}/follow-up`).set('Authorization', `Bearer ${token}`).send({ status: 'Proposal Sent', productName: 'SCEP', sumAssured: 500000, projectedNCP: 25000 });
+    const good = await request(app).post(`/api/leads/${lead.id}/follow-up`).set('Authorization', `Bearer ${token}`).send({ status: 'Proposal Sent', productName: 'SCEP', sumAssured: 500000, projectedNCP: 25000, nextFollowUpDate: '2026-12-05T04:00:00.000Z' });
     assert.equal(good.status, 200, JSON.stringify(good.body));
   });
 
@@ -934,13 +935,18 @@ describe('Lead Follow-up / Activity History — Server-authoritative (Step 4A)',
     const missing = await request(app).post(`/api/leads/${lead.id}/follow-up`).set('Authorization', `Bearer ${token}`).send({ status: 'Interested', nextAction: 'Need Follow-Up', remarks: 'call back' });
     assert.equal(missing.status, 400, `the resolved status (Follow-up Set) still needs its date: ${JSON.stringify(missing.body)}`);
     assert.equal(missing.body.errors[0].field, 'nextFollowUpDate');
-    const okRes = await request(app).post(`/api/leads/${lead.id}/follow-up`).set('Authorization', `Bearer ${token}`).send({ status: 'Interested', nextAction: 'Proposal Sent', remarks: 'quote sent', productName: 'SCEP', sumAssured: 400000, projectedNCP: 20000 });
+    const okRes = await request(app).post(`/api/leads/${lead.id}/follow-up`).set('Authorization', `Bearer ${token}`).send({ status: 'Interested', nextFollowUpDate: '2026-12-05T04:00:00.000Z', nextAction: 'Proposal Sent', remarks: 'quote sent', productName: 'SCEP', sumAssured: 400000, projectedNCP: 20000 });
     assert.equal(okRes.status, 200, JSON.stringify(okRes.body));
     const row: any = await pool.query(`SELECT current_status FROM leads WHERE lead_code = $1`, [lead.id]);
     assert.equal(row.rows[0].current_status, 'Proposal Sent', 'the next action decides the persisted status');
-    // …and a bare Interested (no next action) keeps working: it is a real state.
+    // Must Batch A: a bare Interested (no next action) now needs its
+    // own next-follow-up date too — without one it is refused; with
+    // one it persists as Interested itself (a real state).
     const lead2 = await createLeadAs(employeeA, { mobile: '01700009927' });
-    const bare = await request(app).post(`/api/leads/${lead2.id}/follow-up`).set('Authorization', `Bearer ${token}`).send({ status: 'Interested', remarks: 'interested, details later' });
+    const bareNoDate = await request(app).post(`/api/leads/${lead2.id}/follow-up`).set('Authorization', `Bearer ${token}`).send({ status: 'Interested', remarks: 'interested, details later' });
+    assert.equal(bareNoDate.status, 400, `bare Interested without a next date is refused: ${JSON.stringify(bareNoDate.body)}`);
+    assert.equal(bareNoDate.body.errors[0].field, 'nextFollowUpDate');
+    const bare = await request(app).post(`/api/leads/${lead2.id}/follow-up`).set('Authorization', `Bearer ${token}`).send({ status: 'Interested', nextFollowUpDate: '2026-12-05T04:00:00.000Z', remarks: 'interested, details later' });
     assert.equal(bare.status, 200, JSON.stringify(bare.body));
     const row2: any = await pool.query(`SELECT current_status FROM leads WHERE lead_code = $1`, [lead2.id]);
     assert.equal(row2.rows[0].current_status, 'Interested');

@@ -448,9 +448,12 @@ describe('DZ-6 — Stage rules & terminal unification', () => {
       assert.equal(gone.rows[0].exists, false);
       assert.equal((await optionMeta('Converted')).isTerminal, true, 'the flag backfill is data repair — kept');
       // With no stored rows the effective rules are the code defaults.
+      // Must Batch A (2026-12-04): the code table now covers all 12
+      // statuses (every non-terminal status carries its next-action
+      // date requirement), so the fallback is 12, not 5.
       const effective = await getEffectiveStageRules();
-      assert.equal(effective.length, 5);
-      assert.deepEqual(effective.map(r => r.status).sort(), ['Converted', 'Follow-up Set', 'Meeting Fixed', 'Not Interested', 'Proposal Sent']);
+      assert.equal(effective.length, 12);
+      assert.deepEqual(effective.map(r => r.status).sort(), ['Busy', 'Contacted', 'Converted', 'Follow-up Set', 'Interested', 'Meeting Completed', 'Meeting Fixed', 'New', 'No Response', 'Not Interested', 'Pipeline Locked', 'Proposal Sent']);
       // Restore for the rest of the suite.
       await migrate060();
       const back: any = await pool.query(`SELECT COUNT(*)::int AS n FROM lead_stage_rules`);
@@ -469,7 +472,10 @@ describe('DZ-6 — Stage rules & terminal unification', () => {
       const data = res.body.data;
       assert.equal(data.version, 0, 'nothing saved yet');
       assert.equal(data.rules.length, 5);
-      assert.equal(data.defaults.length, 5);
+      // Must Batch A (2026-12-04): the code defaults now cover all
+      // 12 statuses; the STORED set in this suite is still 060's 5
+      // (067 is pinned in must-batch-a-discipline.test.ts).
+      assert.equal(data.defaults.length, 12);
       assert.ok(data.fieldVocabulary.some((f: any) => f.field === 'lossReason'));
       assert.ok(data.fieldVocabulary.some((f: any) => f.field === 'collectedNCP' && f.numeric && f.positive));
       assert.equal(data.statusOptions.length, 12, 'all dictionary entries listed');

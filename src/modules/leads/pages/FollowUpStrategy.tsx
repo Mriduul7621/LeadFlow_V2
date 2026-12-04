@@ -22,15 +22,16 @@ import {
 import type { DropdownOption, Lead } from '../../shared/types';
 import type { TeamOverviewPerson } from '../../team/services/teamOverviewService';
 
-type Bucket = 'overdue' | 'today' | 'upcoming';
+type Bucket = 'overdue' | 'today' | 'upcoming' | 'noaction';
 
 const isValidBucket = (value: string | null): value is Bucket =>
-  value === 'overdue' || value === 'today' || value === 'upcoming';
+  value === 'overdue' || value === 'today' || value === 'upcoming' || value === 'noaction';
 
 const BUCKET_HEADINGS: Record<Bucket, string> = {
   overdue: 'Overdue follow-ups',
   today: "Today's follow-ups",
   upcoming: 'Upcoming follow-ups',
+  noaction: 'No next action',
 };
 
 /**
@@ -66,13 +67,17 @@ const BUCKET_HEADINGS: Record<Bucket, string> = {
  * visible non-terminal leads via the existing lead update (the
  * note is appended to the lead's notes, never overwriting them).
  *
- * The Overdue / Today / Upcoming tabs and the ?bucket= deep-link
- * contract stay exactly as they were — the dashboards link here.
+ * The Overdue / Today / Upcoming / No next action tabs and the
+ * ?bucket= deep-link contract stay exactly as they were — the
+ * dashboards link here. (Must Batch A, 2026-12-04: the fourth tab,
+ * "No next action", lists non-terminal leads with no next-follow-up
+ * date — the dark leads the dated buckets could never show. Its
+ * count is the server's true total, like every other tab's.)
  *
- * Follow-up Monitor (2026-11-20, Mahadi): the TL/Manager/Admin
- * sidebar label is "Follow-up Monitor" (the page H1 stays
- * "Follow-up Queue" per the demo). The KPI cards stay team-wide
- * for every role. The LIST differs by role:
+ * Label (2026-12-04, Mahadi): the sidebar label is "Follow-up
+ * Queue" for every role — the old TL/Manager/Admin "Follow-up
+ * Monitor" sidebar label is unified to the page H1. The KPI cards
+ * stay team-wide for every role. The LIST differs by role:
  *   Agent   — own follow-ups (server scope), unchanged.
  *   TL      — full-team data, with a Team / Self toggle on the
  *             LIST only (Self loads a second queue result with
@@ -121,9 +126,11 @@ const ChecklistRow: FC<ChecklistRowProps> = ({ item, done, onComplete }) => {
         <small>{overdueLabel}{item.currentStatus} · {assignee}</small>
       </button>
       <span className="ep-checklist-time">
-        {item.dueState === 'overdue'
-          ? formatDhakaShort(item.nextFollowUpAt)
-          : formatDhakaTime(item.nextFollowUpAt)}
+        {item.dueState === 'noaction' || !item.nextFollowUpAt
+          ? 'No next date'
+          : item.dueState === 'overdue'
+            ? formatDhakaShort(item.nextFollowUpAt)
+            : formatDhakaTime(item.nextFollowUpAt)}
       </span>
       <Link
         className="ep-checklist-update"
@@ -186,7 +193,7 @@ export default function FollowUpStrategy() {
   const [addBusy, setAddBusy] = useState(false);
 
   // Keep the selected bucket in the URL so dashboard deep links
-  // (/follow-up?bucket=overdue|today|upcoming) open the right tab, and the
+  // (/follow-up?bucket=overdue|today|upcoming|noaction) open the right tab, and the
   // browser back/forward buttons still work.
   const selectBucket = (bucket: Bucket) => {
     setActive(bucket);
@@ -257,7 +264,7 @@ export default function FollowUpStrategy() {
     })();
   }, [loadLeads]);
 
-  const counts = data?.counts || { overdue: 0, today: 0, upcoming: 0, all: 0 };
+  const counts = data?.counts || { overdue: 0, today: 0, upcoming: 0, noaction: 0, all: 0 };
   const self = useMemo(
     () => (callerTeam.overview ? getSelfPerson(callerTeam.overview.people) : undefined),
     [callerTeam.overview],
@@ -345,6 +352,7 @@ export default function FollowUpStrategy() {
     { id: 'overdue', label: 'Overdue', icon: AlertTriangle, count: counts.overdue },
     { id: 'today', label: 'Due Today', icon: Clock, count: counts.today },
     { id: 'upcoming', label: 'Upcoming', icon: Calendar, count: counts.upcoming },
+    { id: 'noaction', label: 'No next action', icon: AlertTriangle, count: counts.noaction },
   ];
 
   const openOutcome = (item: FollowUpQueueItem) => {
@@ -427,6 +435,15 @@ export default function FollowUpStrategy() {
 
   const listLoading = displayRole === 'teamLead' && listScope === 'self' ? selfLoading : loading;
 
+  // Honest truncation (Must Batch A, 2026-12-04): the queue loads
+  // one server page (limit 100); when the bucket holds more, say
+  // so instead of silently capping the list. The tab/KPI counts
+  // were always the true server totals — only the LIST was capped.
+  const activeResult = displayRole === 'teamLead' && listScope === 'self' ? selfData : data;
+  const pageTotal = activeResult?.pagination?.total ?? 0;
+  const pageLimit = activeResult?.pagination?.limit ?? 100;
+  const listTruncated = pageTotal > pageLimit;
+
   const toggleTlGroup = (employeeId: string) => {
     setExpandedTls(prev => {
       const next = new Set(prev);
@@ -489,7 +506,7 @@ export default function FollowUpStrategy() {
         )}
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3" style={{ marginBottom: 18 }}>
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3" style={{ marginBottom: 18 }}>
         {tabs.map(tab => (
           <button
             key={tab.id}
@@ -534,6 +551,12 @@ export default function FollowUpStrategy() {
             {listScope === 'team' ? 'Your whole team\u2019s follow-ups' : 'Only your own follow-ups'}
           </span>
         </div>
+      )}
+
+      {listTruncated && !listLoading && (
+        <p className="ep-muted" role="status" style={{ marginBottom: 12 }}>
+          Showing the first {pageLimit} of {pageTotal} follow-ups — work through these and refresh to see the rest.
+        </p>
       )}
 
       {listLoading ? (

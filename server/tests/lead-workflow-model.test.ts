@@ -61,13 +61,12 @@ describe('Lead workflow model', () => {
     // label is "Team Overview" (TL/Manager/Admin) / "My Work"
     // (Agent) — no plain "Overview" anymore; "Daily Workbench"
     // left the sidebar (route stays live, asserted below); the
-    // /follow-up page is "Follow-up Monitor" for TL/Manager/Admin
-    // and "Follow-up Queue" for Agent; /leads is "Team Leads"
+    // /follow-up page is "Follow-up Queue" for every role (Must
+    // Batch A label unify, 2026-12-04); /leads is "Team Leads"
     // (TL/Manager), "All Leads" (Admin), "My Leads" (Agent).
     for (const [label, route] of [
       ['Team Overview', '/'],
       ['My Work', '/'],
-      ['Follow-up Monitor', '/follow-up'],
       ['Follow-up Queue', '/follow-up'],
       ['Add Lead', '/leads/new'],
       ['My Leads', '/leads'],

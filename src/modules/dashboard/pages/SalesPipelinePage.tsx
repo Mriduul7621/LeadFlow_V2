@@ -26,14 +26,28 @@ import { isForbiddenError } from '../../shared/api/forbidden';
  * the stage board it explains, instead of on the personal work page.
  */
 
+/**
+ * Every canonical status, in pipeline order (Must Batch A,
+ * 2026-12-04): the board used to show seven stages, omitting the
+ * mid-pipeline "Follow-up Set" and "Proposal Sent" (and No
+ * Response / Busy / Not Interested), so the stage counts never
+ * summed to the total and the real bottleneck was invisible. All
+ * twelve now render — the counts sum to the total exactly (the
+ * dashboard payload counts every status, Proposal Sent included).
+ */
 const PIPELINE_STAGES = [
   'New',
   'Contacted',
+  'No Response',
+  'Busy',
   'Interested',
+  'Follow-up Set',
   'Meeting Fixed',
   'Meeting Completed',
+  'Proposal Sent',
   'Pipeline Locked',
   'Converted',
+  'Not Interested',
 ] as const;
 
 const formatCount = (n: number) => Number(n || 0).toLocaleString('en-US');
@@ -122,8 +136,8 @@ export default function SalesPipelinePage() {
       )}
 
       {forbidden ? null : loading && !metrics ? (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
-          {Array.from({ length: 7 }).map((_, i) => (
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-6">
+          {Array.from({ length: 12 }).map((_, i) => (
             <div key={i} className="ep-card min-h-[118px] animate-pulse" />
           ))}
         </div>
@@ -132,11 +146,11 @@ export default function SalesPipelinePage() {
           <div className="ep-cardhead">
             <div>
               <h3>Stage board</h3>
-              <div className="ep-muted">New → Contacted → Interested → Meeting Fixed → Meeting Completed → Pipeline Locked → Converted</div>
+              <div className="ep-muted">New → Contacted → No Response → Busy → Interested → Follow-up Set → Meeting Fixed → Meeting Completed → Proposal Sent → Pipeline Locked → Converted → Not Interested</div>
             </div>
             <TrendingUp className="hidden h-5 w-5 shrink-0 text-[#978C21] md:block" />
           </div>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-6">
             {stages.map((s, i) => (
               <div key={s.stage} className="relative rounded-[12px] border border-stone-100 bg-[#FFFCF8] p-3 transition-all duration-150 hover:bg-white hover:shadow-sm">
                 <div className="flex items-center justify-between">

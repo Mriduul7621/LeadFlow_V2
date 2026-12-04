@@ -28,7 +28,8 @@ export default function NcpProgress() {
     collected: 0,
     projected: 0,
     conversionRate: '0.0%',
-    avgResponseTAT: '24.0h',
+    // Honest initial state (Must Batch A): unknown until measured.
+    avgResponseTAT: '—',
     activeLeads: 0
   });
 
@@ -106,9 +107,11 @@ export default function NcpProgress() {
           }
         }
       });
-      const tatVal = targetTatLeads > 0 
-        ? (totalTatMs / (1000 * 60 * 60 * targetTatLeads)).toFixed(1) + 'h' 
-        : '24.0h';
+      // Honest fallback (Must Batch A): with no measurable lead the
+      // TAT is unknown — show "—", never a fabricated-looking 24.0h.
+      const tatVal = targetTatLeads > 0
+        ? (totalTatMs / (1000 * 60 * 60 * targetTatLeads)).toFixed(1) + 'h'
+        : '—';
 
       const activeLeadsCount = filteredLeads.filter(l => l.currentStatus !== 'Converted' && l.currentStatus !== 'Not Interested').length;
       const convertedCount = filteredLeads.filter(l => l.currentStatus === 'Converted').length;

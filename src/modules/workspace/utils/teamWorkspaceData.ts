@@ -24,7 +24,7 @@ import type { EnterpriseRole } from '../../../layouts/enterpriseRole';
  *                subordinates (Mahadi 2026-11-20 06:12: "Manager
  *                der jonno tar immediate nicher member gulo") and
  *                goes tier by tier — the TL grouping below still
- *                serves Team Leads, Follow-up Monitor and Team
+ *                serves Team Leads, Follow-up Queue and Team
  *                Performance, NOT /team anymore.
  *   Admin      = the whole organisation, EXCLUDING admin-role
  *                users from every member list, KPI and aggregate

@@ -79,7 +79,7 @@ describe('buildEnterpriseNavGroups — Admin', () => {
         ['Corporate Group Lead', '/leads/corporate'],
         ['Lead Intake', '/leads/upload'],
         ['Lead Pool', '/leads/all'],
-        ['Follow-up Monitor', '/follow-up'],
+        ['Follow-up Queue', '/follow-up'],
         ['Team Members', '/team'],
         ['Team Performance', '/execution-intelligence'],
         // Audit Batch 5 (2026-12-04): Sales Pipeline + NCP Progress
@@ -163,7 +163,7 @@ describe('buildEnterpriseNavGroups — Manager', () => {
         // Corporate Group Leads (065): after Team Leads.
         ['Corporate Group Lead', '/leads/corporate'],
         ['Lead Intake', '/leads/upload'],
-        ['Follow-up Monitor', '/follow-up'],
+        ['Follow-up Queue', '/follow-up'],
         ['Team Members', '/team'],
         ['Team Performance', '/execution-intelligence'],
         ['My Performance', '/performance/self'],
@@ -224,7 +224,7 @@ describe('buildEnterpriseNavGroups — Team Lead', () => {
         // Corporate Group Leads (065): after My Leads.
         ['Corporate Group Lead', '/leads/corporate'],
         ['Lead Intake', '/leads/upload'],
-        ['Follow-up Monitor', '/follow-up'],
+        ['Follow-up Queue', '/follow-up'],
         ['Team Members', '/team'],
         ['Team Performance', '/execution-intelligence'],
         ['Self Performance', '/performance/self'],
@@ -556,7 +556,7 @@ describe('ENTERPRISE_PAGE_DESCRIPTIONS — the sample\'s subtitles, verbatim', (
       'Team Overview',
       'Team Leads',
       'All Leads',
-      'Follow-up Monitor',
+      'Follow-up Queue',
       'Self Performance',
       'User Management',
       'Team Members',

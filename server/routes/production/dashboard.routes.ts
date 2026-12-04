@@ -68,6 +68,7 @@ const DASHBOARD_STATUS_KEYS = [
   'Follow-up Set',
   'Meeting Fixed',
   'Meeting Completed',
+  'Proposal Sent',
   'Pipeline Locked',
   'Converted',
   'Not Interested',
@@ -418,6 +419,7 @@ router.get('/dashboard', requireAuth, async (req: any, res) => {
         COUNT(*) FILTER (WHERE l.current_status = 'Follow-up Set')::int AS follow_up_set,
         COUNT(*) FILTER (WHERE l.current_status = 'Meeting Fixed')::int AS meeting_fixed,
         COUNT(*) FILTER (WHERE l.current_status = 'Meeting Completed')::int AS meeting_completed,
+        COUNT(*) FILTER (WHERE l.current_status = 'Proposal Sent')::int AS proposal_sent,
         COUNT(*) FILTER (WHERE l.current_status = 'Pipeline Locked')::int AS pipeline_locked,
         COUNT(*) FILTER (WHERE l.current_status = ANY($${pWon}::text[]))::int AS converted,
         COUNT(*) FILTER (WHERE l.current_status = ANY($${pLost}::text[]))::int AS not_interested,
@@ -503,6 +505,7 @@ router.get('/dashboard', requireAuth, async (req: any, res) => {
     statusCounts['Follow-up Set'] = numOr0(m.follow_up_set);
     statusCounts['Meeting Fixed'] = numOr0(m.meeting_fixed);
     statusCounts['Meeting Completed'] = numOr0(m.meeting_completed);
+    statusCounts['Proposal Sent'] = numOr0(m.proposal_sent);
     statusCounts['Pipeline Locked'] = numOr0(m.pipeline_locked);
     statusCounts['Converted'] = numOr0(m.converted);
     statusCounts['Not Interested'] = numOr0(m.not_interested);

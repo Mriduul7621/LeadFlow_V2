@@ -14,18 +14,28 @@ import {
  * this module is the server's entry point so the route file stays readable
  * and the tests can import one stable path.
  *
- * Contract enforced on POST /api/leads/:id/follow-up:
- *   Follow-up Set   -> nextFollowUpDate
+ * Contract enforced on POST /api/leads/:id/follow-up (code defaults;
+ * the effective list is the DZ-6 table — see StageRulesService):
+ *   New / Contacted / No Response / Busy / Interested /
+ *   Follow-up Set / Meeting Completed / Pipeline Locked
+ *                   -> nextFollowUpDate
  *   Meeting Fixed   -> meetingDate            (+ mirrored to the calendar by the client)
- *   Proposal Sent   -> productName, sumAssured, projectedNCP
+ *   Proposal Sent   -> productName, sumAssured, projectedNCP, nextFollowUpDate
  *   Converted       -> productName, sumAssured, collectedNCP (all > 0)
  *   Not Interested  -> lossReason
  *
- * "Interested" is NOT one of them on purpose: it is a real dictionary status
- * that a lead can legitimately sit in, and the app's own history/tests treat
- * it that way. The Next Action the form asks for is simply a shortcut that
- * resolves Interested into the final status client-side — and, from this
- * release on, server-side too via `resolveNextActionStatus()`.
+ * Must Batch A (2026-12-04): every non-terminal status requires a
+ * next-action date, so no status write can park a lead dateless.
+ * "Interested" used to be exempt on purpose ("a status a lead can
+ * legitimately sit in"); the 2026-12-04 product review showed that
+ * exemption is how leads silently go dark, and Mahadi approved
+ * removing it. The Next Action shortcut still resolves Interested
+ * into the final status client-side — and server-side too via
+ * `resolveNextActionStatus()` — each final status carrying its own
+ * rule; a bare Interested write now needs the next date itself.
+ * `Meeting Fixed` keeps `meetingDate` as its (only) date requirement:
+ * the meeting is the next action. The terminal pair is exempt —
+ * the lead is closed.
  */
 export {
   LEAD_STAGE_RULES,

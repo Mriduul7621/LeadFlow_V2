@@ -525,4 +525,65 @@ describe('Follow-up Queue — GET /api/leads/follow-ups (Step 4B)', () => {
     const noAuth = await request(app).get('/api/leads/follow-ups');
     assert.equal(noAuth.status, 401);
   });
+
+  // ---- Must Batch A (2026-12-04): the 'noaction' dark-lead bucket ----
+
+  it('R. noaction bucket returns dateless non-terminal leads; dated buckets and all exclude them', async () => {
+    const b = bounds();
+    const todayAt = new Date(b.todayStart.getTime() + 2 * 3600000).toISOString();
+    await insertLead({ code: 'dark_a', name: 'Dark A', mobile: '01710000040', assignedTo: employeeA.id, nextAt: null, status: 'Contacted', custom: { assignedTo: 'EMPA' } });
+    await insertLead({ code: 'dated_a', name: 'Dated A', mobile: '01710000041', assignedTo: employeeA.id, nextAt: todayAt, status: 'Contacted', custom: { assignedTo: 'EMPA' } });
+    const res = await request(app).get('/api/leads/follow-ups?bucket=noaction').set('Authorization', `Bearer ${token(employeeA)}`);
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    const ids = res.body.data.items.map((i: any) => i.id);
+    assert.deepEqual(ids, ['dark_a']);
+    assert.equal(res.body.data.items[0].dueState, 'noaction');
+    assert.equal(res.body.data.items[0].nextFollowUpAt, null);
+    for (const bucket of ['overdue', 'today', 'upcoming', 'all']) {
+      const dated = await request(app).get(`/api/leads/follow-ups?bucket=${bucket}`).set('Authorization', `Bearer ${token(employeeA)}`);
+      assert.ok(!dated.body.data.items.some((i: any) => i.id === 'dark_a'), `dateless lead must not appear in bucket=${bucket}`);
+    }
+  });
+
+  it('S. noaction count is the true total and all stays the dated total', async () => {
+    const b = bounds();
+    const todayAt = new Date(b.todayStart.getTime() + 2 * 3600000).toISOString();
+    await insertLead({ code: 'dark_1', name: 'Dark 1', mobile: '01710000042', assignedTo: employeeA.id, nextAt: null, status: 'New', custom: { assignedTo: 'EMPA' } });
+    await insertLead({ code: 'dark_2', name: 'Dark 2', mobile: '01710000043', assignedTo: employeeA.id, nextAt: null, status: 'Busy', custom: { assignedTo: 'EMPA' } });
+    await insertLead({ code: 'dated_1', name: 'Dated 1', mobile: '01710000044', assignedTo: employeeA.id, nextAt: todayAt, status: 'Contacted', custom: { assignedTo: 'EMPA' } });
+    const res = await request(app).get('/api/leads/follow-ups?bucket=noaction&limit=1').set('Authorization', `Bearer ${token(employeeA)}`);
+    assert.equal(res.status, 200);
+    assert.equal(res.body.data.counts.noaction, 2, 'count is the true total, not the page size');
+    assert.equal(res.body.data.counts.today, 1);
+    assert.equal(res.body.data.counts.all, 1, 'all stays the dated total (dateless leads are not folded in)');
+    assert.equal(res.body.data.pagination.total, 2);
+    assert.equal(res.body.data.items.length, 1, 'the page is still capped by limit');
+  });
+
+  it('T. terminal dateless lead is excluded from noaction by default', async () => {
+    await insertLead({ code: 'dark_conv', name: 'Dark Converted', mobile: '01710000045', assignedTo: employeeA.id, nextAt: null, status: 'Converted', custom: { assignedTo: 'EMPA' } });
+    await insertLead({ code: 'dark_open', name: 'Dark Open', mobile: '01710000046', assignedTo: employeeA.id, nextAt: null, status: 'Interested', custom: { assignedTo: 'EMPA' } });
+    const res = await request(app).get('/api/leads/follow-ups?bucket=noaction').set('Authorization', `Bearer ${token(employeeA)}`);
+    const ids = res.body.data.items.map((i: any) => i.id);
+    assert.deepEqual(ids, ['dark_open']);
+    assert.equal(res.body.data.counts.noaction, 1);
+  });
+
+  it('U. noaction orders longest-untouched first (last contact, else creation)', async () => {
+    await insertLead({ code: 'dark_old', name: 'Dark Old', mobile: '01710000047', assignedTo: employeeA.id, nextAt: null, status: 'New', custom: { assignedTo: 'EMPA' } });
+    await insertLead({ code: 'dark_newer', name: 'Dark Newer', mobile: '01710000048', assignedTo: employeeA.id, nextAt: null, status: 'Contacted', custom: { assignedTo: 'EMPA' } });
+    const now = Date.now();
+    await pool.query(`UPDATE leads SET created_at = $1, last_contacted_at = NULL WHERE lead_code = 'dark_old'`, [new Date(now - 10 * 86400000).toISOString()]);
+    await pool.query(`UPDATE leads SET created_at = $1, last_contacted_at = $2 WHERE lead_code = 'dark_newer'`, [new Date(now - 86400000).toISOString(), new Date(now - 5 * 86400000).toISOString()]);
+    const res = await request(app).get('/api/leads/follow-ups?bucket=noaction').set('Authorization', `Bearer ${token(employeeA)}`);
+    const ids = res.body.data.items.map((i: any) => i.id);
+    assert.deepEqual(ids, ['dark_old', 'dark_newer']);
+  });
+
+  it('V. bucket=noaction is accepted; an unknown bucket still 400s', async () => {
+    const ok = await request(app).get('/api/leads/follow-ups?bucket=noaction').set('Authorization', `Bearer ${token(employeeA)}`);
+    assert.equal(ok.status, 200);
+    const bad = await request(app).get('/api/leads/follow-ups?bucket=dark').set('Authorization', `Bearer ${token(employeeA)}`);
+    assert.equal(bad.status, 400);
+  });
 });

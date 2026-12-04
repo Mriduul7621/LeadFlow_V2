@@ -99,15 +99,15 @@ describe('Enterprise Preview home — Add Lead action (PR #24b)', () => {
 });
 
 describe('Enterprise Preview home — queue buckets stay reachable (PR #24c)', () => {
-  it('Follow-up Monitor / Queue is in every role\'s enterprise nav', () => {
-    // Team Lead / Manager / Admin workspace (2026-11-20): the demo's
-    // sidebar label is "Follow-up Monitor" for TL/Manager/Admin;
-    // Agent keeps "Follow-up Queue". The page H1 stays "Follow-up
-    // Queue" for every role (see enterpriseHeadingForPath).
+  it('Follow-up Queue is in every role\'s enterprise nav', () => {
+    // Must Batch A (2026-12-04): the /follow-up label is unified to
+    // "Follow-up Queue" for every role (Mahadi approved) — sidebar
+    // label == page H1. The old "Follow-up Monitor" split for
+    // TL/Manager/Admin is retired.
     const expected: Record<EnterpriseRole, string> = {
-      admin: 'Follow-up Monitor',
-      manager: 'Follow-up Monitor',
-      teamLead: 'Follow-up Monitor',
+      admin: 'Follow-up Queue',
+      manager: 'Follow-up Queue',
+      teamLead: 'Follow-up Queue',
       agent: 'Follow-up Queue',
     };
     const roles: EnterpriseRole[] = ['admin', 'manager', 'teamLead', 'agent'];

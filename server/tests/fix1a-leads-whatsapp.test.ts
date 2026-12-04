@@ -52,12 +52,17 @@ describe('FIX-1 item 1 — shared rule table behind the LeadUpdate path', () => 
     assert.deepEqual(validateLeadStatusFields('Not Interested', { lossReason: 'Price' }), []);
   });
 
-  it('Proposal Sent requires product, sum and projected', () => {
+  it('Proposal Sent requires product, sum, projected and the chase date', () => {
     const fields = validateLeadStatusFields('Proposal Sent', {}).map(v => v.field).sort();
-    assert.deepEqual(fields, ['productName', 'projectedNCP', 'sumAssured']);
+    assert.deepEqual(fields, ['nextFollowUpDate', 'productName', 'projectedNCP', 'sumAssured']);
     assert.deepEqual(
-      validateLeadStatusFields('Proposal Sent', { productName: 'S3PP', sumAssured: 300000, projectedNCP: 15000 }),
+      validateLeadStatusFields('Proposal Sent', { productName: 'S3PP', sumAssured: 300000, projectedNCP: 15000, nextFollowUpDate: '2026-11-15' }),
       [],
+    );
+    // Must Batch A: the money fields alone no longer save a proposal.
+    assert.ok(
+      validateLeadStatusFields('Proposal Sent', { productName: 'S3PP', sumAssured: 300000, projectedNCP: 15000 })
+        .some(v => v.field === 'nextFollowUpDate'),
     );
   });
 
@@ -77,9 +82,17 @@ describe('FIX-1 item 1 — shared rule table behind the LeadUpdate path', () => 
     assert.deepEqual(validateLeadStatusFields('Follow-up Set', { nextFollowUpDate: '2026-11-15' }), []);
   });
 
-  it('plain statuses need nothing extra', () => {
-    assert.deepEqual(validateLeadStatusFields('Interested', {}), []);
-    assert.deepEqual(validateLeadStatusFields('Contacted', {}), []);
+  it('plain statuses need the next-follow-up date (Must Batch A: no status write without a next action)', () => {
+    assert.deepEqual(
+      validateLeadStatusFields('Interested', {}).map(v => v.field),
+      ['nextFollowUpDate'],
+    );
+    assert.deepEqual(validateLeadStatusFields('Interested', { nextFollowUpDate: '2026-11-15' }), []);
+    assert.deepEqual(
+      validateLeadStatusFields('Contacted', {}).map(v => v.field),
+      ['nextFollowUpDate'],
+    );
+    assert.deepEqual(validateLeadStatusFields('Contacted', { nextFollowUpDate: '2026-11-15' }), []);
   });
 });
 

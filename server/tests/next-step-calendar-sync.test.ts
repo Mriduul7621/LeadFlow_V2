@@ -380,7 +380,7 @@ describe('Next-step calendar sync (PR A) — status-update next steps land on th
 
   it('migration 054 is registered and adds the link columns + unique partial index', async () => {
     assert.ok(MIGRATION_IDS.includes('054_next_step_calendar_sync'));
-    assert.equal(MIGRATION_IDS[MIGRATION_IDS.length - 1], '066_drop_fine_permissions', '066 is the migration tail (056 stays registered)');
+    assert.equal(MIGRATION_IDS[MIGRATION_IDS.length - 1], '067_stage_rules_next_action', '067 is the migration tail (056 stays registered)');
     assert.ok(readFileSync('server/database/runMigrations.ts', 'utf8').includes('054_next_step_calendar_sync'), 'runner names migration 054');
     const cols: any = await pool.query(
       `SELECT column_name FROM information_schema.columns WHERE table_name = 'scheduled_activities' AND column_name IN ('source_activity_id', 'source_kind')`
@@ -452,7 +452,7 @@ describe('Next-step calendar sync (PR A) — status-update next steps land on th
     assert.equal(entriesM[0].title, 'Meeting - Meet Prospect', 'meeting title matches the retired client mirror');
 
     const leadC = await createLeadAs(employeeA, { mobile: '01722220003', customerName: 'Call Prospect' });
-    await followUp(employeeA, leadC.id, { status: 'Contacted', remarks: 'try again', nextCallDate: D_CALL });
+    await followUp(employeeA, leadC.id, { status: 'Contacted', remarks: 'try again', nextCallDate: D_CALL, nextFollowUpDate: D_CALL });
     const dbC = await dbLeadByMobile('01722220003');
     const entriesC = await entriesFor(dbC.id);
     assert.equal(entriesC.length, 1);

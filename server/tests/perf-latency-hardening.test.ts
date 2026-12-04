@@ -527,7 +527,7 @@ describe('Performance & latency hardening — server behavior', () => {
     const fu = await request(app)
       .post(`/api/leads/${data.id}/follow-up`)
       .set('Authorization', `Bearer ${tokenFor(empA)}`)
-      .send({ status: 'Contacted', remarks: 'first call' });
+      .send({ status: 'Contacted', remarks: 'first call', nextFollowUpDate: '2026-12-05T04:00:00.000Z' });
     assert.equal(fu.status, 200, `follow-up should succeed: ${JSON.stringify(fu.body)}`);
     assert.match(String(fu.headers['server-timing'] || ''), /total;dur=/);
     const fuLead = fu.body.data.lead;

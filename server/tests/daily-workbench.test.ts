@@ -58,19 +58,19 @@ describe('Daily Workbench — source guards', () => {
     assert.ok(src.includes('DailyWorkbench'), 'App must import DailyWorkbench');
   });
 
-  it('Daily Workbench leaves the sidebar; Follow-up Monitor / Queue stays', () => {
+  it('Daily Workbench leaves the sidebar; Follow-up Queue stays', () => {
     // Team Lead / Manager / Admin workspace (2026-11-20): NO role's
     // sidebar carries /workbench anymore — the Agent home (My Work)
     // is the day's workspace, and /workbench stays live by URL (see
     // the route test above) + on the Agent bottom bar as "Workbench".
-    // The /follow-up page is "Follow-up Monitor" for TL/Manager/Admin
-    // (the demo's sidebar label) and "Follow-up Queue" for Agent; the
-    // page H1 stays "Follow-up Queue" for every role.
+    // Must Batch A (2026-12-04): the /follow-up label is unified to
+    // "Follow-up Queue" for EVERY role (Mahadi approved) — the old
+    // TL/Manager/Admin "Follow-up Monitor" split is gone.
     const nav = enterpriseNav();
     assert.ok(!nav.includes("label: 'Daily Workbench', path: '/workbench'"), 'no sidebar item may offer Daily Workbench → /workbench anymore');
     assert.ok(nav.includes("label: 'Workbench', path: '/workbench'"), 'the Agent bottom bar still reaches /workbench');
-    assert.ok(nav.includes("label: 'Follow-up Monitor', path: '/follow-up'"), 'TL/Manager/Admin see Follow-up Monitor → /follow-up');
-    assert.ok(nav.includes("label: 'Follow-up Queue', path: '/follow-up'"), 'Agent sees Follow-up Queue → /follow-up');
+    assert.ok(!nav.includes("label: 'Follow-up Monitor'"), 'the split Monitor label is retired');
+    assert.ok(nav.includes("label: 'Follow-up Queue', path: '/follow-up'"), 'every role sees Follow-up Queue → /follow-up');
     // Agent workspace rebuild (2026-11-20): "My Work" survives as
     // the Agent sidebar label — the home's H1 is the time-based
     // greeting now.

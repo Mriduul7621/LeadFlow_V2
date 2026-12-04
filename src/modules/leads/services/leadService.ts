@@ -71,7 +71,8 @@ export interface FollowUpQueueItem {
   assignedTo: string;
   assignedEmployeeName?: string;
   currentStatus: string;
-  nextFollowUpAt: string;
+  /** Null only for 'noaction' bucket items (no next follow-up set). */
+  nextFollowUpAt: string | null;
   lastContactedAt?: string | null;
   followUpCount?: number;
   campaign?: string;
@@ -93,7 +94,7 @@ export interface FollowUpQueueResult {
   todayDate: string;
   bounds: { todayStart: string; tomorrowStart: string };
   items: FollowUpQueueItem[];
-  counts: { overdue: number; today: number; upcoming: number; all: number };
+  counts: { overdue: number; today: number; upcoming: number; noaction: number; all: number };
   pagination: { limit: number; offset: number; total: number };
 }
 
@@ -522,7 +523,7 @@ export const leadService = {
    * Visibility is enforced on the server; do not client-filter by role.
    */
   async getFollowUpQueue(params?: {
-    bucket?: 'overdue' | 'today' | 'upcoming' | 'all';
+    bucket?: 'overdue' | 'today' | 'upcoming' | 'noaction' | 'all';
     status?: string;
     assignedTo?: string;
     from?: string;

@@ -53,6 +53,7 @@ import {
   type ColumnSortKey,
   type CreatedPreset,
 } from '../utils/leadColumnSort';
+import { lastActivityLabel, nextFollowUpDateLabel } from '../utils/leadAging';
 import { dhakaDayKey, formatDhakaShort } from '../../workspace/utils/enterpriseData';
 import { isTerminalStatus } from '../../workspace/utils/agentWorkspaceData';
 import type { TeamOverviewPerson } from '../../team/services/teamOverviewService';
@@ -560,6 +561,16 @@ export default function LeadList(props: { scope?: 'default' | 'my' }) {
     return dhakaDayKey(created) === dhakaDayKey(new Date())
       ? 'Today'
       : formatDhakaShort(lead.creationDate);
+  };
+
+  // Mobile row next-action text (Must Batch A): appended to the
+  // existing small line — still client info + arrow only, no new
+  // controls (PR #178). Terminal leads show nothing: no next date
+  // is expected on a closed lead.
+  const mobileNextText = (lead: Lead): string => {
+    const date = nextFollowUpDateLabel(lead);
+    if (date) return ` · Next ${date}`;
+    return isTerminalStatus(lead.currentStatus) ? '' : ' · No next date';
   };
 
   // Pre-column-filter set: every EXISTING filter (advanced rules,
@@ -1085,7 +1096,7 @@ export default function LeadList(props: { scope?: 'default' | 'my' }) {
         </span>
         <span className="lf-mobile-lead-copy">
           <strong>{lead.prospectName || 'Unknown Prospect'}</strong>
-          <small>{lead.mobile || 'No mobile'}{lead.area ? ' · ' + lead.area : ''}</small>
+          <small>{lead.mobile || 'No mobile'}{lead.area ? ' · ' + lead.area : ''}{mobileNextText(lead)}</small>
           <span className="lf-mobile-lead-status">{lead.currentStatus || 'New'}</span>
           {lead.deleteRequested && (
             <span className="text-[9px] font-black uppercase tracking-wider text-amber-700 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded-sm self-start">Delete requested</span>
@@ -1184,6 +1195,7 @@ export default function LeadList(props: { scope?: 'default' | 'my' }) {
                 <ColumnHeader label="Priority" sortKey="priority" columnSort={columnSort} onSort={handleColumnSort} />
                 <ColumnHeader label="Stage" sortKey="stage" columnSort={columnSort} onSort={handleColumnSort} />
                 <ColumnHeader label="Created" sortKey="created" columnSort={columnSort} onSort={handleColumnSort} filter={{ activeCount: createdFilter === 'all' ? 0 : 1, isOpen: openFilter === 'created', onToggle: (e) => toggleFilterPanel('created', e) }} />
+                <ColumnHeader label="Next follow-up" sortKey="nextfollowup" columnSort={columnSort} onSort={handleColumnSort} />
                 <th style={{ textAlign: 'right' }}>Action</th>
               </tr>
             </thead>
@@ -1252,6 +1264,19 @@ export default function LeadList(props: { scope?: 'default' | 'my' }) {
                     </span>
                   </td>
                   <td>{createdLabel(lead)}</td>
+                  {/* Next follow-up + aging (Must Batch A): the
+                      scheduled next action, with days since last
+                      activity beneath it. A dateless OPEN lead is
+                      flagged "No date" — the dark-lead signal in
+                      the main list; a closed lead just shows —. */}
+                  <td>
+                    <div>
+                      {nextFollowUpDateLabel(lead) ?? (isTerminalStatus(lead.currentStatus)
+                        ? '—'
+                        : <span className="font-semibold text-amber-600">No date</span>)}
+                    </div>
+                    <p className="ep-cellsub">{lastActivityLabel(lead)}</p>
+                  </td>
                   <td className="px-6 py-6 text-right">
                     <div className="flex items-center justify-end gap-1.5 opacity-100 transition-opacity">
                        <button
@@ -1307,7 +1332,7 @@ export default function LeadList(props: { scope?: 'default' | 'my' }) {
                 </motion.tr>
               )) : (
                 <tr>
-                  <td colSpan={8} className="px-8 py-20 text-center">
+                  <td colSpan={9} className="px-8 py-20 text-center">
                     <div className="flex flex-col items-center gap-3">
                        <div className="w-12 h-12 bg-slate-50 rounded-full flex items-center justify-center">
                           <Search className="w-6 h-6 text-slate-200" />
