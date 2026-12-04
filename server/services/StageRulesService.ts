@@ -364,6 +364,53 @@ export async function getTerminalStatusNames(
   return (await getTerminalStatusInfo(executor, opts)).names;
 }
 
+/**
+ * Won-terminal check (065): is this status a conversion?
+ * Rename-proof via the dictionary's won names, with the 'Converted'
+ * fast path when the dictionary is unreadable. Shared by every
+ * status-write path that stamps converted_at (follow-up endpoint,
+ * lead upsert, bulk import, scheduled-activity completion) so the
+ * conversion date means the same thing everywhere.
+ */
+export async function isWonTerminalStatus(status: string): Promise<boolean> {
+  const key = normalizeStatusKey(status);
+  let won = key === 'converted';
+  try {
+    const terminalInfo = await getTerminalStatusInfo();
+    won = terminalInfo.wonNames
+      .map((name: string) => normalizeStatusKey(name))
+      .includes(key);
+  } catch {
+    // Dictionary unreadable: keep the code-default fast path.
+  }
+  return won;
+}
+
+/**
+ * Pre-resolved won-status predicate (polish batch). Callers inside a
+ * DB transaction MUST use this instead of isWonTerminalStatus: the
+ * dictionary read runs on the pool, and on a single-connection pool
+ * (PGlite in tests, a saturated pool in prod) a failed read inside
+ * an open transaction aborts it — the exact poisoning PR #188's
+ * gate caught on the follow-up path. Resolve ONCE before BEGIN,
+ * then check synchronously inside the transaction. Same semantics
+ * as isWonTerminalStatus, including the 'Converted' fast path when
+ * the dictionary is unreadable.
+ */
+export async function getWonStatusChecker(): Promise<(status: string) => boolean> {
+  let wonKeys: Set<string> | null = null;
+  try {
+    const terminalInfo = await getTerminalStatusInfo();
+    wonKeys = new Set(terminalInfo.wonNames.map((name: string) => normalizeStatusKey(name)));
+  } catch {
+    wonKeys = null;
+  }
+  return (status: string) => {
+    const key = normalizeStatusKey(status);
+    return wonKeys ? wonKeys.has(key) : key === 'converted';
+  };
+}
+
 /** Demo-mode terminal names (fallback store, else the canonical two). */
 export function getTerminalStatusNamesFallback(): string[] {
   const dictionary = readDictionaryFallback();

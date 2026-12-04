@@ -35,6 +35,8 @@ import {
   getTerminalStatusInfo,
   getTerminalStatusNames,
   getTerminalStatusNamesFallback,
+  getWonStatusChecker,
+  isWonTerminalStatus,
   validateLeadStatusFieldsAsync,
 } from '../../services/StageRulesService.js';
 // NOTE: the `.js` extension is mandatory here. Vercel transpiles every
@@ -76,8 +78,10 @@ import {
   buildIdempotencyKey,
   createAssignmentNotifications,
   createAssignmentNotificationsDemo,
+  flushDeferredFcmPublishes,
   insertNotificationWithIdempotency,
 } from '../../services/NotificationService.js';
+import type { FcmPublishInput } from '../../services/FcmService.js';
 import { getLeadBulkImportMaxRows } from '../../services/OperationsSettingsService.js';
 import {
   lookupPolicy,
@@ -1580,6 +1584,11 @@ router.post('/leads', requireAuth, async (req: any, res) => {
       // POST /leads; the demo lead object itself does not carry the
       // follow-up date, so the record's value wins when supplied).
       const storedLead: any = existingIndex >= 0 ? fallbackStore.leads[existingIndex] : lead;
+      // converted_at mirror (065, polish batch): a demo save landing
+      // on a won status stamps the conversion instant, first only.
+      if (storedLead.currentStatus && (await isWonTerminalStatus(String(storedLead.currentStatus))) && !storedLead.convertedAt) {
+        storedLead.convertedAt = new Date().toISOString();
+      }
       reconcileLeadNextStepCalendarDemo(fallbackStore as any, {
         lead: { ...storedLead, nextFollowUpDate: record.nextFollowUpDate ?? storedLead.nextFollowUpDate ?? null },
         actorId: caller.id,
@@ -1627,6 +1636,9 @@ router.post('/leads', requireAuth, async (req: any, res) => {
     }
 
     // ── PostgreSQL path: transactional upsert + server-side notifications ──
+    // Won-status predicate resolved BEFORE BEGIN (polish batch): the
+    // dictionary read must never run inside the transaction.
+    const isWonStatus = await getWonStatusChecker();
     const pool = getPool();
     const client = await pool.connect();
     try {
@@ -1648,6 +1660,12 @@ router.post('/leads', requireAuth, async (req: any, res) => {
       perf.span('db.upsert');
       const row = result.rows[0];
 
+      // converted_at (065, polish batch): the upsert can land a lead
+      // directly on a won status (LeadUpdate conversion, import with
+      // a Converted status) — stamp the conversion instant here too,
+      // first-stamp-wins, inside the same transaction.
+      await stampConvertedAtIfWon(client, String(row.id), String(row.current_status || ''), isWonStatus);
+
       // Server-side notification generation for assignment/reassignment.
       // Runs in a SAVEPOINT inside the lead transaction so the
       // notification is durable when the lead state commits — but a
@@ -1659,6 +1677,9 @@ router.post('/leads', requireAuth, async (req: any, res) => {
         (assignmentChanged || createAssignmentToOther) &&
         targetAssigned.userId
       );
+      // Post-commit FCM (polish batch): assignment publishes queue
+      // here and fire only after the lead transaction COMMITs.
+      const deferredFcm: FcmPublishInput[] = [];
       if (shouldNotify) {
         const isReassign = Boolean(existingLead && assignmentChanged && existingLead.assigned_to);
         const eventType = isReassign ? 'lead-reassigned' : 'lead-assigned';
@@ -1684,6 +1705,7 @@ router.post('/leads', requireAuth, async (req: any, res) => {
           eventType,
           assignmentHistoryId: latestAssignmentId,
           excludeNotifyUserId: undefined,
+          deferPublish: deferredFcm,
         });
       }
 
@@ -1699,6 +1721,9 @@ router.post('/leads', requireAuth, async (req: any, res) => {
 
       await client.query('COMMIT');
       perf.span('db.commit');
+      // The lead + notification rows are durable now — fire the
+      // deferred FCM publishes (a rollback above never reaches here).
+      flushDeferredFcmPublishes(deferredFcm);
 
       // Machine-made routing decisions get an audit_logs entry on top
       // of the canonical assignment history (logAccessChange never
@@ -2478,6 +2503,14 @@ router.post('/leads/bulk', requireAuth, async (req: any, res) => {
             if (idx >= 0) fallbackStore.leads[idx] = { ...fallbackStore.leads[idx], ...record };
             else fallbackStore.leads.push(record);
           }
+          // converted_at mirror (065, polish batch): demo import rows
+          // landing on a won status stamp the conversion instant.
+          const demoWritten: any = action.action === 'insert'
+            ? record
+            : (action.existing || fallbackStore.leads.find((l: any) => String(l.id) === String(action.leadCode)));
+          if (demoWritten?.currentStatus && (await isWonTerminalStatus(String(demoWritten.currentStatus))) && !demoWritten.convertedAt) {
+            demoWritten.convertedAt = new Date().toISOString();
+          }
           if (rowAutoPick) {
             demoAutoAssigned++;
             const chosen = demoAutoCandidates.find(c => c.userId === rowAutoPick!.userId);
@@ -2508,6 +2541,9 @@ router.post('/leads/bulk', requireAuth, async (req: any, res) => {
     const autoCandidates = (await isAutoAssignmentEnabled())
       ? await loadAutoAssignCandidates(getPool(), visibility.all ? null : visibility.userIds)
       : [];
+    // Won-status predicate for converted_at stamps — resolved here,
+    // before BEGIN, for the same single-connection reason as above.
+    const isWonStatus = await getWonStatusChecker();
     let autoAssignedCount = 0;
     const autoAssignedLeadCodes: string[] = [];
 
@@ -2615,10 +2651,14 @@ router.post('/leads/bulk', requireAuth, async (req: any, res) => {
           }
 
           let writtenLeadId: string | null = action.action === 'update' ? String(action.existing.id) : null;
+          // converted_at (065, polish batch): the status this row's
+          // write landed on — stamped below when it is a won status.
+          let writtenStatus = '';
           if (action.action === 'insert') {
             const ins = await client.query(LEAD_UPSERT_SQL, leadParams(record, action.leadCode));
             if (!ins.rows[0]) throw new Error('Insert did not return a row');
             writtenLeadId = String(ins.rows[0].id);
+            writtenStatus = String(ins.rows[0].current_status || '');
             // xmax=0 means the row was truly inserted; a conflict-triggered
             // update (e.g. soft-deleted lead resurrected) counts as updated.
             if (ins.rows[0]._inserted === false) updated++;
@@ -2627,12 +2667,21 @@ router.post('/leads/bulk', requireAuth, async (req: any, res) => {
             const upd = await client.query(LEAD_BULK_UPDATE_SQL, bulkUpdateParams(record, String(action.existing.id)));
             if ((upd.rowCount ?? 0) > 0) updated++;
             else throw new Error('Existing lead no longer exists');
+            // The bulk UPDATE preserves a blank status — the effective
+            // status is the sheet's when supplied, else the stored one.
+            writtenStatus = String(record.currentStatus || '').trim()
+              ? String(record.currentStatus)
+              : String(action.existing.current_status || '');
           } else { // upsertByCode - duplicate within the same upload
             const ups = await client.query(LEAD_UPSERT_SQL, leadParams(record, action.leadCode));
             if (!ups.rows[0]) throw new Error('Upsert did not return a row');
             writtenLeadId = String(ups.rows[0].id);
+            writtenStatus = String(ups.rows[0].current_status || '');
             if (ups.rows[0]._inserted === false) updated++;
             else inserted++;
+          }
+          if (writtenLeadId && writtenStatus) {
+            await stampConvertedAtIfWon(client, writtenLeadId, writtenStatus, isWonStatus);
           }
           // Next-step calendar sync (PR A): only a row whose sheet
           // actually supplied a follow-up date can change the lead's
@@ -3471,6 +3520,8 @@ router.post('/leads/:id/delete-request', requireAuth, async (req: any, res) => {
       const requesterName = String(requesterRow.rows[0]?.full_name || caller.employee_id || 'A user');
       const leadName = String(row.customer_name || 'Unknown');
       const leadCode = String(row.lead_code || leadId);
+      // Post-commit FCM (polish batch): admin pushes fire after COMMIT.
+      const deferredFcm: FcmPublishInput[] = [];
       for (const admin of admins) {
         await insertNotificationWithIdempotency(client, {
           userId: admin.id,
@@ -3482,9 +3533,10 @@ router.post('/leads/:id/delete-request', requireAuth, async (req: any, res) => {
           leadId,
           leadCode,
           referenceType: 'lead_delete_request',
-        });
+        }, deferredFcm);
       }
       await client.query('COMMIT');
+      flushDeferredFcmPublishes(deferredFcm);
       await logAccessChange({
         actorId: caller.id,
         actionCode: 'leads.delete.request',
@@ -3893,6 +3945,8 @@ router.post('/leads/bulk-reassign', requireAuth, async (req: any, res) => {
           failed.push({ id: param, reason: 'Lead is already deleted.' });
           continue;
         }
+        // Post-commit FCM (polish batch): publishes fire after COMMIT.
+        const deferredFcm: FcmPublishInput[] = [];
         await createAssignmentNotifications(client, {
           leadId,
           leadCode: String(row.lead_code || leadId),
@@ -3903,8 +3957,10 @@ router.post('/leads/bulk-reassign', requireAuth, async (req: any, res) => {
           eventType: row.assigned_to ? 'lead-reassigned' : 'lead-assigned',
           assignmentHistoryId: entry.id,
           excludeNotifyUserId: undefined,
+          deferPublish: deferredFcm,
         });
         await client.query('COMMIT');
+        flushDeferredFcmPublishes(deferredFcm);
         reassigned.push(param);
       } catch {
         try { await client.query('ROLLBACK'); } catch { /* ignore */ }
@@ -4026,6 +4082,8 @@ router.post('/leads/bulk-delete', requireAuth, async (req: any, res) => {
         );
         const requestRow = inserted.rows[0];
         const leadName = String(row.customer_name || 'Unknown');
+        // Post-commit FCM (polish batch): admin pushes fire after COMMIT.
+        const deferredFcm: FcmPublishInput[] = [];
         for (const admin of admins) {
           await insertNotificationWithIdempotency(client, {
             userId: admin.id,
@@ -4037,9 +4095,10 @@ router.post('/leads/bulk-delete', requireAuth, async (req: any, res) => {
             leadId,
             leadCode,
             referenceType: 'lead_delete_request',
-          });
+          }, deferredFcm);
         }
         await client.query('COMMIT');
+        flushDeferredFcmPublishes(deferredFcm);
         await logAccessChange({
           actorId: caller.id,
           actionCode: 'leads.delete.request',
@@ -4089,7 +4148,7 @@ router.get('/leads/:id', requireAuth, async (req: any, res) => {
       if (!lead) return sendJson(res, 404, { success: false, message: 'Lead not found.' });
       const visibility = await resolveCallerVisibility(caller);
       const fakeRow = { assignedTo: (lead as any).assignedTo, createdBy: (lead as any).createdBy || null };
-      if (!isLeadAccessible(fakeRow as any, visibility, caller) && !callerIsAdmin(req)) {
+      if (!isLeadAccessible(fakeRow as any, visibility, caller) && !(await callerIsAdmin(req))) {
         return sendJson(res, 404, { success: false, message: 'Lead not found.' });
       }
       return sendJson(res, 200, {
@@ -4160,7 +4219,7 @@ router.get('/leads/:id/quality', requireAuth, async (req: any, res) => {
       const lead = fallbackStore.leads.find((l: any) => String(l.id) === param);
       if (!lead) return sendJson(res, 404, { success: false, message: 'Lead not found.' });
       const fakeRow = { assignedTo: (lead as any).assignedTo, createdBy: (lead as any).createdBy || null };
-      if (!isLeadAccessible(fakeRow as any, visibility, caller) && !callerIsAdmin(req)) {
+      if (!isLeadAccessible(fakeRow as any, visibility, caller) && !(await callerIsAdmin(req))) {
         return sendJson(res, 404, { success: false, message: 'Lead not found.' });
       }
       return sendJson(res, 200, {
@@ -4224,7 +4283,7 @@ router.get('/leads/:id/activities', requireAuth, async (req: any, res) => {
       if (!lead) return sendJson(res, 404, { success: false, message: 'Lead not found.' });
       const visibility = await resolveCallerVisibility(caller);
       const fakeRow = { assignedTo: (lead as any).assignedTo, createdBy: (lead as any).createdBy || null };
-      if (!isLeadAccessible(fakeRow as any, visibility, caller) && !callerIsAdmin(req)) {
+      if (!isLeadAccessible(fakeRow as any, visibility, caller) && !(await callerIsAdmin(req))) {
         return sendJson(res, 404, { success: false, message: 'Lead not found.' });
       }
       const acts = (fallbackStore.leadActivities || []).filter((a: any) => String(a.leadId) === String(lead.id) || String(a.lead_id) === String(lead.id));
@@ -4316,6 +4375,137 @@ router.post('/leads/policy-lookup', requireAuth, requirePermissionCode('leads.ed
     }
     console.error('[policy-lookup] unexpected failure:', error?.message || error);
     return sendJson(res, 500, { success: false, message: 'Policy lookup failed. Fill in the conversion details manually.' });
+  }
+});
+
+/* ------------------------------------------------------------------
+   POST /leads/:id/corporate-link — Corporate Group Leads (065,
+   clear/re-link added in the polish batch)
+   The corporate link was sticky once set: the upsert COALESCE-
+   preserves it and the edit form could only re-pick, never clear.
+   This narrow endpoint is the explicit mechanism:
+     { corporateClientCode: "H100" }  link / re-link to that client
+     { corporateClientCode: null }    clear the link
+   Gate: leads.edit + in-scope visibility (the lead-edit bar).
+   Set: the code is validated against the LIVE Corporate Clients
+   sheet exactly like creation (matchCorporateCode); when the sheet
+   cannot be read the hand-typed code is accepted (creation's manual
+   fallback), never a hard dependency on Sheets. Linking also sets
+   Source to the corporate source (the import auto-set rule).
+   Clear: both columns NULL — the lead leaves the corporate list
+   (the list keys off the code). A corporate Source without a client
+   would fail the create rule on the next save, so clearing also
+   resets a corporate Source to 'Unknown' (there is no stored
+   previous source to restore). Both directions are audit-logged.
+------------------------------------------------------------------- */
+router.post('/leads/:id/corporate-link', requireAuth, async (req: any, res) => {
+  if (sendDbUnavailable(res)) return;
+  try {
+    const caller = await getCallerDbInfo(req);
+    if (!caller) {
+      return sendJson(res, 403, { success: false, message: 'Your account was not found. Please log in again.' });
+    }
+    if (!(await hasPermissionCode(caller, 'leads.edit'))) {
+      return sendJson(res, 403, { success: false, message: 'You do not have permission to edit leads.' });
+    }
+    const param = String(req.params.id || '').trim();
+    if (!param) return sendJson(res, 400, { success: false, message: 'Lead id is required.' });
+    if (!req.body || !('corporateClientCode' in req.body)) {
+      return sendJson(res, 400, { success: false, message: 'corporateClientCode is required (a code to link, or null to clear).' });
+    }
+    const rawCode = req.body.corporateClientCode;
+    const clear = rawCode === null || String(rawCode).trim() === '';
+    const typedCode = clear ? '' : String(rawCode).trim().slice(0, 50);
+    const typedName = String(req.body.corporateClientName || '').trim().slice(0, 200);
+
+    // Resolve the link target BEFORE touching the lead: a readable
+    // sheet is authoritative (canonical code + name); an unreadable
+    // sheet falls back to the typed values (creation parity).
+    let linkCode: string | null = null;
+    let linkName: string | null = null;
+    if (!clear) {
+      const list = await listCorporateClients();
+      if (list.available) {
+        const hit = matchCorporateCode(list.clients, typedCode);
+        if (!hit) {
+          return sendJson(res, 400, { success: false, message: `Corporate client code "${typedCode}" is not in the Corporate Clients list.` });
+        }
+        linkCode = hit.code;
+        linkName = hit.name;
+      } else {
+        linkCode = typedCode;
+        linkName = typedName || null;
+      }
+    }
+
+    if (!useDb()) {
+      // Demo mirror: same semantics on the fallback store.
+      const lead: any = (fallbackStore.leads || []).find((l: any) => String(l.id) === param) || null;
+      if (!lead) return sendJson(res, 404, { success: false, message: 'Lead not found.' });
+      const visibility = await resolveCallerVisibility(caller);
+      const demoRow = { assigned_to: null, custom_fields: { assignedTo: lead.assignedTo }, created_by: lead.createdBy || null };
+      if (!isLeadAccessible(demoRow as any, visibility, caller)) {
+        return sendJson(res, 404, { success: false, message: 'Lead not found.' });
+      }
+      lead.corporateClientCode = linkCode || '';
+      lead.corporateClientName = linkName || '';
+      if (clear) {
+        if (String(lead.source || '') === CORPORATE_SOURCE) lead.source = 'Unknown';
+      } else {
+        lead.source = CORPORATE_SOURCE;
+      }
+      return sendJson(res, 200, {
+        success: true,
+        data: { corporateClientCode: linkCode, corporateClientName: linkName, source: String(lead.source || '') },
+      });
+    }
+
+    const row = await findLeadByIdRaw(param);
+    if (!row) return sendJson(res, 404, { success: false, message: 'Lead not found.' });
+    const visibility = await resolveCallerVisibility(caller);
+    if (!isLeadAccessible(row, visibility, caller)) {
+      return sendJson(res, 404, { success: false, message: 'Lead not found.' });
+    }
+    const leadId = String(row.id);
+    const previousCode = String(row.corporate_client_code || '') || null;
+    // Source rule (decided, PR body): linking sets the corporate
+    // source; clearing resets a corporate source to 'Unknown' (the
+    // lead's pre-link source is not stored anywhere, and a corporate
+    // source without a client would fail the create/update rule).
+    // Computed here, not in a CASE — Postgres cannot deduce one
+    // parameter's type across the CASE branches.
+    const nextSource = clear
+      ? (String(row.source || '') === CORPORATE_SOURCE ? 'Unknown' : String(row.source || ''))
+      : CORPORATE_SOURCE;
+    const updated = await getPool().query(
+      `UPDATE leads
+          SET corporate_client_code = $2,
+              corporate_client_name = $3,
+              source = $4,
+              updated_by = $5,
+              updated_at = NOW()
+        WHERE id = $1 AND is_deleted = FALSE
+        RETURNING corporate_client_code, corporate_client_name, source`,
+      [leadId, linkCode, linkName, nextSource, caller.id]
+    );
+    if (!updated.rows[0]) return sendJson(res, 404, { success: false, message: 'Lead not found.' });
+    await logAccessChange({
+      actorId: caller.id,
+      actionCode: clear ? 'leads.corporate_link.clear' : 'leads.corporate_link.set',
+      entityType: 'lead',
+      entityId: leadId,
+      metadata: { previousCode, code: linkCode, name: linkName },
+    });
+    return sendJson(res, 200, {
+      success: true,
+      data: {
+        corporateClientCode: updated.rows[0].corporate_client_code || null,
+        corporateClientName: updated.rows[0].corporate_client_name || null,
+        source: String(updated.rows[0].source || ''),
+      },
+    });
+  } catch (error: any) {
+    return sendJson(res, dbErrorStatus(error), { success: false, message: error?.message || 'Corporate link update failed' });
   }
 });
 
@@ -4470,24 +4660,27 @@ async function applyTermPolicyExemption(
 }
 
 /**
- * Won-terminal check (065): is this status a conversion?
- * Rename-proof via the dictionary's won names, with the 'Converted'
- * fast path when the dictionary is unreadable — the same pattern as
- * applyTermPolicyExemption above. Used by the follow-up endpoint to
- * stamp converted_at, the Corporate summary's conversion date.
+ * converted_at stamp (065, extended in the polish batch): every
+ * status-write path that can land a lead on a won terminal status
+ * stamps the conversion instant — first stamp only (COALESCE), the
+ * same rule the follow-up endpoint has always used. Runs on the
+ * caller's executor so it commits with the status write.
  */
-async function isWonTerminalStatus(status: string): Promise<boolean> {
-  const key = normalizeStatusKey(status);
-  let won = key === 'converted';
-  try {
-    const terminalInfo = await getTerminalStatusInfo();
-    won = terminalInfo.wonNames
-      .map((name: string) => normalizeStatusKey(name))
-      .includes(key);
-  } catch {
-    // Dictionary unreadable: keep the code-default fast path.
-  }
-  return won;
+async function stampConvertedAtIfWon(
+  exec: { query: Function },
+  leadId: string,
+  status: string,
+  isWonStatus: (status: string) => boolean,
+): Promise<void> {
+  if (!leadId || !status) return;
+  // The won check is pre-resolved by the caller BEFORE BEGIN
+  // (getWonStatusChecker) — a dictionary read here would run inside
+  // the open transaction and a failed read aborts it.
+  if (!isWonStatus(status)) return;
+  await exec.query(
+    `UPDATE leads SET converted_at = COALESCE(converted_at, NOW()) WHERE id = $1 AND converted_at IS NULL`,
+    [leadId]
+  );
 }
 
 /* ------------------------------------------------------------------
@@ -4664,7 +4857,7 @@ router.post('/leads/:id/follow-up', requireAuth, async (req: any, res) => {
       if ((lead as any).is_deleted === true) return sendJson(res, 404, { success: false, message: 'Lead not found.' });
       const visibility = await resolveCallerVisibility(caller);
       const fakeRow = { assignedTo: (lead as any).assignedTo, createdBy: (lead as any).createdBy || null };
-      if (!isLeadAccessible(fakeRow as any, visibility, caller) && !callerIsAdmin(req)) {
+      if (!isLeadAccessible(fakeRow as any, visibility, caller) && !(await callerIsAdmin(req))) {
         return sendJson(res, 403, { success: false, message: 'You do not have permission to update this lead.' });
       }
 
@@ -5165,7 +5358,7 @@ router.delete('/leads/:id', requireAuth, async (req, res) => {
     const lead = fallbackStore.leads.find((l: any) => l.id === req.params.id);
     if (lead) {
       const fakeRow = { assignedTo: lead.assignedTo, createdBy: lead.createdBy || null };
-      if (!isLeadAccessible(fakeRow, visibility, caller) && !callerIsAdmin(req)) {
+      if (!isLeadAccessible(fakeRow, visibility, caller) && !(await callerIsAdmin(req))) {
         return sendJson(res, 403, { success: false, message: 'You do not have permission to delete this lead.' });
       }
     }

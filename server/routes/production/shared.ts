@@ -162,9 +162,25 @@ export async function requireAdmin(req: any, res: any, next: any): Promise<void>
   }
 }
 
-export function callerIsAdmin(req: any): boolean {
-  const role = normalizeRole(req.currentUser?.role || req.currentUser?.roleCode);
-  return role === 'ADMIN' || role === 'SUPERADMIN';
+/** DB-fresh admin check for in-handler gates (polish batch, audit Low).
+ *  Same contract as requireAdmin: when a DB is configured the role is
+ *  resolved fresh via getCallerDbInfo (memoized per request), so a
+ *  demoted admin's stale 7-day JWT claim no longer opens these gates;
+ *  fail closed on no caller row / DB error. Demo mode (no DB) keeps
+ *  the token-claim check — production 503s without a DB before these
+ *  routes run, so the claim path never serves production traffic. */
+export async function callerIsAdmin(req: any): Promise<boolean> {
+  if (!useDb()) {
+    const role = normalizeRole(req.currentUser?.role || req.currentUser?.roleCode);
+    return role === 'ADMIN' || role === 'SUPERADMIN';
+  }
+  try {
+    const caller = await getCallerDbInfo(req);
+    const role = normalizeRole(caller?.role_code);
+    return Boolean(caller) && (role === 'ADMIN' || role === 'SUPERADMIN');
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -960,12 +976,12 @@ export function isLeadAccessible(leadRow: any, visibility: any, caller: CallerDb
  * another user's data.
  */
 export function requireSelfOrAdmin(paramName: string) {
-  return (req: any, res: any, next: any): void => {
+  return async (req: any, res: any, next: any): Promise<void> => {
     if (!req.currentUser) {
       res.status(401).json({ success: false, message: 'Unauthorized. Please log in again.' });
       return;
     }
-    if (callerIsAdmin(req)) {
+    if (await callerIsAdmin(req)) {
       next();
       return;
     }

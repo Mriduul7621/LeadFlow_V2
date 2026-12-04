@@ -29,6 +29,8 @@
  *    `.xlsx` or `.csv` instead.
  */
 
+import { downloadBlob } from './downloadBlob.js';
+
 export const LEGACY_XLS_MESSAGE =
   'Legacy .xls files are no longer supported. Please save the file as .xlsx or .csv and upload again.';
 
@@ -309,15 +311,5 @@ export async function downloadWorkbook(fileName: string, sheets: ExcelSheetSpec[
   const blob = new Blob([buf], {
     type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   });
-  const url = URL.createObjectURL(blob);
-  try {
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = fileName;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-  } finally {
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  }
+  downloadBlob(fileName, blob);
 }

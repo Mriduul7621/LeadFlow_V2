@@ -13,6 +13,7 @@ import { cn } from '../../../lib/utils';
 import { useCallerTeam } from '../hooks/useCallerTeam';
 import { usePermissions } from '../../shared/hooks/usePermissions';
 import { ApiError, apiRequest } from '../../shared/api/http';
+import { downloadBlob } from '../../shared/utils/downloadBlob';
 import {
   KPI_META,
   isKpiKey,
@@ -433,16 +434,9 @@ export default function TeamKpiDrilldown() {
         throw new Error(message);
       }
       const blob = await response.blob();
-      const url = URL.createObjectURL(blob);
-      const anchor = document.createElement('a');
-      anchor.href = url;
       const disposition = response.headers.get('Content-Disposition') || '';
       const match = /filename="([^"]+)"/.exec(disposition);
-      anchor.download = match ? match[1] : `kpi-${kpiKey}.xlsx`;
-      document.body.appendChild(anchor);
-      anchor.click();
-      anchor.remove();
-      URL.revokeObjectURL(url);
+      downloadBlob(match ? match[1] : `kpi-${kpiKey}.xlsx`, blob);
     } catch (err: any) {
       setExportError(err?.message || 'Export failed. Please try again.');
     } finally {

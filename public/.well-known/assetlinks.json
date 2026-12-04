@@ -1,12 +1,1 @@
-[
-  {
-    "relation": [
-      "delegate_permission/common.handle_all_urls"
-    ],
-    "target": {
-      "namespace": "android_app",
-      "package_name": "com.shantalife.leadflow",
-      "sha256_cert_fingerprints": []
-    }
-  }
-]
+[{"relation":["delegate_permission/common.handle_all_urls"],"target":{"namespace":"android_app","package_name":"com.shantalife.leadflow","sha256_cert_fingerprints":["04:86:AD:3A:C9:4C:B0:A2:F3:DE:32:C4:F5:45:A5:47:15:BF:64:8B:F1:C9:D4:9B:02:0F:D8:05:1D:58:12:C8"]}}]

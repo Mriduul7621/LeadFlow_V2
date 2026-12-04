@@ -393,6 +393,19 @@ export const leadService = {
     return apiRequest<CorporateClientSearchResult>(`/api/corporate-clients/search?q=${encodeURIComponent(query)}`);
   },
 
+  /** Corporate link clear/re-link (polish batch): code links, null clears. */
+  async setCorporateLink(
+    leadId: string,
+    corporateClientCode: string | null,
+    corporateClientName?: string,
+  ): Promise<{ corporateClientCode: string | null; corporateClientName: string | null; source: string }> {
+    return apiRequest(`/api/leads/${encodeURIComponent(leadId)}/corporate-link`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ corporateClientCode, corporateClientName: corporateClientName || '' }),
+    });
+  },
+
   async clearAllLeads(): Promise<void> {
     // Server safety rail: the purge is refused (400) unless the body
     // carries the typed confirmation.

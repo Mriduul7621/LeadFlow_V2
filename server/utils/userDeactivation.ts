@@ -31,6 +31,7 @@
 
 import { getTerminalStatusNames } from '../services/StageRulesService.js';
 import { createAssignmentNotifications } from '../services/NotificationService.js';
+import type { FcmPublishInput } from '../services/FcmService.js';
 
 /**
  * Resolve the terminal names through the caller's own client.
@@ -152,6 +153,10 @@ export async function transferOpenLeads(
     actorUserId?: string | null;
     actorEmployeeId: string;
     note?: string;
+    /** Post-commit FCM deferral (polish batch): this runs inside the
+     *  caller's transaction — publish intents collect here and the
+     *  caller flushes after COMMIT. */
+    deferPublish?: FcmPublishInput[];
   }
 ): Promise<TransferResult> {
   if (!(await hasLeadsTable(client))) return { transferred: 0, leadCodes: [], notified: 0 };
@@ -210,6 +215,7 @@ export async function transferOpenLeads(
         changedByEmployeeId: opts.actorEmployeeId,
         eventType: 'lead-reassigned',
         assignmentHistoryId: String(latest?.id || `assign_xfer_${row.id}`),
+        deferPublish: opts.deferPublish,
       });
       await client.query('RELEASE SAVEPOINT xfer_notify');
       notified += 1;

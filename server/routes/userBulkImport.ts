@@ -92,8 +92,11 @@ export interface ReferenceMaps {
   teamByName: Map<string, { id: string; team_code: string; team_name: string; is_active: boolean }>;
   existingByEmpId: Map<string, { id: string; employee_id: string; email: string; role_id: string | null; department_id: string | null; department_ids?: string[]; team_id: string | null; manager_id: string | null; is_active: boolean; role_code: string | null; hierarchy_level: number; department_code?: string | null }>;
   existingByEmail: Map<string, { id: string; employee_id: string; email: string }>;
-  /** 064: FA code (uppercase) -> the account that already holds it. */
-  existingByFaCode: Map<string, { id: string; employee_id: string }>;
+  /** 064: FA code (uppercase) -> the account that already holds it.
+   *  Polish batch: carries the FULL entry (same object as
+   *  existingByEmpId) so a manager value that is an FA code resolves
+   *  with the same active/department/level facts as an Employee ID. */
+  existingByFaCode: Map<string, { id: string; employee_id: string; email: string; role_id: string | null; department_id: string | null; department_ids?: string[]; team_id: string | null; manager_id: string | null; is_active: boolean; role_code: string | null; hierarchy_level: number; department_code?: string | null }>;
   allUsersManagerMap: Map<string, string | null>; // employee_id uppercase -> manager employee_id uppercase or null
   allUsersById: Map<string, string>; // user id -> employee_id uppercase
   existingById: Map<string, { id: string; employee_id: string; role_id: string | null; department_id: string | null; hierarchy_level: number; role_code: string | null; is_active: boolean }>;
@@ -297,7 +300,7 @@ export function buildReferenceMaps(opts: {
   const existingByEmail = new Map<string, any>();
   const existingById = new Map<string, any>();
   // 064: FA code -> the account holding it, for the uniqueness check.
-  const existingByFaCode = new Map<string, { id: string; employee_id: string }>();
+  const existingByFaCode = new Map<string, any>();
   for (const u of opts.existingUsers) {
     const active = u.is_active !== false && String(u.account_status || '').toUpperCase() !== 'INACTIVE';
     const empUpper = String(u.employee_id).toUpperCase();
@@ -321,7 +324,7 @@ export function buildReferenceMaps(opts: {
     if (u.email) existingByEmail.set(String(u.email).toLowerCase(), entry);
     existingById.set(u.id, entry);
     const faCode = String((u as any).idra_fa_code || '').trim().toUpperCase();
-    if (faCode) existingByFaCode.set(faCode, { id: u.id, employee_id: u.employee_id });
+    if (faCode) existingByFaCode.set(faCode, entry);
   }
 
   const allUsersById = new Map<string, string>();
@@ -437,9 +440,24 @@ export function validateBulkRows(opts: {
   }
 
   // Build batch manager map for cycle detection: employeeId -> managerEmployeeId (from batch)
+  // Polish batch: a manager value may be an FA code (roster sheets
+  // whose UM/BM/GM Code columns hold FA codes) — canonicalize it to
+  // the manager's Employee ID so the cycle walk (keyed by employee
+  // id) still sees the link. Employee ID match wins over FA code.
+  const batchFaToEmp = new Map<string, string>();
+  for (const r of rows) {
+    if (r.idraFaCode) batchFaToEmp.set(r.idraFaCode, r.employeeId);
+  }
+  const canonicalManagerEmp = (value: string): string => {
+    if (!value) return value;
+    if (rows.some(r => r.employeeId === value) || maps.existingByEmpId.has(value)) return value;
+    return batchFaToEmp.get(value)
+      || maps.existingByFaCode.get(value)?.employee_id?.toUpperCase()
+      || value;
+  };
   const batchManagerMap = new Map<string, string | null>();
   for (const r of rows) {
-    batchManagerMap.set(r.employeeId, r.reportingManagerEmployeeId || null);
+    batchManagerMap.set(r.employeeId, r.reportingManagerEmployeeId ? canonicalManagerEmp(r.reportingManagerEmployeeId) : null);
   }
 
   // Combined manager map for cycle detection: batch overrides existing
@@ -588,14 +606,18 @@ export function validateBulkRows(opts: {
     const managerInput = row.reportingManagerEmployeeId;
 
     if (managerInput) {
-      if (managerInput === row.employeeId) {
+      if (managerInput === row.employeeId || (row.idraFaCode && managerInput === row.idraFaCode)) {
         errors.push('User cannot report to self');
       } else {
-        // Check if manager exists in batch
-        const batchManagerRow = rows.find(r => r.employeeId === managerInput);
+        // Check if manager exists in batch. Polish batch: the manager
+        // value may be an FA code — Employee ID match wins, FA code
+        // is the fallback (roster sheets differ in what their
+        // UM/BM/GM Code columns hold).
+        const batchManagerRow = rows.find(r => r.employeeId === managerInput)
+          || rows.find(r => r.idraFaCode && r.idraFaCode === managerInput);
         if (batchManagerRow) {
           managerIsSameBatch = true;
-          managerResolved = managerInput;
+          managerResolved = batchManagerRow.employeeId;
           // For same-batch, we need to ensure that batch manager row is not itself error? But we allow order independent.
           // We'll resolve managerId later during commit after creation.
           // For validation, we need manager's role level and department from batch row
@@ -625,7 +647,7 @@ export function validateBulkRows(opts: {
               // department judgement (the commit path re-validates every
               // link via validateReportingLink against the final state
               // anyway).
-              const mgrStored = maps.existingByEmpId.get(managerInput);
+              const mgrStored = maps.existingByEmpId.get(batchManagerRow.employeeId);
               warnings.push(...reportingLinkWarnings({
                 employeeLevel: roleLevel,
                 managerLevel: mgrRoleLevel,
@@ -642,8 +664,10 @@ export function validateBulkRows(opts: {
             errors.push(`Reporting manager \"${managerInput}\" must be an active employee`);
           }
         } else {
-          // Check existing DB
-          const existingMgr = maps.existingByEmpId.get(managerInput);
+          // Check existing DB — Employee ID first, FA code fallback
+          // (polish batch; same precedence as the batch lookup).
+          const existingMgr = maps.existingByEmpId.get(managerInput)
+            || maps.existingByFaCode.get(managerInput);
           if (!existingMgr) {
             errors.push(`Reporting manager \"${managerInput}\" not found (must exist in database or in the same file)`);
           } else {
