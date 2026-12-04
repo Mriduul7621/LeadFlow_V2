@@ -148,6 +148,11 @@ export default function FollowUpStrategy() {
   const callerTeam = useCallerTeam();
   const [searchParams, setSearchParams] = useSearchParams();
   const bucketFromUrl = searchParams.get('bucket');
+  // ?assignee=<employeeId> (Must Batch B): the league table's
+  // click-through — the whole queue (tab counts + list) narrows
+  // to that agent, server-filtered by the existing assignedTo
+  // parameter. Takes precedence over the TL Self toggle.
+  const assigneeParam = searchParams.get('assignee') || '';
   const [active, setActive] = useState<Bucket>(isValidBucket(bucketFromUrl) ? bucketFromUrl : 'overdue');
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState<FollowUpQueueResult | null>(null);
@@ -194,10 +199,16 @@ export default function FollowUpStrategy() {
 
   // Keep the selected bucket in the URL so dashboard deep links
   // (/follow-up?bucket=overdue|today|upcoming|noaction) open the right tab, and the
-  // browser back/forward buttons still work.
+  // browser back/forward buttons still work. The assignee filter
+  // (Must Batch B) rides along so switching buckets keeps the
+  // drilled-into agent.
   const selectBucket = (bucket: Bucket) => {
     setActive(bucket);
-    setSearchParams({ bucket }, { replace: true });
+    setSearchParams(assigneeParam ? { bucket, assignee: assigneeParam } : { bucket }, { replace: true });
+  };
+
+  const clearAssignee = () => {
+    setSearchParams({ bucket: active }, { replace: true });
   };
 
   useEffect(() => {
@@ -209,14 +220,18 @@ export default function FollowUpStrategy() {
   const load = useCallback(async (bucket: Bucket) => {
     setLoading(true);
     try {
-      const result = await leadService.getFollowUpQueue({ bucket, limit: 100 });
+      const result = await leadService.getFollowUpQueue({
+        bucket,
+        limit: 100,
+        ...(assigneeParam ? { assignedTo: assigneeParam } : {}),
+      });
       setData(result);
     } catch (err: any) {
       toast.error(err?.message || 'Could not load follow-up queue');
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [assigneeParam]);
 
   const loadSelf = useCallback(async (bucket: Bucket) => {
     if (!user?.employeeId) return;
@@ -249,8 +264,8 @@ export default function FollowUpStrategy() {
   }, [active, load]);
 
   useEffect(() => {
-    if (displayRole === 'teamLead' && listScope === 'self') void loadSelf(active);
-  }, [active, displayRole, listScope, loadSelf]);
+    if (!assigneeParam && displayRole === 'teamLead' && listScope === 'self') void loadSelf(active);
+  }, [active, displayRole, listScope, loadSelf, assigneeParam]);
 
   useEffect(() => {
     void loadLeads();
@@ -270,6 +285,15 @@ export default function FollowUpStrategy() {
     [callerTeam.overview],
   );
   const people = useMemo(() => callerTeam.overview?.people ?? [], [callerTeam.overview]);
+  // The drilled-into agent's display name for the assignee chip
+  // (Must Batch B) — the raw employee id is the fallback.
+  const assigneeName = useMemo(() => {
+    if (!assigneeParam) return '';
+    const person = people.find(
+      p => String(p.employeeId).toUpperCase() === assigneeParam.toUpperCase(),
+    );
+    return person?.name || assigneeParam;
+  }, [people, assigneeParam]);
   const scopeIds = useMemo(
     () => (self ? new Set(scopePeople(people, self, displayRole).map(p => String(p.employeeId).toUpperCase())) : null),
     [people, self, displayRole],
@@ -306,8 +330,11 @@ export default function FollowUpStrategy() {
   // The displayed items: the Self result for a TL on Self, else
   // the team result — filtered to the scope (Manager subtree;
   // Admin minus admin-assigned). Unassigned items stay
-  // (distribution work); the Agent's list is unchanged.
-  const rawItems = (displayRole === 'teamLead' && listScope === 'self' ? selfData?.items : data?.items) || [];
+  // (distribution work); the Agent's list is unchanged. With an
+  // ?assignee= filter (Must Batch B) the main result IS that
+  // agent's queue, so the Self result never wins.
+  const showSelf = !assigneeParam && displayRole === 'teamLead' && listScope === 'self';
+  const rawItems = (showSelf ? selfData?.items : data?.items) || [];
   const items = useMemo(() => {
     if (displayRole === 'agent' || !scopeIds) return rawItems;
     return rawItems.filter(item => {
@@ -433,13 +460,13 @@ export default function FollowUpStrategy() {
     }
   };
 
-  const listLoading = displayRole === 'teamLead' && listScope === 'self' ? selfLoading : loading;
+  const listLoading = showSelf ? selfLoading : loading;
 
   // Honest truncation (Must Batch A, 2026-12-04): the queue loads
   // one server page (limit 100); when the bucket holds more, say
   // so instead of silently capping the list. The tab/KPI counts
   // were always the true server totals — only the LIST was capped.
-  const activeResult = displayRole === 'teamLead' && listScope === 'self' ? selfData : data;
+  const activeResult = showSelf ? selfData : data;
   const pageTotal = activeResult?.pagination?.total ?? 0;
   const pageLimit = activeResult?.pagination?.limit ?? 100;
   const listTruncated = pageTotal > pageLimit;
@@ -529,7 +556,18 @@ export default function FollowUpStrategy() {
         ))}
       </div>
 
-      {displayRole === 'teamLead' && (
+      {assigneeParam && (
+        <div className="ep-scope-toggle" role="status" aria-label="Assignee filter">
+          <span className="ep-pill active">
+            Showing {assigneeName}&apos;s follow-ups
+          </span>
+          <button type="button" className="ep-btn" onClick={clearAssignee}>
+            Show everyone
+          </button>
+        </div>
+      )}
+
+      {!assigneeParam && displayRole === 'teamLead' && (
         <div className="ep-scope-toggle" role="group" aria-label="Whose follow-ups to show">
           <button
             type="button"

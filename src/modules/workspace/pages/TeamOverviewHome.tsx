@@ -8,6 +8,7 @@ import { usePermissions } from '../../shared/hooks/usePermissions';
 import { getSelfPerson, summarizeTeamTotals } from '../../team/services/teamOverviewService';
 import { kpiDrilldownUrl } from '../../team/utils/kpiDrilldown';
 import { EnterpriseErrorPanel } from '../components/EnterpriseErrorPanel';
+import { FollowUpLeagueTable } from '../components/FollowUpLeagueTable';
 import NoAccessYet from '../../shared/components/NoAccessYet';
 import { HomeSkeleton, KpiCard, OverviewHeading } from '../components/EnterprisePrimitives';
 import { activityBuckets, type ActivityRange } from '../utils/agentWorkspaceData';
@@ -347,6 +348,8 @@ export function TeamOverviewHome(props: { scope: 'teamLead' | 'manager' | 'admin
           )}
         </div>
       </div>
+
+      <FollowUpLeagueTable scopeEmployeeIds={scopeIds} />
 
       <div className="ep-layout2">
         <div className="ep-card">

@@ -51,6 +51,10 @@ import {
   runLeadSlaBreachAlerts,
   type SlaBreachRunSummary,
 } from './LeadSlaService.js';
+import {
+  runOverdueEscalations,
+  type OverdueEscalationRunSummary,
+} from './OverdueEscalationService.js';
 import { getNotificationSettings } from './NotificationSettingsService.js';
 import { publishToUserTopic } from './FcmService.js';
 
@@ -629,6 +633,18 @@ export interface DailyPushRunSummary {
     escalated: number;
     deduped: number;
   };
+  /**
+   * Overdue follow-up escalation that rides this same morning run
+   * (Must Batch B): leads more than 24h past their follow-up date
+   * notify the assignee's direct leader (in-app + FCM), once per
+   * due-date episode. Independent of Web Push configuration.
+   */
+  overdueEscalation: {
+    scanned: number;
+    escalated: number;
+    deduped: number;
+    skippedNoLeader: number;
+  };
 }
 
 /**
@@ -642,6 +658,7 @@ export async function runDailyPushReminders(now: Date = new Date()): Promise<Dai
     enabled: false, usersTargeted: 0, sent: 0, pruned: 0, failed: 0, skippedNoDue: 0,
     fcmSent: 0, fcmFailed: 0,
     sla: { enabled: false, breached: 0, alerted: 0, escalated: 0, deduped: 0 },
+    overdueEscalation: { scanned: 0, escalated: 0, deduped: 0, skippedNoLeader: 0 },
   };
 
   // First-contact SLA breach detection rides this existing morning
@@ -660,6 +677,24 @@ export async function runDailyPushReminders(now: Date = new Date()): Promise<Dai
     };
   } catch (error: any) {
     console.warn(`[push-reminders] SLA breach detection failed: ${error?.message || 'unknown error'}`);
+  }
+
+  // Overdue follow-up escalation (Must Batch B) rides this same
+  // morning run — no new cron. It creates IN-APP leader alerts
+  // (+ FCM via the insert hook), so it runs even when Web Push is
+  // not configured; a detection failure never breaks the push run.
+  // Timing: an escalation fires on the first morning run after a
+  // lead crosses 24h overdue (documented in the service header).
+  try {
+    const escalationRun: OverdueEscalationRunSummary = await runOverdueEscalations(now);
+    summary.overdueEscalation = {
+      scanned: escalationRun.scanned,
+      escalated: escalationRun.escalated,
+      deduped: escalationRun.deduped,
+      skippedNoLeader: escalationRun.skippedNoLeader,
+    };
+  } catch (error: any) {
+    console.warn(`[push-reminders] overdue escalation failed: ${error?.message || 'unknown error'}`);
   }
 
   // DZ-1 (Honest Settings): the "Daily Push Summary" toggle in
