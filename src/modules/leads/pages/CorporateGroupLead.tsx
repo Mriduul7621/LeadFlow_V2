@@ -268,7 +268,7 @@ export default function CorporateGroupLead() {
                 <table className="w-full text-left">
                   <thead>
                     <tr>
-                      <th>Agent</th>
+                      <th>Employee</th>
                       <th style={{ textAlign: 'right' }}>Companies visited</th>
                       <th style={{ textAlign: 'right' }}>Leads</th>
                       <th style={{ textAlign: 'right' }}>Converted</th>

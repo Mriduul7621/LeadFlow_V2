@@ -235,7 +235,6 @@ export function TeamOverviewHome(props: { scope: 'teamLead' | 'manager' | 'admin
   return (
     <div className="ep-page">
       <OverviewHeading
-        eyebrow={scope === 'admin' ? 'ORGANISATION OVERVIEW' : 'TEAM COMMAND CENTER'}
         title="Team Overview"
         sub={`${teamName} · ${memberCount} member${memberCount === 1 ? '' : 's'} · Week ${weekNumber}`}
         actions={

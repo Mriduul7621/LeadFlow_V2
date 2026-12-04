@@ -80,8 +80,11 @@ describe('UI English-only & Design Modernization — source guards', () => {
     assert.ok(visible.includes('Set up your Lead Management System'), 'first-time setup subtitle must be English');
     assert.ok(visible.includes('Employee ID'), 'Login must label Employee ID in English');
     assert.ok(visible.includes('Password'), 'Login must label Password in English');
-    assert.ok(visible.includes('Remember Me'), 'Login must have the English Remember Me option');
-    assert.ok(visible.includes('Login'), 'Login CTA must be English');
+    // Role Redesign Batch 1 (2026-12-05): the board login has no
+    // Remember Me / Forgot Password row and its CTA reads "Sign In".
+    assert.ok(!visible.includes('Remember Me'), 'Login must not carry the retired Remember Me option');
+    assert.ok(!visible.includes('Forgot Password'), 'Login must not carry the retired Forgot Password button');
+    assert.ok(visible.includes('Sign In'), 'Login CTA must be the board\'s English "Sign In"');
     assert.ok(visible.includes('Shanta Life Insurance'), 'footer must be English');
   });
 
@@ -145,7 +148,9 @@ describe('UI English-only & Design Modernization — source guards', () => {
     // and the sections are the demo's — "My Work" survives as the
     // sidebar label (pinned in enterprise-nav.test.ts), not as a
     // literal on the home.
-    assert.ok(agent.includes('Personal workspace'), 'Agent home must keep the Personal workspace eyebrow');
+    // Role Redesign Batch 1 (2026-12-05): the boards carry no
+    // eyebrow anywhere — the Personal workspace eyebrow is gone.
+    assert.ok(!agent.includes('Personal workspace'), 'Agent home must not carry the retired eyebrow');
     assert.ok(agent.includes("Here's your personal performance and what needs your attention today."), 'Agent home greeting subline must be English');
     assert.ok(agent.includes('Priority follow-ups'), 'Agent home must have Priority follow-ups');
     assert.ok(agent.includes('My pipeline'), 'Agent home must have My pipeline');
@@ -157,7 +162,9 @@ describe('UI English-only & Design Modernization — source guards', () => {
     // the demo: eyebrow + "Team Overview", no "Welcome back").
     const team = stripComments(read('src/modules/workspace/pages/TeamOverviewHome.tsx'));
     assert.ok(team.includes('Team Overview'), 'shared home title must be Team Overview');
-    assert.ok(team.includes('TEAM COMMAND CENTER'), 'shared home eyebrow must be English');
+    // Role Redesign Batch 1 (2026-12-05): no eyebrow on the boards.
+    assert.ok(!team.includes('TEAM COMMAND CENTER'), 'shared home must not carry the retired eyebrow');
+    assert.ok(!team.includes('ORGANISATION OVERVIEW'), 'shared home must not carry the retired admin eyebrow');
     assert.ok(team.includes('Member performance'), 'shared home must have Member performance in English');
     assert.ok(team.includes('Follow-up health'), 'shared home must have Follow-up health in English');
     assert.ok(team.includes('At-risk leads'), 'shared home must have At-risk leads in English');

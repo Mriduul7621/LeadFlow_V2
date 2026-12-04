@@ -461,23 +461,31 @@ const BOTTOM_NAV_TABS: Record<EnterpriseRole, BottomNavTabDef[]> = {
   // did not specify these — they follow the new sidebar's first
   // four working pages per role (reported to him for veto). The
   // agent's tabs are unchanged.
+  // Role Redesign Batch 1 (2026-12-05): labels take the boards'
+  // short forms (Overview / Members / Users / Performance) so four
+  // tabs fit a phone; the sidebar keeps the full labels. The one
+  // exception is "Follow-up Queue" — Mahadi's locked decision
+  // (2026-12-05) keeps that label everywhere, superseding the
+  // board's short "Follow-ups". Icons already match the boards
+  // (file for the Team Lead follow-up tab, person+cog for the
+  // Admin Users tab — audit rows S0-13/S0-14 were misreads).
   admin: [
-    { label: 'Team Overview', path: '/', icon: LayoutDashboard },
+    { label: 'Overview', path: '/', icon: LayoutDashboard },
     { label: 'All Leads', path: '/leads', icon: ClipboardList },
-    { label: 'Users & Roles', path: '/users', icon: UserCog },
-    { label: 'Team Performance', path: '/execution-intelligence', icon: BarChart3, permission: 'execution_intelligence' },
+    { label: 'Users', path: '/users', icon: UserCog },
+    { label: 'Performance', path: '/execution-intelligence', icon: BarChart3, permission: 'execution_intelligence' },
   ],
   manager: [
-    { label: 'Team Overview', path: '/', icon: LayoutDashboard },
+    { label: 'Overview', path: '/', icon: LayoutDashboard },
     { label: 'Team Leads', path: '/leads', icon: ClipboardList },
-    { label: 'Team Members', path: '/team', icon: Users },
-    { label: 'Team Performance', path: '/execution-intelligence', icon: BarChart3, permission: 'execution_intelligence' },
+    { label: 'Members', path: '/team', icon: Users },
+    { label: 'Performance', path: '/execution-intelligence', icon: BarChart3, permission: 'execution_intelligence' },
   ],
   teamLead: [
-    { label: 'Team Overview', path: '/', icon: LayoutDashboard },
+    { label: 'Overview', path: '/', icon: LayoutDashboard },
     { label: 'Team Leads', path: '/leads', icon: ClipboardList },
     { label: 'Follow-up Queue', path: '/follow-up', icon: FileText },
-    { label: 'Team Members', path: '/team', icon: Users },
+    { label: 'Members', path: '/team', icon: Users },
   ],
   agent: [
     { label: 'My Work', path: '/', icon: LayoutDashboard },

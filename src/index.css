@@ -714,6 +714,12 @@
   color: #26332D;
   font-family: "Open Sans", "Inter", ui-sans-serif, system-ui, sans-serif;
 }
+/* Role Redesign Batch 1 (2026-12-05): splash + login rebuilt to
+   the role boards — flat beige canvas (#FDFBF7), funnel app icon,
+   plain ink wordmark, CAPTURE • FOLLOW UP • CONVERT tagline,
+   orange rule, Shanta Life footer. Board tokens: olive #978C21,
+   olive-dark #7E771B, orange #F3702B, ink #3C3C3C, muted #78716C,
+   line #E7E5E4. */
 .leadflow-splash-screen {
   position: relative;
   display: flex;
@@ -724,7 +730,7 @@
   justify-content: center;
   overflow: hidden;
   isolation: isolate;
-  background: linear-gradient(180deg, #FFFDF8 0%, #FBFAF1 64%, #F4F1E1 100%);
+  background: #FDFBF7;
   cursor: pointer;
 }
 .leadflow-splash-brand {
@@ -738,89 +744,54 @@
   text-align: center;
   transform: translateY(-2vh);
 }
-.leadflow-splash-logo {
+.leadflow-splash-icon {
   display: block;
-  width: 124px;
-  height: 84px;
-  margin-bottom: 9px;
-  object-fit: contain;
-  object-position: center;
+  width: 88px;
+  height: 88px;
+  margin-bottom: 16px;
+  border-radius: 22px;
+  box-shadow: 0 6px 18px rgba(60, 60, 60, .18);
 }
 .leadflow-wordmark {
-  color: #182B25;
-  font-size: clamp(44px, 12.5vw, 58px);
-  font-weight: 800;
-  line-height: 1.04;
-  letter-spacing: -2.2px;
-}
-.leadflow-wordmark strong {
-  color: #F3702B;
-  font-weight: 800;
+  color: #3C3C3C;
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1.15;
 }
 .leadflow-tagline {
-  margin: 5px 0 0;
-  color: #5D665D;
-  font-size: 12px;
+  margin: 8px 0 0;
+  color: #78716C;
+  font-size: 11px;
   font-weight: 600;
-  letter-spacing: .02em;
+  letter-spacing: .14em;
 }
-.leadflow-splash-leaves {
-  position: absolute;
-  z-index: 0;
-  right: -9%;
-  bottom: 7%;
-  left: -9%;
-  height: 39%;
-  pointer-events: none;
-  opacity: .95;
-}
-.leadflow-splash-leaves .leaf {
-  position: absolute;
+.leadflow-splash-rule {
   display: block;
-  border-radius: 100% 0 100% 0;
-  transform-origin: bottom center;
-}
-.leadflow-splash-leaves .leaf-one {
-  left: 8%;
-  bottom: -7%;
-  width: 57%;
-  height: 76%;
-  transform: rotate(-24deg);
-  background: linear-gradient(135deg, rgba(223, 229, 194, .28), rgba(192, 205, 151, .62));
-}
-.leadflow-splash-leaves .leaf-two {
-  left: 31%;
-  bottom: -15%;
-  width: 58%;
-  height: 92%;
-  transform: rotate(20deg);
-  background: linear-gradient(135deg, rgba(220, 228, 192, .75), rgba(242, 235, 204, .22));
-}
-.leadflow-splash-leaves .leaf-three {
-  right: -1%;
-  bottom: -22%;
-  width: 44%;
-  height: 79%;
-  transform: rotate(42deg);
-  background: linear-gradient(135deg, rgba(249, 218, 190, .18), rgba(243, 112, 43, .30));
+  width: 44px;
+  height: 3px;
+  margin-top: 14px;
+  border-radius: 2px;
+  background: #F3702B;
 }
 .leadflow-splash-footer {
   position: absolute;
   z-index: 2;
-  bottom: max(28px, env(safe-area-inset-bottom));
+  bottom: max(24px, env(safe-area-inset-bottom));
   left: 0;
   right: 0;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  color: #29392D;
-  font-size: 12px;
-  font-weight: 700;
+  gap: 7px;
+  padding: 0 16px;
+  color: #78716C;
+  font-size: 11px;
+  font-weight: 500;
+  text-align: center;
 }
-.leadflow-splash-footer img {
-  width: 17px;
-  height: 17px;
+.leadflow-splash-footer-logo {
+  height: 30px;
   object-fit: contain;
 }
 .leadflow-login-screen {
@@ -832,11 +803,7 @@
   justify-content: flex-start;
   overflow: hidden;
   padding: max(52px, calc(env(safe-area-inset-top) + 34px)) 24px max(22px, env(safe-area-inset-bottom));
-  background-color: #FDFBF3;
-  background-image: linear-gradient(rgba(255, 255, 255, .16), rgba(255, 255, 255, .16)), url("/login-background.png");
-  background-position: center bottom;
-  background-repeat: no-repeat;
-  background-size: cover;
+  background: #FDFBF7;
 }
 .leadflow-login-content {
   position: relative;
@@ -845,20 +812,33 @@
   max-width: 360px;
   margin: 0 auto;
 }
+.leadflow-login-brand {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-bottom: 22px;
+  color: #3C3C3C;
+  font-size: 18px;
+  font-weight: 700;
+}
+.leadflow-login-brand-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+}
 .leadflow-login-heading {
-  margin-bottom: 30px;
+  margin-bottom: 26px;
 }
 .leadflow-login-heading h1 {
   margin: 0 0 6px;
-  color: #222D27;
-  font-size: 27px;
-  font-weight: 800;
+  color: #3C3C3C;
+  font-size: 24px;
+  font-weight: 700;
   line-height: 1.2;
-  letter-spacing: -.65px;
 }
 .leadflow-login-heading p {
   margin: 0;
-  color: #74796F;
+  color: #78716C;
   font-size: 13px;
   font-weight: 500;
 }
@@ -868,108 +848,68 @@
 .leadflow-credentials-form {
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 12px;
 }
+/* Board field: the label sits INSIDE the bordered box, above a
+   borderless input. */
 .leadflow-login-field {
   display: flex;
   min-width: 0;
   flex-direction: column;
-  gap: 8px;
+  padding: 9px 12px;
+  border: 1px solid #E7E5E4;
+  border-radius: 10px;
+  background: #FFFFFF;
+  transition: border-color .16s ease, box-shadow .16s ease;
+}
+.leadflow-login-field:focus-within {
+  border-color: #978C21;
+  box-shadow: 0 0 0 3px rgba(151, 140, 33, .12);
 }
 .leadflow-login-field > label {
-  color: #333D35;
-  font-size: 12px;
+  margin-bottom: 2px;
+  color: #78716C;
+  font-size: 10px;
   font-weight: 700;
 }
 .leadflow-login-field input {
   box-sizing: border-box;
   width: 100%;
-  min-height: 45px;
-  padding: 0 12px;
-  border: 1px solid #E4E5DC;
-  border-radius: 7px;
-  outline: none;
-  background: rgba(255,255,255,.88);
-  color: #26332D;
-  font-family: inherit;
-  font-size: 12px;
-  font-weight: 500;
-  box-shadow: 0 1px 2px rgba(32, 44, 32, .025);
-  transition: border-color .16s ease, box-shadow .16s ease;
-}
-.leadflow-login-field input::placeholder {
-  color: #A1A49A;
-  font-weight: 400;
-}
-.leadflow-login-field input:focus {
-  border-color: #978C21;
-  box-shadow: 0 0 0 3px rgba(151, 140, 33, .12);
-}
-.leadflow-password-wrap {
-  position: relative;
-}
-.leadflow-password-wrap input {
-  padding-right: 38px;
-}
-.leadflow-password-wrap > svg {
-  position: absolute;
-  top: 50%;
-  right: 13px;
-  color: #858A7F;
-  transform: translateY(-50%);
-}
-.leadflow-login-options {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  margin-top: -4px;
-}
-.leadflow-remember {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  color: #596153;
-  font-size: 10px;
-  font-weight: 600;
-}
-.leadflow-remember input {
-  width: 13px;
-  height: 13px;
-  margin: 0;
-  accent-color: #817719;
-}
-.leadflow-forgot {
   padding: 0;
   border: 0;
+  outline: none;
   background: transparent;
-  color: #817719;
-  font-size: 10px;
-  font-weight: 700;
-  cursor: pointer;
+  color: #3C3C3C;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 500;
+}
+.leadflow-login-field input::placeholder {
+  color: #A8A29E;
+  font-weight: 400;
 }
 .leadflow-login-submit {
   display: inline-flex;
+  box-sizing: border-box;
   width: 100%;
-  min-height: 44px;
+  min-height: 46px;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  margin-top: 2px;
+  margin-top: 4px;
   padding: 11px 16px;
   border: 0;
-  border-radius: 7px;
-  background: #817719;
+  border-radius: 10px;
+  background: #978C21;
   color: #FFFFFF;
   font-family: inherit;
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 700;
-  box-shadow: 0 4px 10px rgba(129, 119, 25, .15);
   cursor: pointer;
   transition: background .16s ease, transform .16s ease;
 }
 .leadflow-login-submit:hover {
-  background: #716913;
+  background: #7E771B;
 }
 .leadflow-login-submit:active {
   transform: scale(.99);
@@ -979,26 +919,36 @@
   cursor: wait;
 }
 .leadflow-field-error {
-  margin: -2px 0 0;
-  color: #C43C32;
-  font-size: 10px;
+  margin: 4px 0 0;
+  color: #DC2626;
+  font-size: 11px;
   font-weight: 600;
 }
 .leadflow-login-help {
-  margin: 17px 0 0;
-  color: #7E8277;
+  margin: 14px 0 0;
+  color: #78716C;
   text-align: center;
-  font-size: 9px;
+  font-size: 12px;
   font-weight: 500;
 }
 .leadflow-auth-footer {
   position: relative;
   z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
   margin-top: auto;
   padding-top: 28px;
-  color: #878A7D;
+  color: #78716C;
   text-align: center;
-  font-size: 10px;
+  font-size: 11px;
+  font-weight: 500;
+}
+.leadflow-auth-footer-logo {
+  height: 26px;
+  object-fit: contain;
+  opacity: .85;
 }
 .leadflow-spinner {
   width: 16px;
@@ -1932,9 +1882,11 @@
 .ep-topright { display: flex; align-items: center; gap: 13px; flex-shrink: 0; }
 .ep-crumb { color: var(--ep-muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ep-crumb b { color: var(--ep-ink); font-weight: 650; }
+/* Board avatar (Role Redesign Batch 1): olive #978C21 circle,
+   white initials. */
 .ep-avatar {
-  width: 35px; height: 35px; border-radius: 50%; background: #e7eadb;
-  color: var(--ep-deep); display: grid; place-items: center; font-weight: 800; font-size: 12px;
+  width: 35px; height: 35px; border-radius: 50%; background: #978C21;
+  color: white; display: grid; place-items: center; font-weight: 800; font-size: 12px;
   flex-shrink: 0; overflow: hidden;
 }
 .ep-userlabel { font-size: 12px; font-weight: 650; line-height: 1.3; }
@@ -1947,8 +1899,12 @@
   border-radius: 999px; background: #fef2f2; border: 1px solid #fecaca;
   font-size: 11px; font-weight: 700; color: #b91c1c; white-space: nowrap;
 }
+/* Board bell (Role Redesign Batch 1): a white circle with a
+   hairline border. The unread COUNT badge stays (live behaviour;
+   the board's plain dot is a mock simplification). */
 .ep-bell {
-  position: relative; padding: 9px; border: 1px solid var(--ep-line); border-radius: 10px;
+  position: relative; width: 36px; height: 36px; padding: 0;
+  border: 1px solid var(--ep-line); border-radius: 50%;
   color: var(--ep-muted); background: white; display: grid; place-items: center;
 }
 .ep-bell:hover { color: var(--ep-deep); background: #f6f6f0; }
@@ -1958,11 +1914,12 @@
   border-radius: 999px; display: flex; align-items: center; justify-content: center;
   border: 2px solid white;
 }
-.ep-hamburger {
-  display: none;
-  border: 1px solid var(--ep-line); background: white; border-radius: 9px;
-  padding: 9px 11px; color: var(--ep-ink);
-}
+/* Board mobile header pieces (Role Redesign Batch 1): the page
+   title and the avatar drawer trigger exist only on phones; the
+   720px block below turns them on and hides the breadcrumb +
+   profile chip in their place. */
+.ep-mobile-title { display: none; }
+.ep-mobile-avatar { display: none; }
 
 /* --- Content + overview composition --- */
 .ep-content { max-width: 1450px; margin: auto; padding: 30px 32px 50px; width: 100%; }
@@ -1971,11 +1928,7 @@
   display: flex; justify-content: space-between; align-items: flex-start;
   gap: 20px; margin-bottom: 24px;
 }
-.ep-eyebrow {
-  font-size: 10px; letter-spacing: 1.5px; text-transform: uppercase;
-  color: var(--ep-olive); font-weight: 800;
-}
-.ep-heading h1 { margin: 5px 0 4px; font-size: 27px; letter-spacing: -0.7px; line-height: 1.2; }
+.ep-heading h1 { margin: 0 0 4px; font-size: 27px; letter-spacing: -0.7px; line-height: 1.2; }
 .ep-heading p { margin: 0; color: var(--ep-muted); font-size: 13px; }
 .ep-actions { display: flex; gap: 9px; flex-wrap: wrap; flex-shrink: 0; }
 .ep-btn {
@@ -2205,22 +2158,25 @@ a.ep-person:hover strong { color: var(--ep-deep); }
   flex: 1;
   display: flex; flex-direction: column; align-items: center; gap: 2px;
   padding: 5px 2px 3px;
-  color: var(--ep-muted);
+  color: #8a8c80;
   text-decoration: none;
-  font-size: 10px; font-weight: 600; line-height: 1.2;
-  border-top: 2px solid transparent;
+  font-size: 10px; font-weight: 700; line-height: 1.2;
   min-width: 0;
+}
+/* Board tabbar (Role Redesign Batch 1): the icon sits in a small
+   rounded chip; the active tab's chip takes the olive tint
+   (#F2F1DC) and the tab turns board olive (#978C21). */
+.ep-bottomnav-chip {
+  width: 34px; height: 24px; border-radius: 8px;
+  display: grid; place-items: center;
 }
 .ep-bottomnav-ico { width: 20px; height: 20px; }
 .ep-bottomnav-label {
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   max-width: 100%;
 }
-.ep-bottomnav-tab.active {
-  color: var(--ep-deep);
-  border-top-color: var(--ep-olive);
-}
-.ep-bottomnav-tab.active .ep-bottomnav-label { font-weight: 800; }
+.ep-bottomnav-tab.active { color: #978C21; }
+.ep-bottomnav-tab.active .ep-bottomnav-chip { background: #F2F1DC; }
 
 /* --- Breakpoints (the sample's, exactly) --- */
 @media (max-width: 1050px) {
@@ -2237,8 +2193,25 @@ a.ep-person:hover strong { color: var(--ep-deep); }
   }
   .ep-sidebar.open { left: 0; }
   .ep-sidebar-scrim { display: block; }
-  .ep-topbar { height: 60px; padding: 0 15px; }
-  .ep-hamburger { display: inline-flex; }
+  /* Board mobile header (Role Redesign Batch 1): a plain row on
+     the canvas — page title left, bell + olive avatar right. No
+     white bar, no border, no breadcrumb, no hamburger. The
+     avatar opens the drawer; the chevron menu (Logout) stays. */
+  .ep-topbar { height: 58px; padding: 0 14px; background: var(--ep-bg); border-bottom: 0; }
+  .ep-mobile-title {
+    display: block; font-size: 17px; font-weight: 700; color: var(--ep-ink);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .ep-crumb { display: none; }
+  .ep-mobile-avatar {
+    display: inline-flex; padding: 0; border: 0; background: none; cursor: pointer;
+  }
+  .ep-mobile-avatar .ep-avatar { width: 36px; height: 36px; }
+  .ep-profile-chip { display: none; }
+  /* Sidebar-page headings: the shell title above already carries
+     the page title on phones, so the duplicate H1 hides (the
+     subtitle + actions stay). Home greetings keep theirs. */
+  .ep-heading--page h1 { display: none; }
   /* The bottom nav is ~62px tall (+ the iPhone safe area): the
      content keeps that much clearance so the bar never covers it. */
   .ep-bottomnav { display: flex; }

@@ -167,7 +167,11 @@ describe('deriveEnterpriseRole — labels and subtitles', () => {
       admin: 'Admin',
       manager: 'Manager',
       teamLead: 'Team Lead',
-      agent: 'Agent',
+      // Role Redesign Batch 1 (2026-12-05): Mahadi approved the
+      // board's "Employee" label for the front-line role (the
+      // server's canonical role is EMPLOYEE); the internal key
+      // stays `agent`.
+      agent: 'Employee',
     });
   });
 

@@ -157,7 +157,6 @@ export function AgentHome() {
   return (
     <div className="ep-page">
       <OverviewHeading
-        eyebrow="Personal workspace"
         title={greeting}
         sub="Here's your personal performance and what needs your attention today."
         actions={

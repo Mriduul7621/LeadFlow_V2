@@ -6,7 +6,7 @@ import {
   Bell,
   Lock,
   WifiOff,
-  Menu,
+
   CircleHelp,
   Info,
   Settings,
@@ -477,6 +477,11 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       });
   const activePath = enterpriseActivePath(sidebarGroups, location.pathname);
   const crumbLabel = enterpriseLabelForPath(sidebarGroups, location.pathname);
+  // Role Redesign Batch 1 (2026-12-05): the boards' mobile header
+  // (apptop) carries the page title on the left — the Employee
+  // home shows the brand ("LeadFlow"), every other screen its
+  // page title. Desktop keeps the breadcrumb below.
+  const mobileTitle = displayRole === 'agent' && location.pathname === '/' ? 'LeadFlow' : crumbLabel;
 
   // The mobile bottom bar: the DISPLAY role's most important pages
   // (Overview first), through the same access predicates as the
@@ -633,18 +638,14 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       <div className="ep-main">
         <header className="ep-topbar">
           <div className="ep-topbar-left">
-            <button
-              type="button"
-              id="leadflow-sidebar-toggle"
-              className="ep-hamburger"
-              aria-label="Menu"
-              aria-haspopup="dialog"
-              aria-expanded={isSidebarOpen}
-              aria-controls="leadflow-sidebar"
-              onClick={() => (isSidebarOpen ? closeSidebar() : openSidebar())}
-            >
-              <Menu className="h-[18px] w-[18px]" />
-            </button>
+            {/* Role Redesign Batch 1 (2026-12-05): the boards'
+                mobile header is a plain row — page title, bell,
+                olive avatar circle — with no hamburger and no
+                breadcrumb. The avatar IS the drawer trigger on
+                phones (same toggle id + drawer lifecycle as the
+                old hamburger); desktop keeps the breadcrumb and
+                the always-visible sidebar. */}
+            <span className="ep-mobile-title">{mobileTitle}</span>
             <div className="ep-crumb">
               Workspace / <b>{crumbLabel}</b>
             </div>
@@ -737,6 +738,30 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
                 </>
               )}
             </div>
+
+            {/* Mobile avatar (boards' apptop): the olive circle is
+                the drawer trigger on phones — same toggle id and
+                drawer lifecycle the hamburger carried. Hidden on
+                desktop, where the sidebar is always visible and
+                the profile chip below carries the avatar. */}
+            <button
+              type="button"
+              id="leadflow-sidebar-toggle"
+              className="ep-mobile-avatar"
+              aria-label="Menu"
+              aria-haspopup="dialog"
+              aria-expanded={isSidebarOpen}
+              aria-controls="leadflow-sidebar"
+              onClick={() => (isSidebarOpen ? closeSidebar() : openSidebar())}
+            >
+              <span className="ep-avatar" aria-hidden="true">
+                {user.avatarUrl ? (
+                  <img src={user.avatarUrl} alt="" className="w-full h-full object-cover rounded-full" referrerPolicy="no-referrer" />
+                ) : (
+                  user.name.split(' ').map(part => part[0]).join('').slice(0, 2).toUpperCase()
+                )}
+              </span>
+            </button>
 
             <div className="flex items-center gap-1">
               {/* Profile chip — the sample's avatar + name + role, and

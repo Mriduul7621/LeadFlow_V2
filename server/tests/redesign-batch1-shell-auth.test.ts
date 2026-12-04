@@ -1,0 +1,152 @@
+/**
+ * redesign-batch1-shell-auth.test.ts — Role Redesign Batch 1
+ * ------------------------------------------------------------------
+ * Shell + Auth rebuilt to the role boards (2026-12-05). Pins:
+ *
+ *  - Splash (audit §1 rows 1-1..1-5): funnel app icon, plain
+ *    LeadFlow wordmark, "CAPTURE • FOLLOW UP • CONVERT", orange
+ *    rule, Shanta Life footer "Developed by Training &
+ *    Development Department"; no leaves, no remote footer image.
+ *  - Login (rows 1-7..1-13, 1-15): logo mark + LeadFlow header,
+ *    board field boxes (label inside), no Lock icon, no Remember
+ *    Me, no Forgot Password, "Sign In" submit in board olive
+ *    #978C21, board help line + footer. Row 1-14 (Android download
+ *    link) is deliberately kept — Mahadi's PR #176 element.
+ *  - Shell (audit §S0): mobile header = plain row (page title +
+ *    bell circle + olive avatar), avatar is the drawer trigger
+ *    (same toggle id), no hamburger, no eyebrow anywhere,
+ *    bottom-nav board labels + tinted active chip. Rows S0-13 /
+ *    S0-14 were audit misreads (board = file / person+cog, which
+ *    live already used) — icons unchanged.
+ *  - Decision 1 (2026-12-05): the front-line role label is
+ *    "Employee" (pinned in enterprise-role-derivation.test.ts);
+ *    the two table column headers that name the role follow.
+ */
+
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+
+const ROOT = process.cwd();
+const read = (rel: string) => fs.readFileSync(path.join(ROOT, rel), 'utf-8');
+const stripComments = (src: string) => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+
+const login = () => stripComments(read('src/modules/auth/pages/Login.tsx'));
+const layout = () => stripComments(read('src/layouts/AppLayout.tsx'));
+const css = () => read('src/index.css');
+
+describe('Redesign Batch 1 — splash (audit 1-1..1-5)', () => {
+  it('splash shows the funnel app icon, board wordmark, tagline and rule', () => {
+    const l = login();
+    assert.ok(l.includes('src="/icon.svg"'), 'splash must use the funnel app icon');
+    assert.ok(l.includes('leadflow-splash-icon'), 'splash icon hook');
+    assert.ok(l.includes('CAPTURE • FOLLOW UP • CONVERT'), 'board tagline');
+    assert.ok(l.includes('leadflow-splash-rule'), 'orange rule hook');
+    assert.ok(!l.includes('More Leads. Bigger Tomorrow.'), 'old tagline retired');
+    assert.ok(!l.includes('leadflow-splash-leaves'), 'leaf decoration retired');
+    assert.ok(!l.includes('googleusercontent'), 'remote footer image retired');
+  });
+
+  it('splash footer is the local Shanta logo + Training & Development line', () => {
+    const l = login();
+    assert.ok(l.includes('/shanta-life-logo.png'), 'local Shanta logo asset');
+    assert.ok(l.includes('Developed by Training &amp; Development Department'), 'board footer line');
+    const c = css();
+    assert.ok(c.includes('.leadflow-splash-rule'), 'rule styled');
+    assert.ok(!c.includes('.leadflow-splash-leaves'), 'no orphan leaf styles');
+  });
+});
+
+describe('Redesign Batch 1 — login (audit 1-7..1-13, 1-15)', () => {
+  it('login header carries the logo mark + LeadFlow', () => {
+    const l = login();
+    assert.ok(l.includes('leadflow-login-brand'), 'brand header hook');
+    assert.ok(l.includes('leadflow-login-brand-icon'), 'brand icon hook');
+  });
+
+  it('no Lock icon, no Remember Me, no Forgot Password; CTA is Sign In', () => {
+    const l = login();
+    assert.ok(!l.includes('leadflow-password-wrap'), 'password wrap retired');
+    assert.ok(!l.includes('Remember Me'), 'Remember Me retired (board has none)');
+    assert.ok(!l.includes('Forgot Password'), 'Forgot Password retired (board has none)');
+    assert.ok(l.includes("'Sign In'"), 'board CTA label');
+    assert.ok(!l.includes("'Login'"), 'old CTA label retired');
+  });
+
+  it('board help line + footer; submit in board olive', () => {
+    const l = login();
+    assert.ok(l.includes('First time here? Your admin creates your account.'), 'board help line');
+    assert.ok(l.includes('LeadFlow • Shanta Life Insurance PLC'), 'board footer line');
+    assert.ok(!l.includes('© 2026 Shanta Life Insurance'), 'old footer retired');
+    const c = css();
+    const submit = c.slice(c.indexOf('.leadflow-login-submit {'), c.indexOf('.leadflow-login-submit {') + 500);
+    assert.match(submit, /background:\s*#978C21/, 'submit uses board olive #978C21');
+    assert.ok(!c.includes('login-background.png'), 'flat board canvas (no photo background)');
+  });
+
+  it('board field boxes: label inside the bordered box', () => {
+    const c = css();
+    const field = c.slice(c.indexOf('.leadflow-login-field {'), c.indexOf('.leadflow-login-field {') + 400);
+    assert.match(field, /border:\s*1px solid #E7E5E4/, 'field box border');
+    assert.match(field, /border-radius:\s*10px/, 'field box radius');
+    const input = c.slice(c.indexOf('.leadflow-login-field input {'), c.indexOf('.leadflow-login-field input {') + 300);
+    assert.match(input, /border:\s*0/, 'input is borderless inside the box');
+  });
+});
+
+describe('Redesign Batch 1 — shell (audit §S0)', () => {
+  it('mobile header: page title + avatar drawer trigger, no hamburger', () => {
+    const l = layout();
+    assert.ok(l.includes('ep-mobile-title'), 'mobile page title hook');
+    assert.ok(l.includes('ep-mobile-avatar'), 'avatar trigger hook');
+    assert.ok(l.includes("displayRole === 'agent' && location.pathname === '/' ? 'LeadFlow'"), 'Employee home shows the brand, board-style');
+    assert.ok(!l.includes('ep-hamburger'), 'hamburger retired');
+    const c = css();
+    assert.ok(!c.includes('.ep-hamburger'), 'no orphan hamburger styles');
+  });
+
+  it('bell is a circle and the avatar is board olive', () => {
+    const c = css();
+    const bell = c.slice(c.indexOf('.ep-bell {'), c.indexOf('.ep-bell {') + 300);
+    assert.match(bell, /border-radius:\s*50%/, 'bell is a circle (board)');
+    const avatar = c.slice(c.indexOf('.ep-avatar {'), c.indexOf('.ep-avatar {') + 300);
+    assert.match(avatar, /background:\s*#978C21/, 'avatar is board olive');
+    assert.match(avatar, /color:\s*white/, 'avatar initials are white');
+  });
+
+  it('no eyebrow anywhere (S0-3)', () => {
+    const prim = stripComments(read('src/modules/workspace/components/EnterprisePrimitives.tsx'));
+    assert.ok(!prim.includes('eyebrow'), 'OverviewHeading carries no eyebrow');
+    assert.ok(prim.includes('pageHeading'), 'sidebar-page heading variant exists');
+    assert.ok(!css().includes('.ep-eyebrow'), 'no orphan eyebrow styles');
+    for (const rel of [
+      'src/modules/settings/pages/Settings.tsx',
+      'src/modules/workspace/pages/AgentHome.tsx',
+      'src/modules/workspace/pages/TeamOverviewHome.tsx',
+    ]) {
+      assert.ok(!stripComments(read(rel)).includes('eyebrow='), `${rel} passes no eyebrow`);
+    }
+  });
+
+  it('bottom nav: board active chip styling', () => {
+    const nav = stripComments(read('src/layouts/EnterpriseBottomNav.tsx'));
+    assert.ok(nav.includes('ep-bottomnav-chip'), 'icon chip hook');
+    const c = css();
+    assert.match(c, /\.ep-bottomnav-tab\.active \.ep-bottomnav-chip\s*\{\s*background:\s*#F2F1DC/,
+      'active chip takes the board olive tint');
+    assert.match(c, /\.ep-bottomnav-tab\.active\s*\{\s*color:\s*#978C21/,
+      'active tab turns board olive');
+  });
+});
+
+describe('Redesign Batch 1 — decision 1 (Employee label)', () => {
+  it('the two role-naming column headers read Employee', () => {
+    const corp = stripComments(read('src/modules/leads/pages/CorporateGroupLead.tsx'));
+    assert.ok(corp.includes('<th>Employee</th>'), 'corporate per-agent table header');
+    assert.ok(!corp.includes('<th>Agent</th>'), 'old header retired');
+    const league = stripComments(read('src/modules/workspace/components/FollowUpLeagueTable.tsx'));
+    assert.ok(league.includes('label="Employee"'), 'league table header');
+    assert.ok(!league.includes('label="Agent"'), 'old header retired');
+  });
+});

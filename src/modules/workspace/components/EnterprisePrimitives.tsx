@@ -1,7 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { useEnterpriseDisplayRole } from '../../../layouts/enterpriseDisplayRole';
-import { ENTERPRISE_ROLE_LABELS } from '../../../layouts/enterpriseRole';
 import { enterpriseHeadingForPath } from '../../../layouts/enterpriseNav';
 
 /**
@@ -23,11 +22,20 @@ import { enterpriseHeadingForPath } from '../../../layouts/enterpriseNav';
 
 /**
  * The sample-aligned heading for a sidebar page (fix round,
- * 2026-11-19): eyebrow "{Role} workspace", H1 the role's own nav
- * label for the route, subtitle the sample's description for that
- * label — so every inner page speaks the sample's words. Pages
- * pass their real action buttons as `actions`; pages with no
- * actions pass none (no fake Filters button).
+ * 2026-11-19): H1 the role's own nav label for the route, subtitle
+ * the sample's description for that label — so every inner page
+ * speaks the sample's words. Pages pass their real action buttons
+ * as `actions`; pages with no actions pass none (no fake Filters
+ * button).
+ *
+ * Role Redesign Batch 1 (2026-12-05): the "{Role} workspace"
+ * eyebrow is gone — the boards carry no eyebrow anywhere (audit
+ * S0-3). `pageHeading` marks the sidebar-page variant: on phones
+ * its H1 hides because the shell's mobile header already carries
+ * the same page title (board apptop); the subtitle and actions
+ * stay. Direct callers (role homes, Settings sections) keep their
+ * H1 on every width — the home greeting is content, not a
+ * duplicate of the shell title.
  */
 export function EnterprisePageHeader(props: {
   path: string;
@@ -40,7 +48,7 @@ export function EnterprisePageHeader(props: {
   const heading = enterpriseHeadingForPath(role, props.path);
   return (
     <OverviewHeading
-      eyebrow={`${ENTERPRISE_ROLE_LABELS[role]} workspace`}
+      pageHeading
       title={heading.title}
       sub={heading.sub}
       actions={props.actions}
@@ -49,15 +57,14 @@ export function EnterprisePageHeader(props: {
 }
 
 export function OverviewHeading(props: {
-  eyebrow: string;
+  pageHeading?: boolean;
   title: string;
   sub: string;
   actions?: React.ReactNode;
 }) {
   return (
-    <div className="ep-heading">
+    <div className={`ep-heading${props.pageHeading ? ' ep-heading--page' : ''}`}>
       <div>
-        <div className="ep-eyebrow">{props.eyebrow}</div>
         <h1>{props.title}</h1>
         <p>{props.sub}</p>
       </div>
