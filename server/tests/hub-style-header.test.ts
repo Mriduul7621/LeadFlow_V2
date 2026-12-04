@@ -156,9 +156,14 @@ describe('Hub-style header — shell structure (source guards)', () => {
       'the sidebar hides off-canvas on small screens');
     assert.match(mobile, /\.ep-sidebar\.open\s*\{\s*left:\s*0/,
       'the open drawer slides in from the left');
-    assert.match(mobile, /\.ep-topbar\s*\{\s*height:\s*60px/,
-      'the topbar tightens to 60px on small screens');
-    assert.match(mobile, /\.ep-hamburger\s*\{\s*display:\s*inline-flex/,
-      'the hamburger appears on small screens');
+    // Role Redesign Batch 1 (2026-12-05): the board mobile header
+    // is a plain 58px row on the canvas (title + bell + avatar);
+    // the avatar circle is the drawer trigger.
+    assert.match(mobile, /\.ep-topbar\s*\{\s*height:\s*58px/,
+      'the mobile header is a 58px plain row on small screens');
+    assert.match(mobile, /\.ep-mobile-avatar\s*\{\s*display:\s*inline-flex/,
+      'the avatar drawer trigger appears on small screens');
+    assert.match(mobile, /\.ep-mobile-title\s*\{\s*display:\s*block/,
+      'the page title shows in the mobile header');
   });
 });

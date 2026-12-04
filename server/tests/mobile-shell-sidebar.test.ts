@@ -40,7 +40,11 @@ describe('Mobile shell — left sidebar drawer', () => {
     const l = layout();
     assert.ok(l.includes("aria-label=\"Menu\""), 'the header must expose a Menu toggle');
     assert.ok(l.includes('leadflow-sidebar-toggle'), 'the toggle must use the shell style hook');
-    assert.ok(l.includes('ep-hamburger'), 'the toggle must use the enterprise shell class');
+    // Role Redesign Batch 1 (2026-12-05): the boards' mobile header
+    // has no hamburger — the olive avatar circle is the drawer
+    // trigger (same toggle id + drawer lifecycle).
+    assert.ok(l.includes('ep-mobile-avatar'), 'the toggle must use the enterprise shell class');
+    assert.ok(!l.includes('ep-hamburger'), 'the hamburger is retired (board header)');
     assert.ok(l.includes('id="leadflow-sidebar"'), 'the drawer must carry the shell id');
     assert.ok(l.includes("const [isSidebarOpen, setIsSidebarOpen] = useState(false)"), 'drawer state must exist');
     assert.ok(l.includes('buildEnterpriseNavGroups('), 'drawer contents must come from the nav module, not a hardcoded list');

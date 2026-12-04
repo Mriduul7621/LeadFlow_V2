@@ -47,18 +47,23 @@ describe('bottom nav — the tabs per role (Mahadi’s lists, verbatim)', () => 
   // did not specify these — they follow the new sidebar's first
   // four working pages per role (reported to him for veto). The
   // agent's tabs are unchanged (his list, verbatim).
-  it('Admin: Team Overview, All Leads, Users & Roles, Team Performance', () => {
-    assert.deepEqual(labels('admin'), ['Team Overview', 'All Leads', 'Users & Roles', 'Team Performance']);
+  // Role Redesign Batch 1 (2026-12-05): the labels take the role
+  // boards' short forms (Overview / Members / Users /
+  // Performance); the sidebar keeps the full labels. "Follow-up
+  // Queue" stays per Mahadi's locked decision (2026-12-05),
+  // superseding the board's short "Follow-ups".
+  it('Admin: Overview, All Leads, Users, Performance', () => {
+    assert.deepEqual(labels('admin'), ['Overview', 'All Leads', 'Users', 'Performance']);
     assert.deepEqual(paths('admin'), ['/', '/leads', '/users', '/execution-intelligence']);
   });
 
-  it('Manager: Team Overview, Team Leads, Team Members, Team Performance', () => {
-    assert.deepEqual(labels('manager'), ['Team Overview', 'Team Leads', 'Team Members', 'Team Performance']);
+  it('Manager: Overview, Team Leads, Members, Performance', () => {
+    assert.deepEqual(labels('manager'), ['Overview', 'Team Leads', 'Members', 'Performance']);
     assert.deepEqual(paths('manager'), ['/', '/leads', '/team', '/execution-intelligence']);
   });
 
-  it('Team Lead: Team Overview, Team Leads, Follow-up Queue, Team Members', () => {
-    assert.deepEqual(labels('teamLead'), ['Team Overview', 'Team Leads', 'Follow-up Queue', 'Team Members']);
+  it('Team Lead: Overview, Team Leads, Follow-up Queue, Members', () => {
+    assert.deepEqual(labels('teamLead'), ['Overview', 'Team Leads', 'Follow-up Queue', 'Members']);
     assert.deepEqual(paths('teamLead'), ['/', '/leads', '/follow-up', '/team']);
   });
 
@@ -86,14 +91,14 @@ describe('bottom nav — the tabs per role (Mahadi’s lists, verbatim)', () => 
 });
 
 describe('bottom nav — access filtering (same predicates as the sidebar)', () => {
-  it('a role without the insight grant loses the Team Performance tab', () => {
+  it('a role without the insight grant loses the Performance tab', () => {
     const tabs = tabsFor('manager', { canAccess: () => false });
-    assert.deepEqual(tabs.map(t => t.label), ['Team Overview', 'Team Leads', 'Team Members']);
+    assert.deepEqual(tabs.map(t => t.label), ['Overview', 'Team Leads', 'Members']);
   });
 
   it('a route the user cannot open drops its tab', () => {
     const tabs = tabsFor('admin', { canOpen: (route: string) => route !== '/users' });
-    assert.deepEqual(tabs.map(t => t.label), ['Team Overview', 'All Leads', 'Team Performance']);
+    assert.deepEqual(tabs.map(t => t.label), ['Overview', 'All Leads', 'Performance']);
   });
 
   it('the overview tab is never filtered (every role opens /)', () => {

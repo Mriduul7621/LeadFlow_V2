@@ -65,12 +65,18 @@ export function deriveEnterpriseRole(input: EnterpriseRoleInput): EnterpriseRole
   return 'agent';
 }
 
-/** Display labels — the sample's role names, exactly. */
+/**
+ * Display labels — the sample's role names, exactly.
+ * Role Redesign Batch 1 (2026-12-05): the board's label for the
+ * front-line role is "Employee" (the server's canonical role is
+ * EMPLOYEE); Mahadi approved the rename of the user-facing label.
+ * The internal key stays `agent`.
+ */
 export const ENTERPRISE_ROLE_LABELS: Record<EnterpriseRole, string> = {
   admin: 'Admin',
   manager: 'Manager',
   teamLead: 'Team Lead',
-  agent: 'Agent',
+  agent: 'Employee',
 };
 
 /** The sample's per-role overview subtitle (the `sub` of each role). */

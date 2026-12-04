@@ -397,7 +397,13 @@ describe('Agent workspace — sidebar', () => {
     // reaches Profile & Settings from the sidebar bottom (no ACCOUNT
     // group in any nav). The CSS class names stay (no churn).
     const appLayout = stripComments(readSrc('layouts/AppLayout.tsx'));
-    assert.ok(!appLayout.includes("displayRole === 'agent'"), 'no agent-only condition on the profile block');
+    // Role Redesign Batch 1 (2026-12-05): the guard is scoped to
+    // the profile block itself. The board mobile header legitimately
+    // checks the role once elsewhere (the Employee home's header
+    // title is the brand "LeadFlow") — that gates a title string,
+    // never the profile block.
+    const profileBlock = appLayout.slice(appLayout.indexOf('ep-sidefoot') - 200, appLayout.indexOf('ep-main'));
+    assert.ok(!profileBlock.includes("displayRole === 'agent'"), 'no agent-only condition on the profile block');
     assert.ok(appLayout.includes('ep-agent-profile'));
     assert.ok(appLayout.includes('ep-agent-profile-gear'));
     // The gear links to /settings — it is the settings entry, not a page.
@@ -442,7 +448,9 @@ describe('Agent workspace — source guards (no demo data, real vocabulary)', ()
     assert.ok(home.includes('My pipeline'));
     assert.ok(home.includes('Weekly activity'));
     assert.ok(home.includes('Recent leads'));
-    assert.ok(home.includes('PERSONAL WORKSPACE'.toLowerCase()) || home.includes('Personal workspace'));
+    // Role Redesign Batch 1 (2026-12-05): the boards carry no
+    // eyebrow anywhere — the Personal workspace eyebrow is gone.
+    assert.ok(!home.includes('Personal workspace'), 'AgentHome must not carry the retired eyebrow');
     // The greeting is time-based, from the real user name.
     assert.ok(home.includes('greetingForDhakaHour'));
     assert.ok(home.includes('firstNameOf'));

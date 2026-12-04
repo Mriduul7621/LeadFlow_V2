@@ -1425,7 +1425,6 @@ export default function Settings({ variant = 'system' }: { variant?: SettingsVar
     return (
       <div className="ep-page">
         <OverviewHeading
-          eyebrow="Admin workspace"
           title="Status & Pipeline"
           sub="Review lead stages and status definitions."
         />
@@ -1441,7 +1440,6 @@ export default function Settings({ variant = 'system' }: { variant?: SettingsVar
     return (
       <div className="ep-page">
         <OverviewHeading
-          eyebrow="Admin workspace"
           title="Products & Campaigns"
           sub="Review catalog and campaign information."
         />
@@ -1453,7 +1451,6 @@ export default function Settings({ variant = 'system' }: { variant?: SettingsVar
   return (
     <div className="ep-page">
       <OverviewHeading
-        eyebrow="Admin workspace"
         title="System Settings"
         sub="Review protected platform configuration."
       />

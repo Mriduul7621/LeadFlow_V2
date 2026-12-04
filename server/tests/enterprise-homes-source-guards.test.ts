@@ -168,7 +168,9 @@ describe('enterprise homes — the KPI substitutions are pinned', () => {
     // progress, and the Overdue card became the Due-today subline.
     const code = stripComments(read('src/modules/workspace/pages/AgentHome.tsx'));
     assert.ok(code.includes('greetingForDhakaHour'), 'AgentHome greets by Dhaka hour');
-    assert.ok(code.includes('eyebrow="Personal workspace"'), 'AgentHome keeps the Personal workspace eyebrow');
+    // Role Redesign Batch 1 (2026-12-05): the boards carry no
+    // eyebrow anywhere — AgentHome passes none.
+    assert.ok(!code.includes('eyebrow='), 'AgentHome passes no eyebrow (board heading)');
     for (const label of ['label="Assigned leads"', 'label="Due today"', 'label="Contacted"', 'label="Converted"']) {
       assert.ok(code.includes(label), `AgentHome renders ${label}`);
     }

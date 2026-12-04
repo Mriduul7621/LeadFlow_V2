@@ -39,7 +39,9 @@ export default function EnterpriseBottomNav({
             aria-current={active ? 'page' : undefined}
             aria-label={tab.label}
           >
-            <Icon className="ep-bottomnav-ico" aria-hidden="true" />
+            <span className="ep-bottomnav-chip">
+              <Icon className="ep-bottomnav-ico" aria-hidden="true" />
+            </span>
             <span className="ep-bottomnav-label">{tab.label}</span>
           </Link>
         );

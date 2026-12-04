@@ -2,7 +2,7 @@ import React from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
-import { Lock, ShieldCheck } from 'lucide-react';
+import { ShieldCheck } from 'lucide-react';
 import { useAuthStore } from '../store/authStore';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
@@ -144,20 +144,32 @@ export default function Login() {
       <AnimatePresence mode="wait" initial={false}>
         {showSplash ? (
           <motion.section key="splash" className="leadflow-splash-screen" initial={{ opacity: 1 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.3 }} onClick={() => setShowSplash(false)} aria-label="LeadFlow splash screen">
+            {/* Role Redesign Batch 1 (2026-12-05): the boards'
+                splash — funnel app icon, plain LeadFlow wordmark,
+                CAPTURE • FOLLOW UP • CONVERT tagline, orange rule,
+                Shanta Life footer. Click-to-dismiss + the 1.7s
+                timer stay (live behaviour the board does not
+                depict). */}
             <div className="leadflow-splash-brand">
-              <img src="/shanta-life-logo.png" alt="Shanta Life" className="leadflow-splash-logo" />
-              <div className="leadflow-wordmark" aria-label="LeadFlow"><span>Lead</span><strong>Flow</strong></div>
-              <p className="leadflow-tagline">More Leads. Bigger Tomorrow.</p>
+              <img src="/icon.svg" alt="" className="leadflow-splash-icon" />
+              <div className="leadflow-wordmark" aria-label="LeadFlow">LeadFlow</div>
+              <p className="leadflow-tagline">CAPTURE • FOLLOW UP • CONVERT</p>
+              <span className="leadflow-splash-rule" aria-hidden="true" />
             </div>
-            <div className="leadflow-splash-leaves" aria-hidden="true"><span className="leaf leaf-one" /><span className="leaf leaf-two" /><span className="leaf leaf-three" /></div>
             <div className="leadflow-splash-footer">
-              <img src="https://lh3.googleusercontent.com/d/1Mv6Wn1SLKO9c-fCyEj2G36dzxpSRNOFO" alt="" referrerPolicy="no-referrer" />
-              <span>Shanta Life</span>
+              <img src="/shanta-life-logo.png" alt="Shanta Life" className="leadflow-splash-footer-logo" />
+              <span>Developed by Training &amp; Development Department</span>
             </div>
           </motion.section>
         ) : (
           <motion.section key="login" className="leadflow-login-screen" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.25 }}>
             <div className="leadflow-login-content">
+              {/* Role Redesign Batch 1 (2026-12-05): the boards'
+                  login header — app icon + LeadFlow, top-left. */}
+              <div className="leadflow-login-brand">
+                <img src="/icon.svg" alt="" className="leadflow-login-brand-icon" />
+                <span>LeadFlow</span>
+              </div>
               <div className="leadflow-login-heading">
                 <h1>{isFirstTimeSetup ? 'Welcome' : 'Welcome Back'}</h1>
                 <p>{isFirstTimeSetup ? 'Set up your Lead Management System' : 'Sign in to your Lead Management System'}</p>
@@ -175,16 +187,18 @@ export default function Login() {
                 ) : (
                   <form onSubmit={handleSubmit(onSubmit)} className="leadflow-credentials-form" id="credential-form">
                     <div className="leadflow-login-field"><label htmlFor="employee-id">Employee ID / FA Code</label><input id="employee-id" {...register('username')} type="text" placeholder="Enter your employee ID or FA code" autoComplete="username" autoCapitalize="characters" />{errors.username && <p className="leadflow-field-error">{errors.username.message as string}</p>}</div>
-                    <div className="leadflow-login-field"><label htmlFor="employee-password">Password</label><div className="leadflow-password-wrap"><input id="employee-password" {...register('password')} type="password" placeholder="Enter your password" autoComplete="current-password" /><Lock size={16} aria-hidden="true" /></div>{errors.password && <p className="leadflow-field-error">{errors.password.message as string}</p>}</div>
-                    <div className="leadflow-login-options"><label className="leadflow-remember"><input type="checkbox" /> <span>Remember Me</span></label><button type="button" className="leadflow-forgot" onClick={() => toast.info('Please contact your administrator to reset your password.')}>Forgot Password?</button></div>
-                    <button type="submit" disabled={isSubmitting || checkingSetup} className="leadflow-login-submit" id="form-submit-btn">{isSubmitting ? <span className="leadflow-spinner" /> : 'Login'}</button>
+                    <div className="leadflow-login-field"><label htmlFor="employee-password">Password</label><input id="employee-password" {...register('password')} type="password" placeholder="Enter your password" autoComplete="current-password" />{errors.password && <p className="leadflow-field-error">{errors.password.message as string}</p>}</div>
+                    <button type="submit" disabled={isSubmitting || checkingSetup} className="leadflow-login-submit" id="form-submit-btn">{isSubmitting ? <span className="leadflow-spinner" /> : 'Sign In'}</button>
                   </form>
                 )}
-                <p className="leadflow-login-help">Don’t have an account? Contact your admin</p>
+                <p className="leadflow-login-help">First time here? Your admin creates your account.</p>
                 <AndroidAppDownloadLink />
               </div>
             </div>
-            <footer className="leadflow-auth-footer">© 2026 Shanta Life Insurance. All Rights Reserved.</footer>
+            <footer className="leadflow-auth-footer">
+              <img src="/shanta-life-logo.png" alt="Shanta Life" className="leadflow-auth-footer-logo" />
+              <span>LeadFlow • Shanta Life Insurance PLC</span>
+            </footer>
           </motion.section>
         )}
       </AnimatePresence>

@@ -143,7 +143,7 @@ export const FollowUpLeagueTable: FC<FollowUpLeagueTableProps> = ({ scopeEmploye
         <table>
           <thead>
             <tr>
-              <SortHeader label="Agent" sortKey="name" sort={sort} onSort={onSort} />
+              <SortHeader label="Employee" sortKey="name" sort={sort} onSort={onSort} />
               <SortHeader label="Overdue" sortKey="overdue" sort={sort} onSort={onSort} center />
               <SortHeader label="Due today" sortKey="dueToday" sort={sort} onSort={onSort} center />
               <SortHeader label="No next date" sortKey="noNextDate" sort={sort} onSort={onSort} center />
