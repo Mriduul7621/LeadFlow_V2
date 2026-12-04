@@ -128,8 +128,8 @@ describe('Enterprise Preview home — queue buckets stay reachable (PR #24c)', (
     const strategy = read('src/modules/leads/pages/FollowUpStrategy.tsx');
     assert.ok(strategy.includes("searchParams.get('bucket')"), 'the bucket comes from the URL');
     assert.ok(strategy.includes("bucket=overdue|today|upcoming"), 'all three buckets are documented deep links');
-    assert.ok(strategy.includes('setSearchParams({ bucket }, { replace: true })'),
-      'selecting a bucket writes it back to the URL');
+    assert.ok(strategy.includes('setSearchParams(assigneeParam ? { bucket, assignee: assigneeParam } : { bucket }, { replace: true })'),
+      'selecting a bucket writes it back to the URL (keeping any ?assignee= drill-down, Must Batch B)');
     assert.ok(strategy.includes('isValidBucket(bucketFromUrl) ? bucketFromUrl : \'overdue\''),
       'an invalid bucket falls back to overdue, never to a blank page');
   });

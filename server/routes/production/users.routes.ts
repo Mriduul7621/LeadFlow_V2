@@ -92,6 +92,10 @@ import {
   type KpiKey,
 } from '../../services/teamKpiDefinitions.js';
 import { revokeDangerZoneUnlocks } from '../../services/DangerZoneService.js';
+import {
+  computeLeagueCounts,
+  EMPTY_LEAGUE_COUNTS,
+} from '../../services/FollowUpLeagueService.js';
 import { getTerminalStatusInfo, getTerminalStatusInfoFallback, getTerminalStatusNames } from '../../services/StageRulesService.js';
 import { getHierarchyRules } from '../../services/HierarchyRulesService.js';
 import {
@@ -1060,6 +1064,63 @@ router.get('/team/overview', requireAuth, async (req, res) => {
     return sendJson(res, 200, { success: true, scope, people });
   } catch (error: any) {
     return sendJson(res, dbErrorStatus(error), { success: false, message: error?.message || 'Team overview failed' });
+  }
+});
+
+/* GET /team/follow-up-league — the leader follow-up league table
+   (Must Batch B): one row per person in the caller's scoped
+   overview set, with per-agent follow-up control counts (overdue /
+   due today / no next date / untouched 7d+ / converted this month).
+   The people set is EXACTLY loadTeamOverviewForCaller's (the same
+   resolveCallerVisibility scope as GET /team/overview), so the
+   league can never name anyone the overview hides. Counts come
+   from FollowUpLeagueService (one aggregate round trip, no N+1;
+   converted uses the shared conversion-date fallback chain).
+   Gated like the KPI drill-down: requireAuth + leads.view. */
+router.get('/team/follow-up-league', requireAuth, async (req, res) => {
+  if (sendDbUnavailable(res)) return;
+  try {
+    const caller = await getCallerDbInfo(req as any);
+    if (!caller) {
+      return sendJson(res, 403, { success: false, message: 'Your account was not found. Please log in again.' });
+    }
+    const [canViewLeads, visibility] = await Promise.all([
+      hasPermissionCode(caller, 'leads.view'),
+      resolveCallerVisibility(caller as any),
+    ]);
+    if (!canViewLeads) {
+      return sendJson(res, 403, { success: false, message: 'You do not have permission to view leads.' });
+    }
+    const [{ scope, people }, counts] = await Promise.all([
+      loadTeamOverviewForCaller(caller, visibility),
+      computeLeagueCounts(visibility),
+    ]);
+    // Counts are keyed by the mode's assignee identity (DB:
+    // users.id; demo: employeeId) — map each scoped person with
+    // the matching key so the two id spaces never mix.
+    const rows = people.map(person => {
+      const key = useDb()
+        ? String(person.userId).toUpperCase()
+        : String(person.employeeId).toUpperCase();
+      const c = counts.get(key) || EMPTY_LEAGUE_COUNTS;
+      return {
+        userId: person.userId,
+        employeeId: person.employeeId,
+        name: person.name,
+        designation: person.designation,
+        roleName: person.roleName,
+        tier: person.tier,
+        isSelf: person.isSelf,
+        overdue: c.overdue,
+        dueToday: c.dueToday,
+        noNextDate: c.noNextDate,
+        untouched7d: c.untouched7d,
+        convertedThisMonth: c.convertedThisMonth,
+      };
+    });
+    return sendJson(res, 200, { success: true, scope, rows });
+  } catch (error: any) {
+    return sendJson(res, dbErrorStatus(error), { success: false, message: error?.message || 'Follow-up league failed' });
   }
 });
 

@@ -564,7 +564,11 @@ describe('Follow-up Monitor — the Team/Self toggle (Team Lead only)', () => {
   it('Self loads the caller’s own follow-ups through the assignedTo param', () => {
     assert.ok(page.includes('assignedTo: user.employeeId'), 'the Self load narrows by assignee');
     assert.ok(page.includes('leadService.getFollowUpQueue({ bucket, limit: 100, assignedTo: user.employeeId })'), 'the Self load is a second, narrowed queue read');
-    assert.ok(page.includes("listScope === 'self' ? selfData?.items : data?.items"), 'the list (not the KPI cards) follows the toggle');
+    // Must Batch B: the list follows showSelf — the toggle, unless
+    // an ?assignee= drill-down is active (the league table's
+    // click-through), in which case the assignee's queue wins.
+    assert.ok(page.includes("!assigneeParam && displayRole === 'teamLead' && listScope === 'self'"), 'Self wins only without an assignee filter');
+    assert.ok(page.includes("showSelf ? selfData?.items : data?.items"), 'the list (not the KPI cards) follows the toggle');
   });
 
   it('the KPI cards stay team-wide (the toggle changes the LIST only)', () => {
