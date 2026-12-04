@@ -32,6 +32,23 @@ import { up as migrate057 } from '../database/migrations/057_danger_zone_unlocks
 import type { LeadQualityConfig } from '../utils/leadQuality.js';
 import type { LeadQualityConfigInput } from '../services/LeadQualityConfigService.js';
 
+// Production module/action for a permission code (migrations 025/042/063
+// seeds); mechanical derivation for codes production does not seed.
+const permModuleAction = (code: string): [string, string] => {
+  const [mod = '', act = ''] = code.split('.');
+  const moduleName =
+    mod === 'hierarchy' || mod === 'audit'
+      ? 'Users'
+      : mod === 'permissions'
+        ? 'Roles'
+        : mod.charAt(0).toUpperCase() + mod.slice(1);
+  const actionName =
+    act === 'manage' || code === 'users.activate' || code === 'users.lock'
+      ? 'EDIT'
+      : act.toUpperCase();
+  return [moduleName, actionName];
+};
+
 // Loaded lazily in before(), AFTER the test env vars are set:
 // importing the service pulls in production/shared.ts, which reads
 // JWT_SECRET once at module load. A top-level import would cache the
@@ -74,7 +91,7 @@ async function setupSchema(pool: any) {
   await pool.query(`CREATE TABLE IF NOT EXISTS departments (id UUID PRIMARY KEY DEFAULT gen_random_uuid(), department_code VARCHAR(100), department_name VARCHAR(255), created_at TIMESTAMP DEFAULT NOW());`);
   await pool.query(`CREATE TABLE IF NOT EXISTS roles (id UUID PRIMARY KEY DEFAULT gen_random_uuid(), role_code VARCHAR(100) UNIQUE, role_name VARCHAR(255), hierarchy_level INT DEFAULT 0, data_visibility VARCHAR(30) DEFAULT 'Own', menu_access JSONB, actions JSONB, feature_permissions JSONB);`);
   await pool.query(`CREATE TABLE IF NOT EXISTS users (id UUID PRIMARY KEY DEFAULT gen_random_uuid(), employee_id VARCHAR(30) UNIQUE NOT NULL, idra_fa_code VARCHAR(30) UNIQUE, full_name VARCHAR(150) NOT NULL, email VARCHAR(150) UNIQUE NOT NULL, password VARCHAR(255) NOT NULL, role_id UUID, department_id UUID, manager_id UUID, is_active BOOLEAN DEFAULT TRUE, must_change_password BOOLEAN DEFAULT FALSE, reporting_chain JSONB DEFAULT '[]'::jsonb, subordinates JSONB DEFAULT '[]'::jsonb, created_at TIMESTAMP DEFAULT NOW(), updated_at TIMESTAMP DEFAULT NOW());`);
-  await pool.query(`CREATE TABLE IF NOT EXISTS permissions (id UUID PRIMARY KEY DEFAULT gen_random_uuid(), permission_code VARCHAR(100) UNIQUE NOT NULL, permission_name VARCHAR(255));`);
+  await pool.query(`CREATE TABLE IF NOT EXISTS permissions (id UUID PRIMARY KEY DEFAULT gen_random_uuid(), permission_code VARCHAR(100) UNIQUE NOT NULL, module_name VARCHAR(100) NOT NULL, action_name VARCHAR(30) NOT NULL);`);
   await pool.query(`CREATE TABLE IF NOT EXISTS role_permissions (role_id UUID NOT NULL, permission_id UUID NOT NULL, is_allowed BOOLEAN NOT NULL DEFAULT TRUE, PRIMARY KEY (role_id, permission_id));`);
   await pool.query(`CREATE TABLE IF NOT EXISTS user_permissions (user_id UUID NOT NULL, permission_id UUID NOT NULL, is_allowed BOOLEAN NOT NULL DEFAULT TRUE, PRIMARY KEY (user_id, permission_id));`);
   await pool.query(`CREATE TABLE IF NOT EXISTS audit_logs (id UUID PRIMARY KEY DEFAULT gen_random_uuid(), actor_user_id UUID, target_user_id UUID, action_code VARCHAR(100) NOT NULL, entity_type VARCHAR(100) NOT NULL, entity_id UUID, metadata JSONB NOT NULL DEFAULT '{}'::jsonb, created_at TIMESTAMP NOT NULL DEFAULT NOW());`);
@@ -131,10 +148,10 @@ describe('DZ-3 — Lead Quality config in the Danger Zone', () => {
     const deptId = (await pool.query(`INSERT INTO departments (department_code, department_name) VALUES ('DEPT3', 'Sales') RETURNING id`)).rows[0].id;
     const adminRoleId = (await pool.query(`INSERT INTO roles (role_code, role_name, hierarchy_level, data_visibility) VALUES ('ADMIN', 'Admin', 100, 'Organization') RETURNING id`)).rows[0].id;
     const empRoleId = (await pool.query(`INSERT INTO roles (role_code, role_name, hierarchy_level, data_visibility) VALUES ('EMPLOYEE', 'Employee', 10, 'Own') RETURNING id`)).rows[0].id;
-    const permRes: any = await pool.query(`INSERT INTO permissions (permission_code, permission_name) VALUES ('settings.manage', 'settings.manage') RETURNING id`);
+    const permRes: any = await pool.query(`INSERT INTO permissions (permission_code, module_name, action_name) VALUES ('settings.manage', 'Settings', 'EDIT') RETURNING id`);
     await pool.query(`INSERT INTO role_permissions (role_id, permission_id, is_allowed) VALUES ($1, $2, true)`, [empRoleId, permRes.rows[0].id]);
     for (const code of ['leads.view']) {
-      const r: any = await pool.query(`INSERT INTO permissions (permission_code, permission_name) VALUES ($1, $2) RETURNING id`, [code, code]);
+      const r: any = await pool.query(`INSERT INTO permissions (permission_code, module_name, action_name) VALUES ($1, $2, $3) RETURNING id`, [code, ...permModuleAction(code)]);
       for (const roleId of [adminRoleId, empRoleId]) {
         await pool.query(`INSERT INTO role_permissions (role_id, permission_id, is_allowed) VALUES ($1, $2, true) ON CONFLICT DO NOTHING`, [roleId, r.rows[0].id]);
       }

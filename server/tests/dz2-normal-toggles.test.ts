@@ -113,7 +113,8 @@ async function setupSchema(pool: any) {
     CREATE TABLE IF NOT EXISTS permissions (
       id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
       permission_code VARCHAR(100) UNIQUE NOT NULL,
-      permission_name VARCHAR(255)
+      module_name VARCHAR(100) NOT NULL,
+      action_name VARCHAR(30) NOT NULL
     );
   `);
   await pool.query(`
@@ -281,7 +282,7 @@ describe('DZ-2 Normal Toggles — DB mode', () => {
     const adminRole: any = await pool.query(`INSERT INTO roles (role_code, role_name, hierarchy_level, data_visibility) VALUES ('ADMIN', 'Admin', 100, 'Organization') RETURNING id`);
     const empRole: any = await pool.query(`INSERT INTO roles (role_code, role_name, hierarchy_level, data_visibility) VALUES ('EMPLOYEE', 'Employee', 10, 'Own') RETURNING id`);
     const plainRole: any = await pool.query(`INSERT INTO roles (role_code, role_name, hierarchy_level, data_visibility) VALUES ('EMPLOYEE_PLAIN', 'Employee Plain', 10, 'Own') RETURNING id`);
-    const permRes: any = await pool.query(`INSERT INTO permissions (permission_code, permission_name) VALUES ('settings.manage', 'settings.manage') RETURNING id`);
+    const permRes: any = await pool.query(`INSERT INTO permissions (permission_code, module_name, action_name) VALUES ('settings.manage', 'Settings', 'EDIT') RETURNING id`);
     await pool.query(`INSERT INTO role_permissions (role_id, permission_id, is_allowed) VALUES ($1, $2, true)`, [empRole.rows[0].id, permRes.rows[0].id]);
 
     const mkUser = async (emp: string, name: string, roleId: string, chain: string[] = []) => {

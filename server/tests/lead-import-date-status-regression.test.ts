@@ -2,6 +2,23 @@ process.env.TZ = 'Asia/Dhaka';
 import { describe, it, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 
+// Production module/action for a permission code (migrations 025/042/063
+// seeds); mechanical derivation for codes production does not seed.
+const permModuleAction = (code: string): [string, string] => {
+  const [mod = '', act = ''] = code.split('.');
+  const moduleName =
+    mod === 'hierarchy' || mod === 'audit'
+      ? 'Users'
+      : mod === 'permissions'
+        ? 'Roles'
+        : mod.charAt(0).toUpperCase() + mod.slice(1);
+  const actionName =
+    act === 'manage' || code === 'users.activate' || code === 'users.lock'
+      ? 'EDIT'
+      : act.toUpperCase();
+  return [moduleName, actionName];
+};
+
 /*
  * Bulk import — real-data validation regression (post PR #13 bulk repair).
  * ----------------------------------------------------------------------------
@@ -316,7 +333,8 @@ async function setupSchema(p: any) {
     CREATE TABLE IF NOT EXISTS permissions (
       id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
       permission_code VARCHAR(100) UNIQUE NOT NULL,
-      permission_name VARCHAR(255)
+      module_name VARCHAR(100) NOT NULL,
+      action_name VARCHAR(30) NOT NULL
     );
   `);
   await p.query(`
@@ -425,7 +443,7 @@ describe('Bulk import — preview/server consistency on the real import path (PG
     const permCodes = ['leads.view', 'leads.create', 'leads.edit', 'leads.import'];
     const permIds: Record<string, string> = {};
     for (const code of permCodes) {
-      const res: any = await pool.query(`INSERT INTO permissions (permission_code, permission_name) VALUES ($1, $2) RETURNING id`, [code, code]);
+      const res: any = await pool.query(`INSERT INTO permissions (permission_code, module_name, action_name) VALUES ($1, $2, $3) RETURNING id`, [code, ...permModuleAction(code)]);
       permIds[code] = res.rows[0].id;
     }
     for (const roleId of [adminRoleId, employeeRoleId]) {

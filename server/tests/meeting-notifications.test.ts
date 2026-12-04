@@ -9,6 +9,23 @@ import { getPGliteInstanceAsync, createPGlitePoolAsync, resetPGlite } from '../d
 import { up as migrate055 } from '../database/migrations/055_meeting_data_model.js';
 import { up as migrate048 } from '../database/migrations/048_push_subscriptions.js';
 
+// Production module/action for a permission code (migrations 025/042/063
+// seeds); mechanical derivation for codes production does not seed.
+const permModuleAction = (code: string): [string, string] => {
+  const [mod = '', act = ''] = code.split('.');
+  const moduleName =
+    mod === 'hierarchy' || mod === 'audit'
+      ? 'Users'
+      : mod === 'permissions'
+        ? 'Roles'
+        : mod.charAt(0).toUpperCase() + mod.slice(1);
+  const actionName =
+    act === 'manage' || code === 'users.activate' || code === 'users.lock'
+      ? 'EDIT'
+      : act.toUpperCase();
+  return [moduleName, actionName];
+};
+
 // The services are imported DYNAMICALLY in before() — after the env
 // is set — because routes/production/shared.ts captures JWT_SECRET
 // at module load (the meeting-data-model.test.ts pattern). Static
@@ -94,7 +111,8 @@ async function setupSchema(pool: any) {
     CREATE TABLE IF NOT EXISTS permissions (
       id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
       permission_code VARCHAR(100) UNIQUE NOT NULL,
-      permission_name VARCHAR(255)
+      module_name VARCHAR(100) NOT NULL,
+      action_name VARCHAR(30) NOT NULL
     );
   `);
   await pool.query(`
@@ -302,7 +320,7 @@ describe('Meeting notifications + reminder runner (PR E)', () => {
     const permCodes = ['leads.view', 'leads.create', 'leads.edit', 'leads.delete', 'leads.assign', 'leads.transfer', 'leads.import', 'leads.export'];
     const permIds: Record<string, string> = {};
     for (const code of permCodes) {
-      const res: any = await pool.query(`INSERT INTO permissions (permission_code, permission_name) VALUES ($1, $2) RETURNING id`, [code, code]);
+      const res: any = await pool.query(`INSERT INTO permissions (permission_code, module_name, action_name) VALUES ($1, $2, $3) RETURNING id`, [code, ...permModuleAction(code)]);
       permIds[code] = res.rows[0].id;
     }
     for (const roleId of [adminRole.rows[0].id, mgrRole.rows[0].id, empRole.rows[0].id]) {

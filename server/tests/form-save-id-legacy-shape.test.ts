@@ -9,6 +9,23 @@ import { _setTestPoolForTest } from '../database/connection.js';
 import { getPGliteInstanceAsync, createPGlitePoolAsync, resetPGlite } from '../database/pglitePool.js';
 import { up as up059 } from '../database/migrations/059_form_fields_timestamps.js';
 
+// Production module/action for a permission code (migrations 025/042/063
+// seeds); mechanical derivation for codes production does not seed.
+const permModuleAction = (code: string): [string, string] => {
+  const [mod = '', act = ''] = code.split('.');
+  const moduleName =
+    mod === 'hierarchy' || mod === 'audit'
+      ? 'Users'
+      : mod === 'permissions'
+        ? 'Roles'
+        : mod.charAt(0).toUpperCase() + mod.slice(1);
+  const actionName =
+    act === 'manage' || code === 'users.activate' || code === 'users.lock'
+      ? 'EDIT'
+      : act.toUpperCase();
+  return [moduleName, actionName];
+};
+
 /**
  * Form-save `id` failure — the THIRD schema-drift escape (owner-verified
  * live, 2026-11-11, on the PR #121 preview).
@@ -82,7 +99,8 @@ async function setupAuxSchema(pool: any) {
     CREATE TABLE IF NOT EXISTS permissions (
       id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
       permission_code VARCHAR(100) UNIQUE NOT NULL,
-      permission_name VARCHAR(255)
+      module_name VARCHAR(100) NOT NULL,
+      action_name VARCHAR(30) NOT NULL
     );
   `);
   await pool.query(`
@@ -219,7 +237,7 @@ describe('form-save id — true legacy shape (VARCHAR id, no default)', () => {
     const dept: any = await pool.query(`INSERT INTO departments (department_code, department_name) VALUES ('DSF', 'DSF') RETURNING id`);
     const role: any = await pool.query(`INSERT INTO roles (role_code, role_name, hierarchy_level, data_visibility) VALUES ('EMPLOYEE', 'Employee', 10, 'Own') RETURNING id`);
     for (const code of ['settings.manage', 'workflow.manage']) {
-      const perm: any = await pool.query(`INSERT INTO permissions (permission_code, permission_name) VALUES ($1, $1) RETURNING id`, [code]);
+      const perm: any = await pool.query(`INSERT INTO permissions (permission_code, module_name, action_name) VALUES ($1, $2, $3) RETURNING id`, [code, ...permModuleAction(code)]);
       await pool.query(`INSERT INTO role_permissions (role_id, permission_id, is_allowed) VALUES ($1, $2, true)`, [role.rows[0].id, perm.rows[0].id]);
     }
     const hash = await bcrypt.hash('password123', 10);

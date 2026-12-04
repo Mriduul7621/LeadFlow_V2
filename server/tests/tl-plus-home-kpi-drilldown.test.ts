@@ -493,7 +493,8 @@ describe('KPI drill-down — HTTP endpoints (production leads shape)', () => {
       CREATE TABLE permissions (
         id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
         permission_code VARCHAR(100) UNIQUE NOT NULL,
-        permission_name VARCHAR(255)
+        module_name VARCHAR(100) NOT NULL,
+        action_name VARCHAR(30) NOT NULL
       );
     `);
     await pool.query(`
@@ -587,10 +588,10 @@ describe('KPI drill-down — HTTP endpoints (production leads shape)', () => {
     // leads.view only (TL's export grant is toggled by the test);
     // NOG gets nothing (403 pins).
     const viewPerm: any = await pool.query(
-      `INSERT INTO permissions (permission_code, permission_name) VALUES ('leads.view', 'View leads') RETURNING id`
+      `INSERT INTO permissions (permission_code, module_name, action_name) VALUES ('leads.view', 'Leads', 'VIEW') RETURNING id`
     );
     const exportPerm: any = await pool.query(
-      `INSERT INTO permissions (permission_code, permission_name) VALUES ('leads.export', 'Export leads') RETURNING id`
+      `INSERT INTO permissions (permission_code, module_name, action_name) VALUES ('leads.export', 'Leads', 'EXPORT') RETURNING id`
     );
     exportPermId = exportPerm.rows[0].id;
     const grant = async (roleId: string, permId: string) => {

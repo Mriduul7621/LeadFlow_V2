@@ -161,7 +161,6 @@ describe('Performance & latency hardening — server behavior', () => {
       CREATE TABLE IF NOT EXISTS permissions (
         id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
         permission_code VARCHAR(100) UNIQUE NOT NULL,
-        permission_name VARCHAR(255),
         module_name VARCHAR(100),
         action_name VARCHAR(100)
       );
@@ -278,15 +277,15 @@ describe('Performance & latency hardening — server behavior', () => {
     );
     employeeRoleId = employeeRole.rows[0].id;
 
-    const view = await pool.query(`INSERT INTO permissions (permission_code, permission_name, module_name, action_name) VALUES ('leads.view', 'View leads', 'leads', 'view') RETURNING id`);
+    const view = await pool.query(`INSERT INTO permissions (permission_code, module_name, action_name) VALUES ('leads.view', 'Leads', 'VIEW') RETURNING id`);
     leadsViewPermId = view.rows[0].id;
-    const edit = await pool.query(`INSERT INTO permissions (permission_code, permission_name, module_name, action_name) VALUES ('leads.edit', 'Edit leads', 'leads', 'edit') RETURNING id`);
+    const edit = await pool.query(`INSERT INTO permissions (permission_code, module_name, action_name) VALUES ('leads.edit', 'Leads', 'EDIT') RETURNING id`);
     leadsEditPermId = edit.rows[0].id;
-    const create = await pool.query(`INSERT INTO permissions (permission_code, permission_name, module_name, action_name) VALUES ('leads.create', 'Create leads', 'leads', 'create') RETURNING id`);
-    const assign = await pool.query(`INSERT INTO permissions (permission_code, permission_name, module_name, action_name) VALUES ('leads.assign', 'Assign leads', 'leads', 'assign') RETURNING id`);
-    const transfer = await pool.query(`INSERT INTO permissions (permission_code, permission_name, module_name, action_name) VALUES ('leads.transfer', 'Transfer leads', 'leads', 'transfer') RETURNING id`);
+    const create = await pool.query(`INSERT INTO permissions (permission_code, module_name, action_name) VALUES ('leads.create', 'Leads', 'CREATE') RETURNING id`);
+    const assign = await pool.query(`INSERT INTO permissions (permission_code, module_name, action_name) VALUES ('leads.assign', 'Leads', 'ASSIGN') RETURNING id`);
+    const transfer = await pool.query(`INSERT INTO permissions (permission_code, module_name, action_name) VALUES ('leads.transfer', 'Leads', 'TRANSFER') RETURNING id`);
     // Defined, but intentionally NOT granted to EMPLOYEE (2.3 relies on it).
-    await pool.query(`INSERT INTO permissions (permission_code, permission_name, module_name, action_name) VALUES ('leads.delete', 'Delete leads', 'leads', 'delete')`);
+    await pool.query(`INSERT INTO permissions (permission_code, module_name, action_name) VALUES ('leads.delete', 'Leads', 'DELETE')`);
 
     // EMPLOYEE role: view/edit/create/assign/transfer granted (delete is NOT).
     for (const permId of [leadsViewPermId, leadsEditPermId, create.rows[0].id, assign.rows[0].id, transfer.rows[0].id]) {
