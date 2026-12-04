@@ -49,6 +49,23 @@ import {
   type FollowUpOutboxEntry,
 } from '../../src/modules/leads/utils/followUpOutboxCore';
 
+// Production module/action for a permission code (migrations 025/042/063
+// seeds); mechanical derivation for codes production does not seed.
+const permModuleAction = (code: string): [string, string] => {
+  const [mod = '', act = ''] = code.split('.');
+  const moduleName =
+    mod === 'hierarchy' || mod === 'audit'
+      ? 'Users'
+      : mod === 'permissions'
+        ? 'Roles'
+        : mod.charAt(0).toUpperCase() + mod.slice(1);
+  const actionName =
+    act === 'manage' || code === 'users.activate' || code === 'users.lock'
+      ? 'EDIT'
+      : act.toUpperCase();
+  return [moduleName, actionName];
+};
+
 const JWT_SECRET = '<MASKED_SECRET_002>';
 
 function signToken(payload: Record<string, any>): string {
@@ -68,7 +85,7 @@ async function setupSchema(pool: any) {
   await pool.query(`CREATE TABLE IF NOT EXISTS departments (id UUID PRIMARY KEY DEFAULT gen_random_uuid(), department_code VARCHAR(100), department_name VARCHAR(255), created_at TIMESTAMP DEFAULT NOW())`);
   await pool.query(`CREATE TABLE IF NOT EXISTS roles (id UUID PRIMARY KEY DEFAULT gen_random_uuid(), role_code VARCHAR(100) UNIQUE, role_name VARCHAR(255), hierarchy_level INT DEFAULT 0, data_visibility VARCHAR(30) DEFAULT 'Own', menu_access JSONB, actions JSONB, feature_permissions JSONB)`);
   await pool.query(`CREATE TABLE IF NOT EXISTS users (id UUID PRIMARY KEY DEFAULT gen_random_uuid(), employee_id VARCHAR(30) UNIQUE NOT NULL, idra_fa_code VARCHAR(30) UNIQUE, full_name VARCHAR(150) NOT NULL, email VARCHAR(150) UNIQUE NOT NULL, password VARCHAR(255) NOT NULL, role_id UUID, department_id UUID, manager_id UUID, is_active BOOLEAN DEFAULT TRUE, must_change_password BOOLEAN DEFAULT FALSE, reporting_chain JSONB DEFAULT '[]'::jsonb, subordinates JSONB DEFAULT '[]'::jsonb, created_at TIMESTAMP DEFAULT NOW(), updated_at TIMESTAMP DEFAULT NOW())`);
-  await pool.query(`CREATE TABLE IF NOT EXISTS permissions (id UUID PRIMARY KEY DEFAULT gen_random_uuid(), permission_code VARCHAR(100) UNIQUE NOT NULL, permission_name VARCHAR(255))`);
+  await pool.query(`CREATE TABLE IF NOT EXISTS permissions (id UUID PRIMARY KEY DEFAULT gen_random_uuid(), permission_code VARCHAR(100) UNIQUE NOT NULL, module_name VARCHAR(100) NOT NULL, action_name VARCHAR(30) NOT NULL)`);
   await pool.query(`CREATE TABLE IF NOT EXISTS role_permissions (role_id UUID NOT NULL, permission_id UUID NOT NULL, is_allowed BOOLEAN NOT NULL DEFAULT TRUE, PRIMARY KEY (role_id, permission_id))`);
   await pool.query(`CREATE TABLE IF NOT EXISTS user_permissions (user_id UUID NOT NULL, permission_id UUID NOT NULL, is_allowed BOOLEAN NOT NULL DEFAULT TRUE, PRIMARY KEY (user_id, permission_id))`);
   await pool.query(`
@@ -128,7 +145,7 @@ describe('Offline follow-up capture — idempotent sync (Phase 3 PR #2)', () => 
     const roleId = (roleRes.rows[0] as any).id;
     const permCodes = ['leads.view', 'leads.create', 'leads.edit', 'leads.delete'];
     for (const code of permCodes) {
-      const res: any = await pool.query(`INSERT INTO permissions (permission_code, permission_name) VALUES ($1, $2) RETURNING id`, [code, code]);
+      const res: any = await pool.query(`INSERT INTO permissions (permission_code, module_name, action_name) VALUES ($1, $2, $3) RETURNING id`, [code, ...permModuleAction(code)]);
       await pool.query(`INSERT INTO role_permissions (role_id, permission_id, is_allowed) VALUES ($1, $2, true) ON CONFLICT DO NOTHING`, [roleId, (res.rows[0] as any).id]);
     }
     const statuses = ['New', 'Contacted', 'Interested', 'Follow-up Set', 'Converted', 'Not Interested'];

@@ -86,7 +86,8 @@ describe('Team overview — production leads shape (current_status, no status co
       CREATE TABLE permissions (
         id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
         permission_code VARCHAR(100) UNIQUE NOT NULL,
-        permission_name VARCHAR(255)
+        module_name VARCHAR(100) NOT NULL,
+        action_name VARCHAR(30) NOT NULL
       );
     `);
     await pool.query(`

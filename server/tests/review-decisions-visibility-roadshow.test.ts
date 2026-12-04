@@ -10,6 +10,23 @@ import { _setTestPoolForTest, _resetPoolsForTest, closePool } from '../database/
 import { getPGliteInstanceAsync, createPGlitePoolAsync, resetPGlite } from '../database/pglitePool.js';
 import { up as migrateRoadshows } from '../database/migrations/042_roadshows.js';
 
+// Production module/action for a permission code (migrations 025/042/063
+// seeds); mechanical derivation for codes production does not seed.
+const permModuleAction = (code: string): [string, string] => {
+  const [mod = '', act = ''] = code.split('.');
+  const moduleName =
+    mod === 'hierarchy' || mod === 'audit'
+      ? 'Users'
+      : mod === 'permissions'
+        ? 'Roles'
+        : mod.charAt(0).toUpperCase() + mod.slice(1);
+  const actionName =
+    act === 'manage' || code === 'users.activate' || code === 'users.lock'
+      ? 'EDIT'
+      : act.toUpperCase();
+  return [moduleName, actionName];
+};
+
 /**
  * Mahadi's three review decisions (2026-11-09), closing the organogram
  * review's flagged leftovers:
@@ -97,7 +114,6 @@ async function setupSchema(pool: any) {
     CREATE TABLE IF NOT EXISTS permissions (
       id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
       permission_code VARCHAR(100) UNIQUE NOT NULL,
-      permission_name VARCHAR(255),
       module_name VARCHAR(100) NOT NULL DEFAULT '',
       action_name VARCHAR(30) NOT NULL DEFAULT '',
       updated_at TIMESTAMP DEFAULT NOW()
@@ -303,8 +319,8 @@ describe('Decisions 2+3 — peer lead visibility & roadshow creator/assist', () 
     for (const code of permCodes) {
       // Migration 042 already seeds the roadshows.* permission rows.
       await pool.query(
-        `INSERT INTO permissions (permission_code, permission_name) VALUES ($1, $2) ON CONFLICT (permission_code) DO NOTHING`,
-        [code, code]
+        `INSERT INTO permissions (permission_code, module_name, action_name) VALUES ($1, $2, $3) ON CONFLICT (permission_code) DO NOTHING`,
+        [code, ...permModuleAction(code)]
       );
       permIds[code] = (await pool.query(
         `SELECT id FROM permissions WHERE permission_code = $1`, [code]

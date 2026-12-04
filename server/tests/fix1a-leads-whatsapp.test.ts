@@ -322,7 +322,8 @@ async function setupAuditSchema(pool: any) {
     CREATE TABLE IF NOT EXISTS permissions (
       id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
       permission_code VARCHAR(100) UNIQUE NOT NULL,
-      permission_name VARCHAR(255)
+      module_name VARCHAR(100) NOT NULL,
+      action_name VARCHAR(30) NOT NULL
     );
   `);
   await pool.query(`
@@ -376,7 +377,7 @@ describe('FIX-1 item 4 — template audit trail carries old→new bodies', () =>
     const dept: any = await pool.query(`INSERT INTO departments (department_code, department_name) VALUES ('DSF', 'DSF') RETURNING id`);
     const role: any = await pool.query(`INSERT INTO roles (role_code, role_name, hierarchy_level, data_visibility) VALUES ('EMPLOYEE', 'Employee', 10, 'Own') RETURNING id`);
     const plainRole: any = await pool.query(`INSERT INTO roles (role_code, role_name, hierarchy_level, data_visibility) VALUES ('EMPLOYEE_PLAIN', 'Employee Plain', 10, 'Own') RETURNING id`);
-    const perm: any = await pool.query(`INSERT INTO permissions (permission_code, permission_name) VALUES ('settings.manage', 'settings.manage') RETURNING id`);
+    const perm: any = await pool.query(`INSERT INTO permissions (permission_code, module_name, action_name) VALUES ('settings.manage', 'Settings', 'EDIT') RETURNING id`);
     await pool.query(`INSERT INTO role_permissions (role_id, permission_id, is_allowed) VALUES ($1, $2, true)`, [role.rows[0].id, perm.rows[0].id]);
     const hash = await bcrypt.hash('password123', 10);
     const mk = async (emp: string, roleId: string) => {

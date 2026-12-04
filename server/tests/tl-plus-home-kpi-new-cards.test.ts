@@ -248,7 +248,8 @@ describe('new KPI cards — HTTP endpoints (production shape + activities)', () 
       CREATE TABLE permissions (
         id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
         permission_code VARCHAR(100) UNIQUE NOT NULL,
-        permission_name VARCHAR(255)
+        module_name VARCHAR(100) NOT NULL,
+        action_name VARCHAR(30) NOT NULL
       );
     `);
     await pool.query(`
@@ -355,10 +356,10 @@ describe('new KPI cards — HTTP endpoints (production shape + activities)', () 
     nogToken = jwt.sign({ ...nog, role: 'NOG' }, JWT_SECRET, { expiresIn: '1h' });
 
     const viewPerm: any = await pool.query(
-      `INSERT INTO permissions (permission_code, permission_name) VALUES ('leads.view', 'View leads') RETURNING id`
+      `INSERT INTO permissions (permission_code, module_name, action_name) VALUES ('leads.view', 'Leads', 'VIEW') RETURNING id`
     );
     const exportPerm: any = await pool.query(
-      `INSERT INTO permissions (permission_code, permission_name) VALUES ('leads.export', 'Export leads') RETURNING id`
+      `INSERT INTO permissions (permission_code, module_name, action_name) VALUES ('leads.export', 'Leads', 'EXPORT') RETURNING id`
     );
     const grant = async (roleId: string, permId: string) => {
       await pool.query(`INSERT INTO role_permissions (role_id, permission_id, is_allowed) VALUES ($1, $2, TRUE)`, [roleId, permId]);
