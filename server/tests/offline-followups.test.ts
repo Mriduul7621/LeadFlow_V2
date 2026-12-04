@@ -214,7 +214,7 @@ describe('Offline follow-up capture — idempotent sync (Phase 3 PR #2)', () => 
 
   it('same clientMutationId twice applies EXACTLY ONCE and replays the recorded outcome', async () => {
     const lead = await createLead();
-    const body = { status: 'Contacted', remarks: 'Called from the field', clientMutationId: MUT_A };
+    const body = { status: 'Contacted', nextFollowUpDate: '2026-12-05T04:00:00.000Z', remarks: 'Called from the field', clientMutationId: MUT_A };
 
     const first = await postFollowUp(lead.id, body);
     assert.equal(first.status, 200, JSON.stringify(first.body));
@@ -235,8 +235,8 @@ describe('Offline follow-up capture — idempotent sync (Phase 3 PR #2)', () => 
 
   it('two different mutation ids apply twice (each is a distinct submission)', async () => {
     const lead = await createLead();
-    const r1 = await postFollowUp(lead.id, { status: 'Contacted', remarks: 'one', clientMutationId: MUT_A });
-    const r2 = await postFollowUp(lead.id, { status: 'Contacted', remarks: 'two', clientMutationId: MUT_B });
+    const r1 = await postFollowUp(lead.id, { status: 'Contacted', nextFollowUpDate: '2026-12-05T04:00:00.000Z', remarks: 'one', clientMutationId: MUT_A });
+    const r2 = await postFollowUp(lead.id, { status: 'Contacted', nextFollowUpDate: '2026-12-05T04:00:00.000Z', remarks: 'two', clientMutationId: MUT_B });
     assert.equal(r1.status, 200);
     assert.equal(r2.status, 200);
     const state = await leadState(lead.id);
@@ -246,8 +246,8 @@ describe('Offline follow-up capture — idempotent sync (Phase 3 PR #2)', () => 
 
   it('no clientMutationId keeps legacy behaviour (every post applies)', async () => {
     const lead = await createLead();
-    await postFollowUp(lead.id, { status: 'Contacted', remarks: 'one' });
-    await postFollowUp(lead.id, { status: 'Contacted', remarks: 'two' });
+    await postFollowUp(lead.id, { status: 'Contacted', nextFollowUpDate: '2026-12-05T04:00:00.000Z', remarks: 'one' });
+    await postFollowUp(lead.id, { status: 'Contacted', nextFollowUpDate: '2026-12-05T04:00:00.000Z', remarks: 'two' });
     const state = await leadState(lead.id);
     assert.equal(state.follow_up_count, 2);
     const claims: any = await pool.query(`SELECT COUNT(*)::int AS n FROM processed_followup_mutations`);
@@ -267,17 +267,17 @@ describe('Offline follow-up capture — idempotent sync (Phase 3 PR #2)', () => 
     const lead = await createLead();
     const bad = await postFollowUp(lead.id, { status: 'Bogus Status', clientMutationId: MUT_C });
     assert.equal(bad.status, 400);
-    const fixed = await postFollowUp(lead.id, { status: 'Contacted', remarks: 'fixed', clientMutationId: MUT_C });
+    const fixed = await postFollowUp(lead.id, { status: 'Contacted', nextFollowUpDate: '2026-12-05T04:00:00.000Z', remarks: 'fixed', clientMutationId: MUT_C });
     assert.equal(fixed.status, 200, JSON.stringify(fixed.body));
     const state = await leadState(lead.id);
     assert.equal(state.follow_up_count, 1);
   });
 
   it('a failed application (missing lead, 404 inside the tx) rolls the claim back', async () => {
-    const missing = await postFollowUp(MISSING_LEAD, { status: 'Contacted', clientMutationId: MUT_D });
+    const missing = await postFollowUp(MISSING_LEAD, { status: 'Contacted', nextFollowUpDate: '2026-12-05T04:00:00.000Z', clientMutationId: MUT_D });
     assert.equal(missing.status, 404);
     const lead = await createLead();
-    const ok = await postFollowUp(lead.id, { status: 'Contacted', remarks: 'real', clientMutationId: MUT_D });
+    const ok = await postFollowUp(lead.id, { status: 'Contacted', nextFollowUpDate: '2026-12-05T04:00:00.000Z', remarks: 'real', clientMutationId: MUT_D });
     assert.equal(ok.status, 200, JSON.stringify(ok.body));
     assert.equal(ok.body.deduplicated, undefined);
     const state = await leadState(lead.id);

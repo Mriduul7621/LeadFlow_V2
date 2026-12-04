@@ -128,21 +128,15 @@ function seedTeam() {
 }
 
 describe('Follow-up labels match their pages (2026-11-19, navs rebuilt 2026-11-20)', () => {
-  it('/follow-up is "Follow-up Monitor" for TL/Manager/Admin and "Follow-up Queue" for the Agent', () => {
-    // Team Lead / Manager / Admin workspace (2026-11-20, Mahadi's
-    // demo screenshot 3): the sidebar label is "Follow-up
-    // Monitor" for the three lead roles; the Agent keeps
-    // "Follow-up Queue" (his demo). The PAGE heading stays
-    // "Follow-up Queue" for every role — the demo's H1 (see the
-    // heading test below).
-    for (const role of ['admin', 'manager', 'teamLead'] as EnterpriseRole[]) {
+  it('/follow-up is "Follow-up Queue" for every role (Must Batch A unify, 2026-12-04)', () => {
+    // Mahadi approved unifying the label: sidebar label == page H1
+    // == "Follow-up Queue" for every role. The old split
+    // ("Follow-up Monitor" for TL/Manager/Admin) is retired.
+    for (const role of ROLES) {
       const followUp = labelsFor(role).find(i => i.path === '/follow-up');
       assert.ok(followUp, `${role} nav must include /follow-up`);
-      assert.equal(followUp!.label, 'Follow-up Monitor', `${role} must label /follow-up Follow-up Monitor`);
+      assert.equal(followUp!.label, 'Follow-up Queue', `${role} must label /follow-up Follow-up Queue`);
     }
-    const agentFollowUp = labelsFor('agent').find(i => i.path === '/follow-up');
-    assert.ok(agentFollowUp, 'agent nav must include /follow-up');
-    assert.equal(agentFollowUp!.label, 'Follow-up Queue', 'agent must label /follow-up Follow-up Queue');
   });
 
   it('NO role nav carries /workbench anymore (Daily Workbench left every sidebar 2026-11-20)', () => {
@@ -166,26 +160,20 @@ describe('Follow-up labels match their pages (2026-11-19, navs rebuilt 2026-11-2
     }
   });
 
-  it('both labels have descriptions (no empty page subtitle)', () => {
+  it('the label has a description (no empty page subtitle)', () => {
     assert.ok(ENTERPRISE_PAGE_DESCRIPTIONS['Daily Workbench'], 'Daily Workbench needs a description');
     assert.equal(
       ENTERPRISE_PAGE_DESCRIPTIONS['Follow-up Queue'],
       'Prioritize overdue and upcoming follow-ups.',
       'Follow-up Queue keeps the sample description verbatim'
     );
-    assert.equal(
-      ENTERPRISE_PAGE_DESCRIPTIONS['Follow-up Monitor'],
-      'Prioritize overdue and upcoming follow-ups.',
-      'Follow-up Monitor shares the queue description'
-    );
+    assert.equal(ENTERPRISE_PAGE_DESCRIPTIONS['Follow-up Monitor'], undefined, 'the retired split label has no description');
     assert.equal(ENTERPRISE_PAGE_DESCRIPTIONS['Follow-up Strategy'], undefined, 'the retired label has no description');
   });
 
   it('page headings follow the demo: /follow-up is "Follow-up Queue" for every role', () => {
-    // Mahadi asked to follow the demo exactly: the sidebar label
-    // is "Follow-up Monitor" for TL/Manager/Admin, but the page's
-    // own H1 is "Follow-up Queue" (the demo's H1). Sidebar and H1
-    // deliberately differ here — flagged in the PR report.
+    // Sidebar label and page H1 are the same "Follow-up Queue"
+    // for every role (unified in Must Batch A, 2026-12-04).
     for (const role of ROLES) {
       assert.deepEqual(enterpriseHeadingForPath(role, '/follow-up'), {
         title: 'Follow-up Queue',

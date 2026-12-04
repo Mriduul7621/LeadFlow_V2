@@ -383,9 +383,9 @@ describe('059 — form_fields schema drift repair', () => {
     assert.equal((list.body as any[]).filter(f => f.fieldKey === 'drift_probe').length, 1);
   });
 
-  it('059 is registered (066 is now the migration tail)', () => {
+  it('059 is registered (067 is now the migration tail)', () => {
     assert.ok(MIGRATION_IDS.includes('059_form_fields_timestamps'));
     assert.ok(MIGRATION_IDS.includes('058_user_designation_backfill'));
-    assert.equal(MIGRATION_IDS[MIGRATION_IDS.length - 1], '066_drop_fine_permissions');
+    assert.equal(MIGRATION_IDS[MIGRATION_IDS.length - 1], '067_stage_rules_next_action');
   });
 });

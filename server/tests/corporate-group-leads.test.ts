@@ -508,17 +508,19 @@ process.env.JWT_SECRET = JWT_SECRET;
     assert.equal(res.rows[0].n, 1, 'ran twice in before() — the seed must be idempotent');
   });
 
-  it('migration 065 is registered after 064 in runMigrations.ts (066 is now the tail)', () => {
+  it('migration 065 is registered after 064 in runMigrations.ts (067 is now the tail)', () => {
     const runner = read('server/database/runMigrations.ts');
     assert.ok(runner.includes('065_leads_corporate_client'), '065 must be registered');
     const idx065 = runner.indexOf('065_leads_corporate_client');
     const idx064 = runner.indexOf('064_users_idra_fa_code');
     assert.ok(idx064 !== -1 && idx065 > idx064, '065 must come after 064');
-    // 066 (audit Batch 5, drop fine_permissions) is the tail now.
     const idx066 = runner.indexOf('066_drop_fine_permissions');
     assert.ok(idx066 > idx065, '066 must come after 065');
-    const tail = runner.slice(idx066);
-    assert.ok(!/0(6[7-9]|[7-9]\d\d)_/.test(tail), 'no migration after 066');
+    // 067 (Must Batch A, stage-rule next-action) is the tail now.
+    const idx067 = runner.indexOf('067_stage_rules_next_action');
+    assert.ok(idx067 > idx066, '067 must come after 066');
+    const tail = runner.slice(idx067);
+    assert.ok(!/0(6[8-9]|[7-9]\d\d)_/.test(tail), 'no migration after 067');
   });
 
   /* ---- Autocomplete: service + endpoint ---- */
@@ -946,7 +948,7 @@ process.env.JWT_SECRET = JWT_SECRET;
     const res = await request(app)
       .post(`/api/leads/${lead.lead_code}/follow-up`)
       .set('Authorization', `Bearer ${adminToken()}`)
-      .send({ status: 'Contacted', remarks: 'Called, will think' });
+      .send({ status: 'Contacted', remarks: 'Called, will think', nextFollowUpDate: '2026-12-05T04:00:00.000Z' });
     assert.equal(res.status, 200, JSON.stringify(res.body));
     const row: any = await pool.query(
       `SELECT converted_at FROM leads WHERE lead_code = $1`, [lead.lead_code],

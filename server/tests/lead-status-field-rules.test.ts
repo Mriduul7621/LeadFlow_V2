@@ -33,22 +33,30 @@ const ROOT = process.cwd();
 const read = (rel: string) => fs.readFileSync(path.join(ROOT, rel), 'utf-8');
 
 describe('F6 — per-status required fields (specification)', () => {
-  it('A. the rule table covers exactly the five conditional statuses', () => {
+  it('A. the rule table covers all twelve canonical statuses', () => {
+    // Must Batch A (2026-12-04): EVERY non-terminal status carries a
+    // next-action date requirement — a status write can no longer
+    // leave a lead with nothing scheduled. Meeting Fixed keeps
+    // meetingDate as its next action; the terminal pair is exempt
+    // from dates (money fields / loss reason instead).
     const byStatus = Object.fromEntries(LEAD_STAGE_RULES.map(r => [r.status, r.required.map(f => f.field)]));
     assert.deepEqual(byStatus, {
+      New: ['nextFollowUpDate'],
+      Contacted: ['nextFollowUpDate'],
+      'No Response': ['nextFollowUpDate'],
+      Busy: ['nextFollowUpDate'],
+      Interested: ['nextFollowUpDate'],
       'Follow-up Set': ['nextFollowUpDate'],
       'Meeting Fixed': ['meetingDate'],
-      'Proposal Sent': ['productName', 'sumAssured', 'projectedNCP'],
+      'Meeting Completed': ['nextFollowUpDate'],
+      'Proposal Sent': ['productName', 'sumAssured', 'projectedNCP', 'nextFollowUpDate'],
+      'Pipeline Locked': ['nextFollowUpDate'],
       Converted: ['productName', 'sumAssured', 'collectedNCP'],
       'Not Interested': ['lossReason'],
     });
-    // 'Interested' is deliberately NOT in the table: it is a real state a lead
-    // can sit in (the app's own history and tests assert exactly that), and
-    // the "Next Action" step is the form's shortcut out of it — enforced for
-    // the RESOLVED status, not for Interested itself.
-    assert.equal(ruleForLeadStatus('Interested'), undefined);
-    assert.equal(ruleForLeadStatus('New'), undefined);
-    assert.equal(ruleForLeadStatus('Contacted'), undefined);
+    assert.equal(ruleForLeadStatus('Interested')?.status, 'Interested');
+    assert.equal(ruleForLeadStatus('New')?.status, 'New');
+    assert.equal(ruleForLeadStatus('Contacted')?.status, 'Contacted');
   });
 
   it('B. lookup is dictionary-spelling tolerant, and unknown statuses are free', () => {
@@ -72,12 +80,13 @@ describe('F6 — per-status required fields (specification)', () => {
     assert.equal(validateLeadStatusFields('Meeting Fixed', { meetingDate: '2026-10-20T10:00:00.000Z' }).length, 0);
 
     // Proposal Sent / Converted — numbers must be real amounts
+    // (Must Batch A: Proposal Sent also misses its chase date here)
     const proposal = validateLeadStatusFields('Proposal Sent', { productName: 'SCEP' });
-    assert.deepEqual(proposal.map(v => v.field), ['sumAssured', 'projectedNCP']);
-    assert.equal(validateLeadStatusFields('Proposal Sent', { productName: 'SCEP', sumAssured: '0', projectedNCP: 0 }).length, 2, 'zero is not a premium');
-    assert.equal(validateLeadStatusFields('Proposal Sent', { productName: 'SCEP', sumAssured: -1, projectedNCP: -1 }).length, 2);
-    assert.equal(validateLeadStatusFields('Proposal Sent', { productName: 'SCEP', sumAssured: 'abc', projectedNCP: 10 }).length, 1);
-    assert.equal(validateLeadStatusFields('Proposal Sent', { productName: 'SCEP', sumAssured: '500000', projectedNCP: 25000 }).length, 0, 'numeric strings are accepted (that is what JSON forms send)');
+    assert.deepEqual(proposal.map(v => v.field), ['sumAssured', 'projectedNCP', 'nextFollowUpDate']);
+    assert.equal(validateLeadStatusFields('Proposal Sent', { productName: 'SCEP', sumAssured: '0', projectedNCP: 0 }).length, 3, 'zero is not a premium');
+    assert.equal(validateLeadStatusFields('Proposal Sent', { productName: 'SCEP', sumAssured: -1, projectedNCP: -1 }).length, 3);
+    assert.equal(validateLeadStatusFields('Proposal Sent', { productName: 'SCEP', sumAssured: 'abc', projectedNCP: 10 }).length, 2);
+    assert.equal(validateLeadStatusFields('Proposal Sent', { productName: 'SCEP', sumAssured: '500000', projectedNCP: 25000, nextFollowUpDate: '2026-10-20T10:00:00.000Z' }).length, 0, 'numeric strings are accepted (that is what JSON forms send)');
     assert.equal(validateLeadStatusFields('Converted', { productName: 'SCEP', sumAssured: 500000, collectedNCP: 30000 }).length, 0);
 
     // Not Interested

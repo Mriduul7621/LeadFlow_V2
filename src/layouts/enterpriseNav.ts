@@ -101,7 +101,7 @@ import type { EnterpriseRole } from './enterpriseRole';
  * and NO ACCOUNT group (the profile block + settings gear now
  * render for every role, and Notifications live behind the
  * topbar bell for every role). Team Lead: Team Overview, Team
- * Leads, My Leads, Lead Intake, Follow-up Monitor, Team
+ * Leads, My Leads, Lead Intake, Follow-up Queue, Team
  * Members, Team Performance, Self Performance, Task Calendar,
  * Roadshow, Activities, User Management (grant-gated, see
  * below). Manager: the same minus My Leads and Add Lead, with
@@ -127,12 +127,12 @@ import type { EnterpriseRole } from './enterpriseRole';
  * slow connection (the role-matrix fallback maps unknown action
  * keys to `view`, which would wrongly show it).
  *
- * Follow-up Monitor: the sidebar label is "Follow-up Monitor"
- * for TL/Manager/Admin, but the demo page's own H1 is
- * "Follow-up Queue" — Mahadi asked to follow the demo exactly,
- * so enterpriseHeadingForPath special-cases /follow-up to the
- * demo H1 for every role (the agent nav label is already
- * "Follow-up Queue").
+ * Follow-up Queue: one name for one destination (unified
+ * 2026-12-04, Mahadi — Must Batch A). The sidebar label used to be
+ * "Follow-up Monitor" for TL/Manager/Admin while the page H1 said
+ * "Follow-up Queue" (the 2026-11-20 demo wording); the label now
+ * matches the H1 for every role, and enterpriseHeadingForPath
+ * needs no special case for /follow-up.
  *
  * The sidebar is a UX surface, never a security boundary: every entry
  * is filtered by the SAME resolvers the router uses
@@ -206,7 +206,6 @@ export const ENTERPRISE_PAGE_DESCRIPTIONS: Record<string, string> = {
   'Team Overview': 'Your team at a glance — leads, follow-ups and activity.',
   'Team Leads': 'Review your team members\u2019 leads and next actions.',
   'All Leads': 'Search and inspect every lead in the organisation.',
-  'Follow-up Monitor': 'Prioritize overdue and upcoming follow-ups.',
   'Self Performance': 'Track your own progress, activity and conversion trends.',
   'User Management': 'Review your team and add new employees.',
   'Profile & Settings': 'Manage personal profile and preferences.',
@@ -256,7 +255,7 @@ function navItemsFor(role: EnterpriseRole): Array<{ title: string; items: NavIte
     // Admin workspace (2026-11-20, Mahadi): ONE WORKSPACE group in
     // his order — Team Overview (org-wide), All Leads, Lead Intake,
     // Lead Pool (the admin distributes; the only role that keeps
-    // it), Follow-up Monitor, Team Members, Team Performance, Task
+    // it), Follow-up Queue, Team Members, Team Performance, Task
     // Calendar, Roadshow, Activities, Users & Roles — then the
     // unchanged CONFIGURATION and ADMINISTRATION groups. NO My
     // Leads / My Performance / Add Lead: an admin is not a seller
@@ -272,7 +271,7 @@ function navItemsFor(role: EnterpriseRole): Array<{ title: string; items: NavIte
           { label: 'Corporate Group Lead', path: '/leads/corporate', icon: Building2 },
           { label: 'Lead Intake', path: '/leads/upload', icon: Upload },
           { label: 'Lead Pool', path: '/leads/all', icon: ClipboardList },
-          { label: 'Follow-up Monitor', path: '/follow-up', icon: FileText },
+          { label: 'Follow-up Queue', path: '/follow-up', icon: FileText },
           { label: 'Team Members', path: '/team', icon: Users },
           { label: 'Team Performance', path: '/execution-intelligence', icon: BarChart3, permission: 'execution_intelligence' },
           // Audit Batch 5 (2026-12-04): Sales Pipeline + NCP Progress
@@ -315,7 +314,7 @@ function navItemsFor(role: EnterpriseRole): Array<{ title: string; items: NavIte
           { label: 'Team Leads', path: '/leads', icon: ClipboardList },
           { label: 'Corporate Group Lead', path: '/leads/corporate', icon: Building2 },
           { label: 'Lead Intake', path: '/leads/upload', icon: Upload },
-          { label: 'Follow-up Monitor', path: '/follow-up', icon: FileText },
+          { label: 'Follow-up Queue', path: '/follow-up', icon: FileText },
           { label: 'Team Members', path: '/team', icon: Users },
           { label: 'Team Performance', path: '/execution-intelligence', icon: BarChart3, permission: 'execution_intelligence' },
           { label: 'My Performance', path: '/performance/self', icon: TrendingUp },
@@ -335,7 +334,7 @@ function navItemsFor(role: EnterpriseRole): Array<{ title: string; items: NavIte
     // Team Lead workspace (2026-11-20, Mahadi's demo screenshots +
     // words): ONE WORKSPACE group in his exact order — Team
     // Overview, Team Leads (members-only), My Leads (own-only,
-    // directly below), Lead Intake, Follow-up Monitor, Team
+    // directly below), Lead Intake, Follow-up Queue, Team
     // Members, Team Performance, Self Performance, Task Calendar,
     // Roadshow, Activities, User Management (grant-gated). NO
     // Daily Workbench sidebar item (the route stays live by URL)
@@ -351,7 +350,7 @@ function navItemsFor(role: EnterpriseRole): Array<{ title: string; items: NavIte
           { label: 'My Leads', path: '/leads/my', icon: ClipboardList },
           { label: 'Corporate Group Lead', path: '/leads/corporate', icon: Building2 },
           { label: 'Lead Intake', path: '/leads/upload', icon: Upload },
-          { label: 'Follow-up Monitor', path: '/follow-up', icon: FileText },
+          { label: 'Follow-up Queue', path: '/follow-up', icon: FileText },
           { label: 'Team Members', path: '/team', icon: Users },
           { label: 'Team Performance', path: '/execution-intelligence', icon: BarChart3, permission: 'execution_intelligence' },
           { label: 'Self Performance', path: '/performance/self', icon: TrendingUp },
@@ -477,7 +476,7 @@ const BOTTOM_NAV_TABS: Record<EnterpriseRole, BottomNavTabDef[]> = {
   teamLead: [
     { label: 'Team Overview', path: '/', icon: LayoutDashboard },
     { label: 'Team Leads', path: '/leads', icon: ClipboardList },
-    { label: 'Follow-up Monitor', path: '/follow-up', icon: FileText },
+    { label: 'Follow-up Queue', path: '/follow-up', icon: FileText },
     { label: 'Team Members', path: '/team', icon: Users },
   ],
   agent: [
@@ -637,15 +636,10 @@ export interface EnterprisePageHeading {
  * sample's words. Deep links fall back to the breadcrumb label.
  */
 export function enterpriseHeadingForPath(role: EnterpriseRole, pathname: string): EnterprisePageHeading {
-  // Follow-up Monitor (2026-11-20 demo): the sidebar label is
-  // "Follow-up Monitor" for TL/Manager/Admin, but the demo page's
-  // own H1 is "Follow-up Queue" — Mahadi asked to follow the demo
-  // exactly, so the heading stays "Follow-up Queue" for every role
-  // (the agent nav label is already "Follow-up Queue"). Flagged in
-  // the PR report: sidebar and H1 deliberately differ here.
-  if (pathname === '/follow-up') {
-    return { title: 'Follow-up Queue', sub: ENTERPRISE_PAGE_DESCRIPTIONS['Follow-up Queue'] ?? '' };
-  }
+  // No /follow-up special case since the 2026-12-04 label
+  // unification (Must Batch A): the sidebar label IS "Follow-up
+  // Queue" for every role now, so the generic lookup below returns
+  // the same title + subtitle the old special case hard-coded.
   const groups = buildEnterpriseNavGroups({
     role,
     canOpen: () => true,

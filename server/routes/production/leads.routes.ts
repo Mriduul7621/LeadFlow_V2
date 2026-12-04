@@ -2925,8 +2925,8 @@ router.get('/leads/follow-ups', requireAuth, async (req: any, res) => {
     }
 
     const rawBucket = String(req.query?.bucket || 'all').toLowerCase().trim();
-    if (rawBucket && !['overdue', 'today', 'upcoming', 'all'].includes(rawBucket)) {
-      return sendJson(res, 400, { success: false, message: 'bucket must be overdue, today, upcoming, or all.' });
+    if (rawBucket && !['overdue', 'today', 'upcoming', 'noaction', 'all'].includes(rawBucket)) {
+      return sendJson(res, 400, { success: false, message: 'bucket must be overdue, today, upcoming, noaction, or all.' });
     }
     const bucket = (rawBucket || 'all') as string;
     const includeTerminal = String(req.query?.includeTerminal || '').toLowerCase() === 'true';
@@ -2977,7 +2977,7 @@ router.get('/leads/follow-ups', requireAuth, async (req: any, res) => {
           todayDate: bounds.todayDate,
           bounds: { todayStart: bounds.todayStartIso, tomorrowStart: bounds.tomorrowStartIso },
           items: [],
-          counts: { overdue: 0, today: 0, upcoming: 0, all: 0 },
+          counts: { overdue: 0, today: 0, upcoming: 0, noaction: 0, all: 0 },
           pagination: { limit, offset, total: 0 },
           ...extra,
         },
@@ -2994,7 +2994,9 @@ router.get('/leads/follow-ups', requireAuth, async (req: any, res) => {
       let rows = (fallbackStore.leads || []).filter((l: any) => {
         if (l.is_deleted === true) return false;
         const nfd = l.nextFollowUpDate || l.next_follow_up_at;
-        if (!nfd) return false;
+        // Must Batch A: dateless leads are kept — they classify into
+        // the 'noaction' bucket below instead of vanishing from the
+        // queue entirely (the DB branch mirrors this).
         // THE lead-access predicate — same unified rule as the DB
         // queue's buildDashboardVisibilitySql scope (assignee in scope
         // OR creator in scope); this demo filter used to check the
@@ -3008,7 +3010,10 @@ router.get('/leads/follow-ups', requireAuth, async (req: any, res) => {
         if (!includeTerminal && terminal.has(st.toLowerCase())) return false;
         if (statusFilter && st !== statusFilter) return false;
         if (assignedFilter && String(l.assignedTo || '').toUpperCase() !== assignedFilter.employeeId.toUpperCase()) return false;
-        const t = new Date(nfd).getTime();
+        const t = nfd ? new Date(nfd).getTime() : NaN;
+        // A dateless lead has no date inside any from/to range —
+        // same NULL semantics as the DB branch's range predicates.
+        if ((fromYmd || toYmd) && !nfd) return false;
         if (fromYmd) {
           const fromStart = dhakaStartUtc(fromYmd.y, fromYmd.m, fromYmd.d).getTime();
           if (t < fromStart) return false;
@@ -3021,19 +3026,32 @@ router.get('/leads/follow-ups', requireAuth, async (req: any, res) => {
         return true;
       });
       const classify = (l: any) => {
-        const t = new Date(l.nextFollowUpDate || l.next_follow_up_at).getTime();
+        const nfd = l.nextFollowUpDate || l.next_follow_up_at;
+        if (!nfd) return 'noaction';
+        const t = new Date(nfd).getTime();
         if (t < bounds.todayStart.getTime()) return 'overdue';
         if (t < bounds.tomorrowStart.getTime()) return 'today';
         return 'upcoming';
       };
-      const counts = { overdue: 0, today: 0, upcoming: 0, all: rows.length };
+      // 'all' stays the DATED total (its pre-Batch-A meaning);
+      // dateless leads count only under 'noaction'.
+      const counts = { overdue: 0, today: 0, upcoming: 0, noaction: 0, all: 0 };
       for (const l of rows) {
-        const b = classify(l) as 'overdue' | 'today' | 'upcoming';
+        const b = classify(l) as 'overdue' | 'today' | 'upcoming' | 'noaction';
         counts[b]++;
+        if (b !== 'noaction') counts.all++;
       }
-      if (bucket !== 'all') rows = rows.filter((l: any) => classify(l) === bucket);
+      if (bucket === 'all') rows = rows.filter((l: any) => classify(l) !== 'noaction');
+      else rows = rows.filter((l: any) => classify(l) === bucket);
       const total = rows.length;
-      rows.sort((a: any, b: any) => new Date(a.nextFollowUpDate || 0).getTime() - new Date(b.nextFollowUpDate || 0).getTime());
+      if (bucket === 'noaction') {
+        // Longest-untouched first: last contact, else last write,
+        // else creation — the darkest lead leads the worklist.
+        const lastTouch = (l: any) => new Date(l.lastFollowUpDate || l.timestamp || l.creationDate || 0).getTime();
+        rows.sort((a: any, b: any) => lastTouch(a) - lastTouch(b));
+      } else {
+        rows.sort((a: any, b: any) => new Date(a.nextFollowUpDate || 0).getTime() - new Date(b.nextFollowUpDate || 0).getTime());
+      }
       const page = rows.slice(offset, offset + limit);
       const demoQualityById = compactQualityForFallbackLeads(
         page,
@@ -3071,7 +3089,7 @@ router.get('/leads/follow-ups', requireAuth, async (req: any, res) => {
           assignedTo: l.assignedTo,
           assignedEmployeeName: l.assignedTo,
           currentStatus: l.currentStatus,
-          nextFollowUpAt: nfd,
+          nextFollowUpAt: nfd || null,
           lastContactedAt: l.lastFollowUpDate || null,
           followUpCount: l.followUpCount || 0,
           campaign: l.campaignName || '',
@@ -3101,9 +3119,13 @@ router.get('/leads/follow-ups', requireAuth, async (req: any, res) => {
 
     const pool = getPool();
     const params: any[] = [];
+    // No `next_follow_up_at IS NOT NULL` here (Must Batch A): the
+    // count query classifies dateless leads into the 'noaction'
+    // bucket, and each list predicate below excludes NULLs by
+    // construction (range comparisons never match NULL; bucket=all
+    // adds the NOT NULL explicitly to keep its dated-only meaning).
     const where: string[] = [
       'l.is_deleted = FALSE',
-      'l.next_follow_up_at IS NOT NULL',
     ];
 
     // DZ-6: the terminal set is the dictionary's isTerminal flag —
@@ -3140,7 +3162,7 @@ router.get('/leads/follow-ups', requireAuth, async (req: any, res) => {
 
     const todayLit = bounds.todayStartIso.replace(/'/g, "''");
     const tomorrowLit = bounds.tomorrowStartIso.replace(/'/g, "''");
-    const bucketExpr = `CASE WHEN l.next_follow_up_at < '${todayLit}'::timestamp THEN 'overdue' WHEN l.next_follow_up_at < '${tomorrowLit}'::timestamp THEN 'today' ELSE 'upcoming' END`;
+    const bucketExpr = `CASE WHEN l.next_follow_up_at IS NULL THEN 'noaction' WHEN l.next_follow_up_at < '${todayLit}'::timestamp THEN 'overdue' WHEN l.next_follow_up_at < '${tomorrowLit}'::timestamp THEN 'today' ELSE 'upcoming' END`;
 
     // --- one aggregate round trip, and a SARGABLE list predicate ---------
     // `CASE WHEN ... = 'today'` cannot use idx_leads_assigned_next_follow_up_active
@@ -3156,13 +3178,17 @@ router.get('/leads/follow-ups', requireAuth, async (req: any, res) => {
           ? `l.next_follow_up_at >= '${todayLit}'::timestamp AND l.next_follow_up_at < '${tomorrowLit}'::timestamp`
           : bucket === 'upcoming'
             ? `l.next_follow_up_at >= '${tomorrowLit}'::timestamp`
-            : null;
+            : bucket === 'noaction'
+              ? 'l.next_follow_up_at IS NULL'
+              // bucket=all keeps its dated-only meaning: dateless
+              // leads live in their own bucket, never in 'all'.
+              : 'l.next_follow_up_at IS NOT NULL';
 
     const countSql = `SELECT ${bucketExpr} AS bucket, COUNT(*)::int AS cnt FROM leads l WHERE ${where.join(' AND ')} GROUP BY 1`;
     // The bucket aggregate already carries the exact total for each bucket,
     // so the extra per-bucket COUNT is redundant: the page query is issued
     // in parallel with the aggregate and the total is read from it.
-    const listWhere = bucketRangePredicate ? [...where, bucketRangePredicate] : where;
+    const listWhere = [...where, bucketRangePredicate];
     const listParams = [...params, limit, offset];
     const pLimit = listParams.length - 1;
     const pOffset = listParams.length;
@@ -3189,7 +3215,7 @@ router.get('/leads/follow-ups', requireAuth, async (req: any, res) => {
         LIMIT 1
       ) latest ON TRUE
       WHERE ${listWhere.join(' AND ')}
-      ORDER BY l.next_follow_up_at ASC
+      ORDER BY ${bucket === 'noaction' ? 'COALESCE(l.last_contacted_at, l.created_at) ASC' : 'l.next_follow_up_at ASC'}
       LIMIT $${pLimit} OFFSET $${pOffset}
     `;
     // Both statements are started before either is awaited: the page and the
@@ -3201,14 +3227,16 @@ router.get('/leads/follow-ups', requireAuth, async (req: any, res) => {
       pool.query(listSql, listParams),
     ]);
 
-    const counts = { overdue: 0, today: 0, upcoming: 0, all: 0 };
+    // 'all' stays the DATED total (its pre-Batch-A meaning):
+    // dateless leads count only under 'noaction'.
+    const counts = { overdue: 0, today: 0, upcoming: 0, noaction: 0, all: 0 };
     for (const row of countRes.rows) {
       const b = String(row.bucket);
       const c = Number(row.cnt) || 0;
-      if (b === 'overdue' || b === 'today' || b === 'upcoming') counts[b] = c;
-      counts.all += c;
+      if (b === 'overdue' || b === 'today' || b === 'upcoming' || b === 'noaction') counts[b] = c;
+      if (b !== 'noaction') counts.all += c;
     }
-    // `bucket=all` is the sum of every bucket; a specific bucket reads its
+    // `bucket=all` is the sum of the dated buckets; a specific bucket reads its
     // own exact count. Identical numbers to the previous COUNT query, one
     // fewer round trip.
     const total = counts[(bucket as keyof typeof counts)] ?? 0;

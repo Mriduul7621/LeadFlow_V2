@@ -108,7 +108,7 @@ const APP_FEATURES: FeatureMeta[] = [
   {
     key: 'follow_up_strategy',
     label: 'Follow-up Queue',
-    desc: 'View overdue, today and upcoming follow-ups. Team Lead, Manager and Admin see this page as Follow-up Monitor in their sidebar.',
+    desc: 'View overdue, today and upcoming follow-ups. Every role sees this page as Follow-up Queue in their sidebar.',
     group: 'Workspace',
     path: '/follow-up',
   },

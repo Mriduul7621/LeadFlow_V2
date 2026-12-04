@@ -10,6 +10,7 @@ import { preloadLeadStatuses, getLeadStatusColorClasses } from '../../workflow/u
 import { useTranslation } from '../../shared/utils/translations';
 import { cn } from '../../../lib/utils';
 import { LEAD_STAGE_RULES, validateLeadStatusFieldsWithRules, type StageRule } from '../utils/leadStatusRules';
+import { normalizeStatusKey } from '../../shared/utils/statusFieldRules';
 import type { Lead } from '../../shared/types';
 
 /**
@@ -32,6 +33,11 @@ import type { Lead } from '../../shared/types';
  *     up in the retail sales sheet (PR sync) to auto-fill those fields
  *     from real policy data; manual entry always stays available.
  *   - Not Interested          → a loss reason is mandatory.
+ *   - Every other open status → a next follow-up date is mandatory
+ *     (Must Batch A, 2026-12-04): New / Contacted / No Response /
+ *     Busy / Meeting Completed / Pipeline Locked — and Proposal
+ *     Sent alongside its fields — so no save can park a lead
+ *     dateless. Meeting Fixed's meeting date is its next action.
  *   - Remarks                 → always available, for every update —
  *     the server appends every change (with actor & timestamp) to the
  *     lead's immutable history, so the full trail is preserved.
@@ -215,7 +221,18 @@ export default function LeadUpdate() {
   }, [status, nextAction]);
 
   const needsNextAction = status === 'Interested';
-  const needsFollowUpAt = effectiveStatus === FOLLOW_UP_SET;
+  // Must Batch A (2026-12-04): the next-follow-up date field is
+  // RULE-driven, not name-driven — it shows (and is sent) whenever
+  // the effective rule for the status being saved requires
+  // nextFollowUpDate, which since Batch A is every non-terminal
+  // status except Meeting Fixed (whose meeting date is the next
+  // action). validate() below enforces the same list, so the field
+  // the error names is always on screen.
+  const effectiveRules = stageRules ?? LEAD_STAGE_RULES;
+  const effectiveRule = effectiveRules.find(
+    (r) => normalizeStatusKey(r.status) === normalizeStatusKey(effectiveStatus),
+  );
+  const needsFollowUpAt = !!effectiveRule?.required.some((f) => f.field === 'nextFollowUpDate');
   const needsMeeting = effectiveStatus === MEETING_FIXED;
   const needsProposalFields = effectiveStatus === PROPOSAL_SENT;
   const needsConvertedFields = effectiveStatus === 'Converted';
@@ -230,13 +247,15 @@ export default function LeadUpdate() {
    * the form keeps its translated messages, the API returns a plain
    * sentence for non-UI callers.
    *
-   * Known limitation (DZ-6 scope): the show/hide booleans above
-   * (needsMeeting, needsProposalFields, ...) are still name-based,
-   * so for a RENAMED status the server still enforces the right rule
+   * Known limitation (DZ-6 scope): the meeting/proposal/converted/
+   * loss-reason show/hide booleans above are still name-based, so
+   * for a RENAMED status the server still enforces the right rule
    * and this validation still uses the effective rules, but the form
-   * may not show the field until the status name matches. Full
-   * rename-proofing of field visibility is UI vocabulary work
-   * (D4), not a rule change.
+   * may not show the field until the status name matches. (The
+   * next-follow-up date field left this limitation in Must Batch A:
+   * it is rule-driven, like the validation.) Full rename-proofing of
+   * the remaining field visibility is UI vocabulary work (D4), not a
+   * rule change.
    */
   const validate = (): boolean => {
     const e: Record<string, string> = {};
@@ -253,7 +272,7 @@ export default function LeadUpdate() {
       projectedNCP: projectedNCP.trim() === '' ? undefined : Number(projectedNCP),
       collectedNCP: collectedNCP.trim() === '' ? undefined : Number(collectedNCP),
       lossReason,
-    }, stageRules ?? LEAD_STAGE_RULES);
+    }, effectiveRules);
     // PR sync: a matched Term policy (Shanta Assurance) carries no sum
     // assured in any sheet — the server exempts it too, so the form
     // must not demand it either. Without a live match, the rule stands.

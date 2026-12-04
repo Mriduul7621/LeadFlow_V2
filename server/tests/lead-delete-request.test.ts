@@ -382,14 +382,14 @@ describe('lead delete requests — server', () => {
   /* 1. Migration 062                                             */
   /* ============================================================ */
 
-  it('migration 062 is registered between 060 and 063, and 066 is the tail', () => {
+  it('migration 062 is registered between 060 and 063, and 067 is the tail', () => {
     assert.ok(MIGRATION_IDS.includes('062_lead_delete_requests'), '062 is registered');
     const i060 = MIGRATION_IDS.indexOf('060_stage_rules_terminal');
     const i062 = MIGRATION_IDS.indexOf('062_lead_delete_requests');
     const i063 = MIGRATION_IDS.indexOf('063_users_add_employee');
     assert.ok(i060 !== -1 && i062 !== -1 && i063 !== -1, '060, 062 and 063 are all registered');
     assert.ok(i060 < i062 && i062 < i063, '062 sits between 060 and 063');
-    assert.equal(MIGRATION_IDS[MIGRATION_IDS.length - 1], '066_drop_fine_permissions', '066 is the migration tail');
+    assert.equal(MIGRATION_IDS[MIGRATION_IDS.length - 1], '067_stage_rules_next_action', '067 is the migration tail');
     assert.ok(read('server/database/runMigrations.ts').includes('062_lead_delete_requests'), 'runner names migration 062');
   });
 

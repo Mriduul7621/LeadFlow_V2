@@ -57,8 +57,8 @@ describe('bottom nav — the tabs per role (Mahadi’s lists, verbatim)', () => 
     assert.deepEqual(paths('manager'), ['/', '/leads', '/team', '/execution-intelligence']);
   });
 
-  it('Team Lead: Team Overview, Team Leads, Follow-up Monitor, Team Members', () => {
-    assert.deepEqual(labels('teamLead'), ['Team Overview', 'Team Leads', 'Follow-up Monitor', 'Team Members']);
+  it('Team Lead: Team Overview, Team Leads, Follow-up Queue, Team Members', () => {
+    assert.deepEqual(labels('teamLead'), ['Team Overview', 'Team Leads', 'Follow-up Queue', 'Team Members']);
     assert.deepEqual(paths('teamLead'), ['/', '/leads', '/follow-up', '/team']);
   });
 

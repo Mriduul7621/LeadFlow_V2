@@ -36,11 +36,13 @@
 
 import type { Lead } from '../../shared/types';
 import { dhakaDayStartMs } from '../../workspace/utils/enterpriseData';
+import { nextFollowUpMs } from './leadAging';
 
 /** The sortable columns of the desktop lead tables — the seventh,
  *  Company, is the Corporate Group Lead page's column (065); the
- *  All Leads table does not render it. */
-export type ColumnSortKey = 'lead' | 'source' | 'owner' | 'priority' | 'stage' | 'created' | 'company';
+ *  All Leads table does not render it. Next follow-up (Must Batch
+ *  A) is the aging column: soonest first, dateless last. */
+export type ColumnSortKey = 'lead' | 'source' | 'owner' | 'priority' | 'stage' | 'created' | 'company' | 'nextfollowup';
 
 export type ColumnSortDir = 'asc' | 'desc';
 
@@ -80,6 +82,7 @@ export const COLUMN_SORT_LABELS: Record<ColumnSortKey, string> = {
   stage: 'Stage',
   created: 'Created',
   company: 'Company',
+  nextfollowup: 'Next follow-up',
 };
 
 /**
@@ -95,6 +98,8 @@ const FIRST_DIR: Record<ColumnSortKey, ColumnSortDir> = {
   stage: 'asc',
   created: 'desc',
   company: 'asc',
+  // Soonest next action first — the worklist order.
+  nextfollowup: 'asc',
 };
 
 /**
@@ -112,6 +117,7 @@ export function nextColumnSort(current: ColumnSort | null, key: ColumnSortKey): 
 /** The SORT BY dropdown's dynamic leading option while a column sort is active. */
 export function columnSortLabel(sort: ColumnSort): string {
   if (sort.key === 'created') return sort.dir === 'desc' ? 'Created (Newest first)' : 'Created (Oldest first)';
+  if (sort.key === 'nextfollowup') return sort.dir === 'asc' ? 'Next follow-up (Soonest first)' : 'Next follow-up (Latest first)';
   if (sort.key === 'priority') return sort.dir === 'asc' ? 'Priority (High first)' : 'Priority (Low first)';
   return `${COLUMN_SORT_LABELS[sort.key]} (${sort.dir === 'asc' ? 'A–Z' : 'Z–A'})`;
 }
@@ -171,6 +177,16 @@ function compareCreated(a: Lead, b: Lead, dir: 1 | -1): number {
   return dir * (ma - mb);
 }
 
+/** Next-follow-up instant compare — dateless leads last in BOTH directions. */
+function compareNextFollowUp(a: Lead, b: Lead, dir: 1 | -1): number {
+  const ma = nextFollowUpMs(a);
+  const mb = nextFollowUpMs(b);
+  if (ma === null && mb === null) return 0;
+  if (ma === null) return 1;
+  if (mb === null) return -1;
+  return dir * (ma - mb);
+}
+
 /**
  * Compare two leads under a column sort. `resolveOwner` is the
  * page's owner-name resolver (roster lookup with the employee ID
@@ -196,6 +212,8 @@ export function compareLeadsByColumn(
       return compareText(a.currentStatus, b.currentStatus, dir);
     case 'created':
       return compareCreated(a, b, dir);
+    case 'nextfollowup':
+      return compareNextFollowUp(a, b, dir);
     case 'company': {
       // Corporate page (065): by company name, code as the tiebreak
       // (two clients can share a display name; codes are unique).

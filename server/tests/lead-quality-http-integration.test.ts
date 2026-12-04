@@ -334,7 +334,7 @@ describe('Lead Quality API — HTTP integration (PGlite)', () => {
     const res = await request(app)
       .post(`/api/leads/${leadId}/follow-up`)
       .set('Authorization', `Bearer ${tokenFor(employeeA)}`)
-      .send({ status: 'Interested', remarks: 'very interested' });
+      .send({ status: 'Interested', remarks: 'very interested', nextFollowUpDate: '2026-12-05T04:00:00.000Z' });
     assert.equal(res.status, 200, JSON.stringify(res.body).slice(0, 300));
     const q = res.body.data.lead.leadQuality;
     assert.ok(q, 'follow-up response lead must include fresh leadQuality');

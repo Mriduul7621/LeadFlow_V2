@@ -35,7 +35,10 @@ test('B. Interested forces a Next Action, mapped to a canonical status', () => {
 
 test('C. conditional fields follow the specified business rules', () => {
   const page = read('src/modules/leads/pages/LeadUpdate.tsx');
-  assert.ok(/effectiveStatus === FOLLOW_UP_SET/.test(page), 'Follow-up Set requires a follow-up date');
+  assert.ok(
+    page.includes("required.some((f) => f.field === 'nextFollowUpDate')"),
+    'the next-follow-up date shows whenever the effective stage rule requires it (Must Batch A: rule-driven, not status-name-driven)',
+  );
   assert.ok(/effectiveStatus === MEETING_FIXED/.test(page), 'Meeting Fixed requires a meeting date');
   assert.ok(/effectiveStatus === PROPOSAL_SENT/.test(page), 'Proposal Sent shows proposal fields');
   assert.ok(/effectiveStatus === 'Converted'/.test(page), 'Converted shows conversion fields');

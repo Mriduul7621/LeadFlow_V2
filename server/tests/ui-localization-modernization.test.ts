@@ -120,7 +120,7 @@ describe('UI English-only & Design Modernization — source guards', () => {
     assert.ok(navSrc.includes("label: 'Team Overview'"), 'enterprise nav must use the English Team Overview label');
     assert.ok(navSrc.includes("label: 'My Work'"), 'enterprise nav must use the English My Work label');
     assert.ok(navSrc.includes("label: 'Follow-up Queue'"), 'enterprise nav must use the English Follow-up Queue label');
-    assert.ok(navSrc.includes("label: 'Follow-up Monitor'"), 'enterprise nav must use the English Follow-up Monitor label');
+    assert.ok(!navSrc.includes("label: 'Follow-up Monitor'"), 'the split Follow-up Monitor label is retired (Must Batch A unify)');
     assert.ok(navSrc.includes("label: 'Team Members'"), 'enterprise nav must use the English Team Members label');
     // Sales Pipeline left the sidebars (2026-11-20) and was
     // re-linked by audit Batch 5 (2026-12-04) — fixed English

@@ -131,7 +131,7 @@ describe('Role editor checklist — source guards', () => {
       'My Work', 'Team Overview',
       'My Leads', 'Team Leads', 'All Leads',
       'Add Lead', 'Lead Intake', 'Lead Pool',
-      'Follow-up Queue', 'Follow-up Monitor',
+      'Follow-up Queue',
       'Team Members', 'My Performance', 'Team Performance',
       'Task Calendar', 'Roadshow', 'Activities', 'Daily Workbench',
       'NCP Progress',

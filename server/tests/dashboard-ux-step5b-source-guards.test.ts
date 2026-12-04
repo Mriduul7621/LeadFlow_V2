@@ -188,12 +188,12 @@ describe('Dashboard UX Step 5B — source guards', () => {
   });
 
   it('G. follow-up queue navigation remains available', () => {
-    // Team Lead / Manager / Admin workspace (2026-11-20): the demo's
-    // sidebar label is "Follow-up Monitor" for TL/Manager/Admin;
-    // Agent keeps "Follow-up Queue". Daily Workbench left the
-    // sidebar — the Agent bottom bar keeps it as "Workbench".
-    assert.ok(ENTERPRISE_NAV().includes("label: 'Follow-up Monitor', path: '/follow-up'"), 'TL/Manager/Admin see Follow-up Monitor → /follow-up');
-    assert.ok(ENTERPRISE_NAV().includes("label: 'Follow-up Queue', path: '/follow-up'"), 'Agent sees Follow-up Queue → /follow-up');
+    // Must Batch A (2026-12-04): the /follow-up label is unified to
+    // "Follow-up Queue" for every role (Mahadi approved). Daily
+    // Workbench left the sidebar — the Agent bottom bar keeps it
+    // as "Workbench".
+    assert.ok(!ENTERPRISE_NAV().includes("label: 'Follow-up Monitor'"), 'the split Monitor label is retired');
+    assert.ok(ENTERPRISE_NAV().includes("label: 'Follow-up Queue', path: '/follow-up'"), 'every role sees Follow-up Queue → /follow-up');
     assert.ok(!ENTERPRISE_NAV().includes("label: 'Daily Workbench', path: '/workbench'"), 'no sidebar item may offer Daily Workbench anymore');
     assert.ok(ENTERPRISE_NAV().includes("label: 'Workbench', path: '/workbench'"), 'the Agent bottom bar still reaches /workbench');
     assert.ok(FOLLOWUP().includes('useSearchParams'), 'FollowUpStrategy must read ?bucket=');

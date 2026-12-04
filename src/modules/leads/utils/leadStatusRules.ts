@@ -38,10 +38,37 @@ import {
  * `Follow-up Set` is what both surface as "Next Follow-Up date"; same for
  * `Meeting Fixed` → `meetingDate` (the client also mirrors the meeting onto
  * the Task Calendar — that is a UI side-effect, not a rule).
+ *
+ * Must Batch A (2026-12-04, product review Must #1): EVERY non-terminal
+ * status now requires a next-action date on a status write, so a lead can
+ * never be parked dateless ("dark") by moving it to a rule-less status.
+ * The two deliberate shapes of that rule:
+ *   - `Meeting Fixed` requires `meetingDate` instead — the meeting IS the
+ *     next action, and the calendar sync treats it as the next step, so
+ *     demanding a second date would double-book the same action.
+ *   - `Proposal Sent` keeps its product/sum/FYCP requirements AND gains
+ *     `nextFollowUpDate` — a sent proposal still needs a chase date.
+ * The terminal statuses (`Converted`, `Not Interested`) carry no date
+ * requirement: the lead is closed. `Pipeline Locked` is NOT terminal
+ * (dictionary `isTerminal: false` — a committed, late-stage deal), so it
+ * requires a next date like every other open status. `Interested` used
+ * to be exempt on purpose (a status a lead could "legitimately sit in");
+ * the 2026-12-04 review found that exemption is exactly how leads go
+ * dark, and Mahadi approved removing it — an Interested lead now carries
+ * the date of its next action (the form's Next Action shortcut still
+ * resolves Interested into Follow-up Set / Meeting Fixed / Proposal
+ * Sent / Not Interested, each with its own rule).
  */
+export const NEW = 'New';
+export const CONTACTED = 'Contacted';
+export const NO_RESPONSE = 'No Response';
+export const BUSY = 'Busy';
+export const INTERESTED = 'Interested';
 export const FOLLOW_UP_SET = 'Follow-up Set';
 export const MEETING_FIXED = 'Meeting Fixed';
+export const MEETING_COMPLETED = 'Meeting Completed';
 export const PROPOSAL_SENT = 'Proposal Sent';
+export const PIPELINE_LOCKED = 'Pipeline Locked';
 export const CONVERTED = 'Converted';
 export const NOT_INTERESTED = 'Not Interested';
 
@@ -64,12 +91,37 @@ export interface StageRule {
   required: StageField[];
 }
 
+const NEXT_FOLLOW_UP_FIELD: StageField = { field: 'nextFollowUpDate', label: 'Next Follow-Up date & time' };
+
+/**
+ * The code-default rule table, in pipeline order. Every non-terminal
+ * status requires a next-action date (see the header note); the
+ * terminal pair keeps its closing requirements only.
+ */
 export const LEAD_STAGE_RULES: StageRule[] = [
   {
+    status: NEW,
+    required: [{ ...NEXT_FOLLOW_UP_FIELD }],
+  },
+  {
+    status: CONTACTED,
+    required: [{ ...NEXT_FOLLOW_UP_FIELD }],
+  },
+  {
+    status: NO_RESPONSE,
+    required: [{ ...NEXT_FOLLOW_UP_FIELD }],
+  },
+  {
+    status: BUSY,
+    required: [{ ...NEXT_FOLLOW_UP_FIELD }],
+  },
+  {
+    status: INTERESTED,
+    required: [{ ...NEXT_FOLLOW_UP_FIELD }],
+  },
+  {
     status: FOLLOW_UP_SET,
-    required: [
-      { field: 'nextFollowUpDate', label: 'Next Follow-Up date & time' },
-    ],
+    required: [{ ...NEXT_FOLLOW_UP_FIELD }],
   },
   {
     status: MEETING_FIXED,
@@ -78,12 +130,21 @@ export const LEAD_STAGE_RULES: StageRule[] = [
     ],
   },
   {
+    status: MEETING_COMPLETED,
+    required: [{ ...NEXT_FOLLOW_UP_FIELD }],
+  },
+  {
     status: PROPOSAL_SENT,
     required: [
       { field: 'productName', label: 'Product' },
       { field: 'sumAssured', label: 'Sum Assured', numeric: true, positive: true },
       { field: 'projectedNCP', label: 'Projected FYCP', numeric: true, positive: true },
+      { ...NEXT_FOLLOW_UP_FIELD },
     ],
+  },
+  {
+    status: PIPELINE_LOCKED,
+    required: [{ ...NEXT_FOLLOW_UP_FIELD }],
   },
   {
     status: CONVERTED,
