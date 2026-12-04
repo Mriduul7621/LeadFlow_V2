@@ -1,7 +1,7 @@
 /**
  * perf-diagnostics-source-guards.test.ts
  * ------------------------------------------------------------------
- * TEMPORARY admin-only mobile Performance Diagnostics feature.
+ * Admin-only mobile Performance Diagnostics feature.
  *
  * The tests are split in two halves:
  *   1. Source guards — the instrumentation lives ONLY in the centralized

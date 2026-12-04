@@ -30,8 +30,6 @@ const read = (rel: string) => readFileSync(`${repoRoot}${rel}`, 'utf8');
 const INSIGHT_ROUTES = [
   '/execution-intelligence',
   '/ncp-progress',
-  '/trend-charts',
-  '/campaign-breakdown',
 ];
 
 describe('Insight pages — client fallback derived from the default grant table', () => {

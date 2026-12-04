@@ -272,8 +272,6 @@ describe('Role Permission Model — three-layer separation (source guards)', () 
     for (const route of [
       "router.get('/roles/:roleId/permissions', requireAuth, requireAdmin,",
       "router.put('/roles/:roleId/permissions', requireAuth, requireAdmin,",
-      "router.post('/permissions', requireAuth, requireAdmin,",
-      "router.delete('/permissions/:roleId', requireAuth, requireAdmin,",
       "router.delete('/leads/campaign/:campaign', requireAuth, requireAdmin,",
       "router.post('/leads/clear-all', requireAuth, requireAdmin,",
       // No dedicated password-reset code exists in the migration-025
@@ -283,6 +281,11 @@ describe('Role Permission Model — three-layer separation (source guards)', () 
     ]) {
       assert.ok(src.includes(route), `${route} must stay admin-gated`);
     }
+    // The fine_permissions store endpoints were removed in audit
+    // Batch 5 (2026-12-04, migration 066) — they must not return.
+    assert.ok(!src.includes("router.post('/permissions'"), 'the fine-permissions POST endpoint is gone (audit Batch 5)');
+    assert.ok(!src.includes("router.delete('/permissions/:roleId'"), 'the fine-permissions DELETE endpoint is gone (audit Batch 5)');
+    assert.ok(!src.includes("router.get('/permissions'"), 'the fine-permissions GET endpoint is gone (audit Batch 5)');
     // The inline password field on PUT /users/:id must be rejected for
     // non-admin callers (no side-door reset through the edit endpoint).
     const putIdx = src.indexOf("router.put('/users/:id'");

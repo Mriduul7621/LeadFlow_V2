@@ -3,7 +3,8 @@
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "crons": [
-    { "path": "/api/notifications/push/cron-daily", "schedule": "30 2 * * *" }
+    { "path": "/api/notifications/push/cron-daily", "schedule": "30 2 * * *" },
+    { "path": "/api/notifications/push/cron-meeting-reminders", "schedule": "30 2 * * *" }
   ],
   "routes": [
     { "handle": "filesystem" },

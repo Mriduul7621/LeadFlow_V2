@@ -292,8 +292,8 @@ export async function syncPushSubscription(
  * Explicit sign-out only: delete the FCM token and forget the
  * subscription. Unregister deletes the token, and FCM drops a dead
  * token from every topic — so this IS the unsubscribe, and it needs
- * no JWT. Called ONLY from the Log out handlers (AppLayout,
- * MorePages, Settings) — never from the session-null sync and never
+ * no JWT. Called ONLY from the Log out handlers (AppLayout x2) —
+ * never from the session-null sync and never
  * from any expiry path (inactivity timeout, 401 rejection, startup
  * validation), where the subscription must survive.
  *

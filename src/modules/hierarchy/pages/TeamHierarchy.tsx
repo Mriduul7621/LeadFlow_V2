@@ -7,7 +7,7 @@ import {
   Mail,
   Phone
 } from 'lucide-react';
-import { motion, AnimatePresence } from 'motion/react';
+import { motion, AnimatePresence } from 'framer-motion';
 import { cn } from '../../../lib/utils';
 import { useAuthStore } from '../../auth/store/authStore';
 import { useTranslation } from '../../shared/utils/translations';

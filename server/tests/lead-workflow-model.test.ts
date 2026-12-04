@@ -82,9 +82,10 @@ describe('Lead workflow model', () => {
     }
     // Daily Workbench left the sidebar but the route stays live.
     assert.ok(app.includes("path: '/workbench'"), 'the /workbench route must survive the sidebar change');
-    // The /more directory page keeps its route even though the new shell
-    // gives it no sidebar entry (every destination is reachable elsewhere).
-    assert.ok(app.includes("path: '/more'"), 'the /more route must survive the shell redesign');
+    // The /more directory page was retired in audit Batch 5
+    // (2026-12-04) — every destination it listed is reachable
+    // elsewhere in the nav or the footer.
+    assert.ok(!app.includes("path: '/more'"), 'the /more route was retired in audit Batch 5');
     assert.ok(translations.includes('navLeadTracking: "Lead Workspace"'));
     assert.ok(translations.includes('navAllLeads: "Lead Pool"'));
     assert.match(roleEditor, /key: 'lead_tracking',[\s\S]*label: 'My Leads \/ Team Leads \/ All Leads'/);

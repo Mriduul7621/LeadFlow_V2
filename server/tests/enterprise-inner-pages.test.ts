@@ -48,7 +48,6 @@ const SIDEBAR_PAGES: [string, string][] = [
   ['/activities', 'src/modules/leads/pages/Activities.tsx'],
   ['/administration', 'src/modules/navigation/pages/MorePages.tsx'],
   ['/audit-log', 'src/modules/admin/pages/AuditLogPage.tsx'],
-  ['/campaign-breakdown', 'src/modules/dashboard/pages/CampaignBreakdown.tsx'],
   ['/execution-intelligence', 'src/modules/dashboard/pages/ExecutionIntelligence.tsx'],
   ['/follow-up', 'src/modules/leads/pages/FollowUpStrategy.tsx'],
   ['/leads', 'src/modules/leads/pages/LeadList.tsx'],
@@ -67,10 +66,8 @@ const SIDEBAR_PAGES: [string, string][] = [
   ['/settings', 'src/modules/settings/pages/ProfileSettings.tsx'],
   ['/task-calendar', 'src/modules/auth/pages/TaskCalendar.tsx'],
   ['/team', 'src/modules/team/pages/TeamOverview.tsx'],
-  ['/trend-charts', 'src/modules/dashboard/pages/TrendCharts.tsx'],
   ['/users', 'src/modules/users/pages/UserManagement.tsx'],
   ['/workbench', 'src/modules/workbench/pages/DailyWorkbench.tsx'],
-  ['/more', 'src/modules/navigation/pages/MorePages.tsx'],
   ['/help', 'src/modules/navigation/pages/MorePages.tsx'],
   ['/about', 'src/modules/navigation/pages/MorePages.tsx'],
 ];
@@ -196,16 +193,17 @@ describe('inner pages — every link target is a real App.tsx route', () => {
     // "Open the full update page" link.
     'src/modules/leads/pages/FollowUpStrategy.tsx': 3,
     'src/modules/settings/pages/ProfileSettings.tsx': 0,
-    'src/modules/dashboard/pages/CampaignBreakdown.tsx': 0,
-    'src/modules/dashboard/pages/TrendCharts.tsx': 0,
-    // Branding + About/Help (2026-11-20): 12 — the logout navigate
-    // (/login), the notification lead navigate (template, /leads/…),
-    // and the Help page's 10 inline links (/leads/new, /leads,
-    // /follow-up, /task-calendar, /roadshows, /leads/upload,
-    // /performance/self, /execution-intelligence, /notifications,
-    // /settings). Delete requests (2026-11-20): 13 — plus the
-    // notification delete-request navigate (/leads/delete-requests).
-    'src/modules/navigation/pages/MorePages.tsx': 13,
+    // Audit Batch 5 (2026-12-04): CampaignBreakdown + TrendCharts
+    // pages retired — their 0-site entries left with them.
+    // Branding + About/Help (2026-11-20): 12 — the notification
+    // lead navigate (template, /leads/…), and the Help page's 10
+    // inline links (/leads/new, /leads, /follow-up, /task-calendar,
+    // /roadshows, /leads/upload, /performance/self,
+    // /execution-intelligence, /notifications, /settings). Delete
+    // requests (2026-11-20): +1 — the notification delete-request
+    // navigate (/leads/delete-requests). Audit Batch 5: −1 — the
+    // /more directory's logout navigate (/login) retired with it.
+    'src/modules/navigation/pages/MorePages.tsx': 12,
     'src/modules/dashboard/pages/NcpProgress.tsx': 0,
     'src/modules/roadshows/pages/RoadshowPage.tsx': 0,
     'src/modules/leads/pages/LeadUpload.tsx': 0,

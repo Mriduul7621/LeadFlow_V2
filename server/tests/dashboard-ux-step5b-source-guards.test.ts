@@ -75,10 +75,12 @@ const SIDEBAR_ROUTES = [
   '/follow-up',
   '/execution-intelligence',
   '/team',
-];
-/** Live by URL, deliberately NOT sidebar entries since 2026-11-20. */
-const URL_ONLY_ROUTES = [
+  // Audit Batch 5 (2026-12-04): re-linked into every role's sidebar.
+  '/sales-pipeline',
   '/ncp-progress',
+];
+/** Retired in audit Batch 5 (2026-12-04): no route, gate entry or page. */
+const RETIRED_ROUTES = [
   '/trend-charts',
   '/campaign-breakdown',
 ];
@@ -208,14 +210,14 @@ describe('Dashboard UX Step 5B — source guards', () => {
     for (const route of SIDEBAR_ROUTES) {
       assert.ok(nav.includes(`path: '${route}'`), `the sidebar must retain ${route}`);
     }
-    // URL-only since 2026-11-20: not sidebar entries, but the routes
-    // stay registered (Layer B) and live in App.tsx.
+    // Retired in audit Batch 5 (2026-12-04): not sidebar entries,
+    // not registered (Layer B), not in App.tsx.
     const access = read('src/layouts/featureRouteAccess.ts');
     const app = read('src/App.tsx');
-    for (const route of URL_ONLY_ROUTES) {
-      assert.ok(!nav.includes(`path: '${route}'`), `the sidebar must NOT carry ${route} anymore`);
-      assert.ok(access.includes(`'${route}':`), `${route} stays registered in FEATURE_ROUTES`);
-      assert.ok(app.includes(`path: '${route}'`), `${route} stays live in App.tsx`);
+    for (const route of RETIRED_ROUTES) {
+      assert.ok(!nav.includes(`path: '${route}'`), `the sidebar must NOT carry the retired ${route}`);
+      assert.ok(!access.includes(`'${route}':`), `${route} is retired — no FEATURE_ROUTES entry`);
+      assert.ok(!app.includes(`path: '${route}'`), `${route} is retired — no App.tsx route`);
     }
     const more = read('src/modules/navigation/pages/MorePages.tsx');
     for (const route of ADMIN_ROUTES) {
@@ -245,11 +247,11 @@ describe('Dashboard UX Step 5B — source guards', () => {
   it('K. no new route bypasses ProtectedRoute', () => {
     const app = APP();
     const protectedPaths = [
-      '/', '/more', '/sales-pipeline', '/administration', '/notifications', '/help', '/about',
+      '/', '/sales-pipeline', '/administration', '/notifications', '/help', '/about',
       '/workbench', '/leads/new', '/leads', '/leads/upload', '/leads/all',
       '/follow-up', '/task-calendar', '/activities', '/leads/:id',
       '/users', '/team', '/execution-intelligence', '/ncp-progress',
-      '/trend-charts', '/campaign-breakdown', '/settings', '/settings/system',
+      '/settings', '/settings/system',
       '/settings/performance-diagnostics',
     ];
     for (const p of protectedPaths) {

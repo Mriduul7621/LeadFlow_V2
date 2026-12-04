@@ -229,7 +229,7 @@ describe('Phase F — Effective Access parity with the enforcement path', () => 
   it('the pages and the data scope shown are the role’s, not a guess', async () => {
     await pool.query(
       `UPDATE roles SET menu_access = $2::jsonb, data_visibility = 'DownTeam' WHERE id = $1`,
-      [officerRoleId, JSON.stringify({ '/leads': true, '/more': true, '/administration': false })]
+      [officerRoleId, JSON.stringify({ '/leads': true, '/help': true, '/administration': false })]
     );
     const data = await fetchScreen();
     assert.equal(data.role.dataVisibility, 'DownTeam');
@@ -237,8 +237,8 @@ describe('Phase F — Effective Access parity with the enforcement path', () => 
       data.pages,
       [
         { path: '/administration', allowed: false },
+        { path: '/help', allowed: true },
         { path: '/leads', allowed: true },
-        { path: '/more', allowed: true },
       ].sort((a: any, b: any) => a.path.localeCompare(b.path))
     );
   });

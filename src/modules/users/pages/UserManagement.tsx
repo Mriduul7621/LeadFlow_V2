@@ -149,8 +149,6 @@ const APP_FEATURES: FeatureMeta[] = [
     path: '/workbench',
   },
   { key: 'ncp_progress', label: 'NCP Progress', desc: 'View collected and projected NCP progress.', group: 'Reports', path: '/ncp-progress' },
-  { key: 'trend_charts', label: 'Trends & Reports', desc: 'View available performance trend analytics.', group: 'Reports', path: '/trend-charts' },
-  { key: 'campaign_breakdown', label: 'Campaigns', desc: 'View campaign-level lead performance.', group: 'Reports', path: '/campaign-breakdown' },
   {
     key: 'user_management',
     label: 'Users & Roles',
@@ -296,8 +294,6 @@ const FEATURE_ACTION_CODES: Record<string, string[]> = {
   all_leads: ['leads.delete'],
   execution_intelligence: ['reports.view'],
   ncp_progress: ['reports.view'],
-  trend_charts: ['reports.view'],
-  campaign_breakdown: ['reports.view'],
   team_progress: ['teams.manage'],
   user_management: ['users.create', 'users.edit', 'users.delete', 'users.add_employee', 'roles.manage', 'permissions.manage', 'departments.manage', 'hierarchy.manage'],
   settings_control: ['settings.manage', 'workflow.manage'],
@@ -991,7 +987,6 @@ export default function UserManagement() {
 
         menuAccess: {
           '/': featureOn('dashboard'),
-          '/more': true,
           // NOTE: the retired "/reports" aggregate module key is gone — every
           // report page now has its own route + module toggle below, and a
           // stale key here would only let an admin toggle a path that no
@@ -1007,8 +1002,6 @@ export default function UserManagement() {
           '/leads': featureOn('lead_tracking'),
           '/execution-intelligence': featureOn('execution_intelligence'),
           '/ncp-progress': featureOn('ncp_progress'),
-          '/trend-charts': featureOn('trend_charts'),
-          '/campaign-breakdown': featureOn('campaign_breakdown'),
           '/follow-up': featureOn('follow_up_strategy'),
           '/task-calendar': featureOn('task_calendar'),
           '/activities': featureOn('activities'),

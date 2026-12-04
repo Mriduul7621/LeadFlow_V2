@@ -172,7 +172,7 @@ export function usePermissions() {
               ? 'users'
               : featureId === 'admin_settings' || featureId === 'settings_control'
                 ? 'settings'
-                : featureId === 'execution_intelligence' || featureId === 'ncp_progress' || featureId === 'trend_charts' || featureId === 'campaign_breakdown'
+                : featureId === 'execution_intelligence' || featureId === 'ncp_progress'
                   ? 'reports'
                   : featureId === 'roadshow_follow_up'
                     ? 'roadshows'
@@ -293,7 +293,7 @@ export function usePermissions() {
       activities: ['/activities'],
       workbench: ['/workbench'],
       daily_workbench: ['/workbench'],
-      analytics: ['/execution-intelligence', '/ncp-progress', '/trend-charts', '/campaign-breakdown'],
+      analytics: ['/execution-intelligence', '/ncp-progress'],
       team_management: ['/team'],
       user_management: ['/users'],
       settings_control: ['/settings'],

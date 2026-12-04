@@ -33,7 +33,7 @@ import { resolveAdminAccess } from '../../auth/components/AdminRoute';
 /**
  * PerformanceDiagnostics.tsx
  * ------------------------------------------------------------------
- * TEMPORARY, ADMIN-ONLY, READ-ONLY mobile performance diagnostics panel
+ * ADMIN-ONLY, READ-ONLY mobile performance diagnostics panel
  * (docs/MOBILE_PERFORMANCE_DIAGNOSTICS.md).
  *
  * - Shows recent API request timings recorded by the centralized API

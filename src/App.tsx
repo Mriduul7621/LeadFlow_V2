@@ -55,11 +55,8 @@ const ExecutionIntelligence = lazy(() => import('./modules/dashboard/pages/Execu
 const SelfPerformance = lazy(() => import('./modules/dashboard/pages/SelfPerformance'));
 const TeamUserManagement = lazy(() => import('./modules/users/pages/TeamUserManagement'));
 const NcpProgress = lazy(() => import('./modules/dashboard/pages/NcpProgress'));
-const TrendCharts = lazy(() => import('./modules/dashboard/pages/TrendCharts'));
-const CampaignBreakdown = lazy(() => import('./modules/dashboard/pages/CampaignBreakdown'));
 const Settings = lazy(() => import('./modules/settings/pages/Settings'));
 const ProfileSettings = lazy(() => import('./modules/settings/pages/ProfileSettings'));
-const MorePage = lazy(() => import('./modules/navigation/pages/MorePages').then(module => ({ default: module.MorePage })));
 const AdministrationPage = lazy(() => import('./modules/navigation/pages/MorePages').then(module => ({ default: module.AdministrationPage })));
 const AuditLogPage = lazy(() => import('./modules/admin/pages/AuditLogPage'));
 const NotificationsPage = lazy(() => import('./modules/navigation/pages/MorePages').then(module => ({ default: module.NotificationsPage })));
@@ -67,7 +64,7 @@ const HelpPage = lazy(() => import('./modules/navigation/pages/MorePages').then(
 const AboutPage = lazy(() => import('./modules/navigation/pages/MorePages').then(module => ({ default: module.AboutPage })));
 const RoadshowPage = lazy(() => import('./modules/roadshows/pages/RoadshowPage'));
 const SalesPipelinePage = lazy(() => import('./modules/dashboard/pages/SalesPipelinePage'));
-// TEMPORARY admin-only diagnostics page (its own lazy chunk, like every
+// Admin-only diagnostics page (its own lazy chunk, like every
 // other feature page — see the route map below).
 const PerformanceDiagnostics = lazy(() => import('./modules/settings/pages/PerformanceDiagnostics'));
 
@@ -123,11 +120,8 @@ const router = createBrowserRouter([
     element: <ProtectedRoute><FeatureGate route="/"><LazyPage page={<EnterpriseHome />} /></FeatureGate></ProtectedRoute>,
   },
   {
-    path: '/more',
-    element: <ProtectedRoute><FeatureGate route="/more"><LazyPage page={<MorePage />} /></FeatureGate></ProtectedRoute>,
-  },
-  {
-    // Sales pipeline board — sidebar destination only (removed from Home).
+    // Sales pipeline board — sidebar destination (re-linked by
+    // audit Batch 5, 2026-12-04).
     path: '/sales-pipeline',
     element: <ProtectedRoute><FeatureGate route="/sales-pipeline"><LazyPage page={<SalesPipelinePage />} /></FeatureGate></ProtectedRoute>,
   },
@@ -242,12 +236,6 @@ const router = createBrowserRouter([
     path: '/ncp-progress',
     element: <ProtectedRoute><FeatureGate route="/ncp-progress"><LazyPage page={<NcpProgress />} /></FeatureGate></ProtectedRoute>,  },
   {
-    path: '/trend-charts',
-    element: <ProtectedRoute><FeatureGate route="/trend-charts"><LazyPage page={<TrendCharts />} /></FeatureGate></ProtectedRoute>,  },
-  {
-    path: '/campaign-breakdown',
-    element: <ProtectedRoute><FeatureGate route="/campaign-breakdown"><LazyPage page={<CampaignBreakdown />} /></FeatureGate></ProtectedRoute>,  },
-  {
     path: '/settings',
     element: <ProtectedRoute><FeatureGate route="/settings"><LazyPage page={<ProfileSettings />} /></FeatureGate></ProtectedRoute>,
   },
@@ -267,7 +255,7 @@ const router = createBrowserRouter([
     element: <ProtectedRoute><FeatureGate route="/settings/products-campaigns"><LazyPage page={<AdminRoute><Settings variant="products-campaigns" /></AdminRoute>} /></FeatureGate></ProtectedRoute>,
   },
   {
-    // TEMPORARY admin-only mobile diagnostics. Still behind the standard
+    // Admin-only mobile diagnostics. Still behind the standard
     // ProtectedRoute gate, plus the ADMIN/SUPERADMIN-only AdminRoute gate
     // (sidebar entry is also admin-only). Client-side only — no new
     // server endpoint exists for this feature.

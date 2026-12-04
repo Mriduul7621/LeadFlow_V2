@@ -368,7 +368,7 @@ describe('RBAC / fallback-safety audit — server enforcement', () => {
       '/': true, '/workbench': true, '/activities': true, '/task-calendar': true,
       '/follow-up': true, '/leads': true, '/leads/new': true, '/leads/upload': true,
       '/leads/all': true, '/execution-intelligence': true, '/ncp-progress': true,
-      '/trend-charts': true, '/campaign-breakdown': true, '/team': true, '/users': true,
+      '/team': true, '/users': true,
       '/settings': true, '/settings/performance-diagnostics': true,
     });
     fullPermsRoleId = await mkRole('FULLPERMS', 'Full Perms', 'Own');
@@ -447,8 +447,9 @@ describe('RBAC / fallback-safety audit — server enforcement', () => {
       ['DELETE', `/api/roles/${offRoleId}`, undefined],
       ['GET', `/api/roles/${offRoleId}/permissions`, undefined],
       ['PUT', `/api/roles/${offRoleId}/permissions`, { permissions: [] }],
-      ['POST', '/api/permissions', { roleId: 'XROLE', roleName: 'X Role', modules: {} }],
-      ['DELETE', `/api/permissions/${offRoleId}`, undefined],
+      // POST/DELETE /api/permissions (the fine_permissions store)
+      // were removed in audit Batch 5 with migration 066 — no route
+      // left to guard; the canonical matrix above stays guarded.
       ['POST', '/api/teams', { teamName: 'X Team', teamCode: 'XT' }],
       ['DELETE', '/api/teams/00000000-0000-0000-0000-000000000000', undefined],
       ['POST', '/api/hierarchies', { departmentId: salesDept, layers: [] }],

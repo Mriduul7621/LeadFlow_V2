@@ -68,7 +68,7 @@ describe('buildEnterpriseNavGroups — Admin', () => {
     ]);
   });
 
-  it('WORKSPACE carries the twelve items in Mahadi\'s exact order', () => {
+  it('WORKSPACE carries the fourteen items in Mahadi\'s exact order', () => {
     const work = groupsFor('admin').find(g => g.title === 'WORKSPACE')!;
     assert.deepEqual(
       work.items.map(i => [i.label, i.path]),
@@ -82,6 +82,10 @@ describe('buildEnterpriseNavGroups — Admin', () => {
         ['Follow-up Monitor', '/follow-up'],
         ['Team Members', '/team'],
         ['Team Performance', '/execution-intelligence'],
+        // Audit Batch 5 (2026-12-04): Sales Pipeline + NCP Progress
+        // re-linked beside Team Performance.
+        ['Sales Pipeline', '/sales-pipeline'],
+        ['NCP Progress', '/ncp-progress'],
         ['Task Calendar', '/task-calendar'],
         ['Roadshow', '/roadshows'],
         ['Activities', '/activities'],
@@ -131,10 +135,10 @@ describe('buildEnterpriseNavGroups — Admin', () => {
     assert.ok(!all.includes('Add Lead'), 'an admin is not a seller');
     assert.ok(!all.includes('User Management'), 'admins use Users & Roles, not the team page');
     assert.ok(!all.includes('Daily Workbench'), 'left the admin sidebar 2026-11-20');
-    assert.ok(!all.includes('Sales Pipeline'), 'left the admin sidebar 2026-11-20');
-    assert.ok(!all.includes('Campaigns'), 'left the admin sidebar 2026-11-20');
-    assert.ok(!all.includes('Trends & Reports'), 'left the admin sidebar 2026-11-20');
-    assert.ok(!all.includes('NCP Progress'), 'left the admin sidebar 2026-11-20');
+    // Sales Pipeline + NCP Progress were re-linked by audit Batch 5
+    // (2026-12-04) — see the WORKSPACE order test above.
+    assert.ok(!all.includes('Campaigns'), 'left the admin sidebar 2026-11-20; retired in audit Batch 5');
+    assert.ok(!all.includes('Trends & Reports'), 'left the admin sidebar 2026-11-20; retired in audit Batch 5');
     assert.ok(!all.includes('Profile & Settings'), 'no ACCOUNT group anymore');
     assert.ok(!all.includes('Notifications'), 'the topbar bell carries notifications now');
   });
@@ -149,7 +153,7 @@ describe('buildEnterpriseNavGroups — Manager', () => {
     assert.deepEqual(titles(groupsFor('manager')), ['WORKSPACE']);
   });
 
-  it('WORKSPACE carries the eleven items in Mahadi\'s exact order (User Management is grant-gated)', () => {
+  it('WORKSPACE carries the thirteen items in Mahadi\'s exact order (User Management is grant-gated)', () => {
     const work = groupsFor('manager').find(g => g.title === 'WORKSPACE')!;
     assert.deepEqual(
       work.items.map(i => [i.label, i.path]),
@@ -163,6 +167,10 @@ describe('buildEnterpriseNavGroups — Manager', () => {
         ['Team Members', '/team'],
         ['Team Performance', '/execution-intelligence'],
         ['My Performance', '/performance/self'],
+        // Audit Batch 5 (2026-12-04): Sales Pipeline + NCP Progress
+        // re-linked beside the performance items.
+        ['Sales Pipeline', '/sales-pipeline'],
+        ['NCP Progress', '/ncp-progress'],
         ['Task Calendar', '/task-calendar'],
         ['Roadshow', '/roadshows'],
         ['Activities', '/activities'],
@@ -188,10 +196,10 @@ describe('buildEnterpriseNavGroups — Manager', () => {
     assert.ok(!all.includes('Self Performance'), 'the manager page is My Performance');
     assert.ok(!all.includes('Lead Pool'), 'only the admin distributes from the pool');
     assert.ok(!all.includes('Daily Workbench'), 'left the manager sidebar 2026-11-20');
-    assert.ok(!all.includes('Sales Pipeline'), 'left the manager sidebar 2026-11-20');
-    assert.ok(!all.includes('Campaigns'), 'left the manager sidebar 2026-11-20');
-    assert.ok(!all.includes('Trends & Reports'), 'left the manager sidebar 2026-11-20');
-    assert.ok(!all.includes('NCP Progress'), 'left the manager sidebar 2026-11-20');
+    // Sales Pipeline + NCP Progress were re-linked by audit Batch 5
+    // (2026-12-04) — see the WORKSPACE order test above.
+    assert.ok(!all.includes('Campaigns'), 'left the manager sidebar 2026-11-20; retired in audit Batch 5');
+    assert.ok(!all.includes('Trends & Reports'), 'left the manager sidebar 2026-11-20; retired in audit Batch 5');
     assert.ok(!all.includes('Profile & Settings'), 'no ACCOUNT group anymore');
     assert.ok(!all.includes('Notifications'), 'the topbar bell carries notifications now');
   });
@@ -205,7 +213,7 @@ describe('buildEnterpriseNavGroups — Team Lead', () => {
     assert.deepEqual(titles(groupsFor('teamLead')), ['WORKSPACE']);
   });
 
-  it('WORKSPACE carries the twelve items in Mahadi\'s exact order (User Management is grant-gated)', () => {
+  it('WORKSPACE carries the fourteen items in Mahadi\'s exact order (User Management is grant-gated)', () => {
     const work = groupsFor('teamLead').find(g => g.title === 'WORKSPACE')!;
     assert.deepEqual(
       work.items.map(i => [i.label, i.path]),
@@ -220,6 +228,10 @@ describe('buildEnterpriseNavGroups — Team Lead', () => {
         ['Team Members', '/team'],
         ['Team Performance', '/execution-intelligence'],
         ['Self Performance', '/performance/self'],
+        // Audit Batch 5 (2026-12-04): Sales Pipeline + NCP Progress
+        // re-linked beside the performance items.
+        ['Sales Pipeline', '/sales-pipeline'],
+        ['NCP Progress', '/ncp-progress'],
         ['Task Calendar', '/task-calendar'],
         ['Roadshow', '/roadshows'],
         ['Activities', '/activities'],
@@ -248,10 +260,10 @@ describe('buildEnterpriseNavGroups — Team Lead', () => {
     assert.ok(!all.includes('System Settings'));
     assert.ok(!all.includes('Lead Pool'), 'TLs distribute through Reassign, not the pool');
     assert.ok(!all.includes('Daily Workbench'), 'left the TL sidebar 2026-11-20 (route stays live)');
-    assert.ok(!all.includes('Sales Pipeline'), 'left the TL sidebar 2026-11-20');
-    assert.ok(!all.includes('Campaigns'), 'left the TL sidebar 2026-11-20');
-    assert.ok(!all.includes('Trends & Reports'), 'left the TL sidebar 2026-11-20');
-    assert.ok(!all.includes('NCP Progress'), 'left the TL sidebar 2026-11-20');
+    // Sales Pipeline + NCP Progress were re-linked by audit Batch 5
+    // (2026-12-04) — see the WORKSPACE order test above.
+    assert.ok(!all.includes('Campaigns'), 'left the TL sidebar 2026-11-20; retired in audit Batch 5');
+    assert.ok(!all.includes('Trends & Reports'), 'left the TL sidebar 2026-11-20; retired in audit Batch 5');
     assert.ok(!all.includes('Profile & Settings'), 'no ACCOUNT group anymore');
     assert.ok(!all.includes('Notifications'), 'the topbar bell carries notifications now');
   });
@@ -263,13 +275,15 @@ describe('buildEnterpriseNavGroups — Agent', () => {
   // Activities right after it, My Leads, Follow-up Queue, My
   // Performance, Task Calendar, Roadshow. NO ACCOUNT group: the
   // profile block at the sidebar bottom carries the settings gear.
-  // Daily Workbench, Sales Pipeline, Add Lead and NCP Progress left
-  // the agent sidebar with the rebuild (their routes stay live).
+  // Daily Workbench and Add Lead left the agent sidebar with the
+  // rebuild (their routes stay live); Sales Pipeline + NCP Progress
+  // were re-linked beside My Performance by audit Batch 5
+  // (2026-12-04).
   it('has ONE WORKSPACE group', () => {
     assert.deepEqual(titles(groupsFor('agent')), ['WORKSPACE']);
   });
 
-  it('WORKSPACE carries the eight items in Mahadi\'s exact order', () => {
+  it('WORKSPACE carries the ten items in Mahadi\'s exact order', () => {
     const work = groupsFor('agent').find(g => g.title === 'WORKSPACE')!;
     assert.deepEqual(
       work.items.map(i => [i.label, i.path]),
@@ -281,18 +295,20 @@ describe('buildEnterpriseNavGroups — Agent', () => {
         ['Corporate Group Lead', '/leads/corporate'],
         ['Follow-up Queue', '/follow-up'],
         ['My Performance', '/execution-intelligence'],
+        // Audit Batch 5 (2026-12-04): Sales Pipeline + NCP Progress
+        // re-linked beside My Performance.
+        ['Sales Pipeline', '/sales-pipeline'],
+        ['NCP Progress', '/ncp-progress'],
         ['Task Calendar', '/task-calendar'],
         ['Roadshow', '/roadshows'],
       ],
     );
   });
 
-  it('carries NONE of the removed items (Daily Workbench, Sales Pipeline, Add Lead, NCP Progress, Account)', () => {
+  it('carries NONE of the removed items (Daily Workbench, Add Lead, Account)', () => {
     const all = labels(groupsFor('agent'));
     assert.ok(!all.includes('Daily Workbench'));
-    assert.ok(!all.includes('Sales Pipeline'));
     assert.ok(!all.includes('Add Lead'));
-    assert.ok(!all.includes('NCP Progress'));
     assert.ok(!all.includes('Profile & Settings'));
     assert.ok(!all.includes('Notifications'));
   });
@@ -366,20 +382,28 @@ describe('buildEnterpriseNavGroups — permission filtering', () => {
     assert.ok(labels(groupsFor('agent', denyInsights)).includes('My Leads'));
   });
 
-  it('NCP Progress / Campaigns / Trends & Reports are in NO role\'s nav anymore', () => {
-    // They left the TL/Manager/Admin sidebars with the 2026-11-20
-    // rebuild (their routes stay live by URL); the agent never had
-    // them. Denying their features changes nothing anywhere.
-    const denyNcp = {
-      canAccess: (featureId: string, _actionKey: string) => featureId !== 'ncp_progress',
+  it('Sales Pipeline + NCP Progress are in every role\'s nav (audit Batch 5); Campaigns / Trends & Reports are in none', () => {
+    // Sales Pipeline + NCP Progress left the sidebars with the
+    // 2026-11-20 rebuild and were re-linked by audit Batch 5
+    // (2026-12-04); Campaigns and Trends & Reports were retired
+    // outright in the same batch. The two re-linked items carry no
+    // `permission` field — the shared canOpen route resolver is
+    // their only gate, so denying the route hides the item.
+    for (const role of ['admin', 'manager', 'teamLead', 'agent'] as const) {
+      assert.ok(labels(groupsFor(role)).includes('Sales Pipeline'), `${role} has a Sales Pipeline item`);
+      assert.ok(labels(groupsFor(role)).includes('NCP Progress'), `${role} has an NCP item`);
+      assert.ok(!labels(groupsFor(role)).includes('Campaigns'), `${role} has no Campaigns item`);
+      assert.ok(!labels(groupsFor(role)).includes('Trends & Reports'), `${role} has no Trends item`);
+    }
+    const denyRoutes = {
+      canOpen: (route: string) => route !== '/ncp-progress' && route !== '/sales-pipeline',
     };
     for (const role of ['admin', 'manager', 'teamLead', 'agent'] as const) {
-      assert.ok(!labels(groupsFor(role, denyNcp)).includes('NCP Progress'), `${role} has no NCP item`);
-      assert.ok(!labels(groupsFor(role, denyNcp)).includes('Campaigns'), `${role} has no Campaigns item`);
-      assert.ok(!labels(groupsFor(role, denyNcp)).includes('Trends & Reports'), `${role} has no Trends item`);
+      assert.ok(!labels(groupsFor(role, denyRoutes)).includes('NCP Progress'), `${role}: denied route hides NCP`);
+      assert.ok(!labels(groupsFor(role, denyRoutes)).includes('Sales Pipeline'), `${role}: denied route hides Sales Pipeline`);
     }
     // The agent's own insight item is unaffected (different feature).
-    assert.ok(labels(groupsFor('agent', denyNcp)).includes('My Performance'));
+    assert.ok(labels(groupsFor('agent', denyRoutes)).includes('My Performance'));
   });
 
   it('a group left with no items disappears entirely (no empty group headers)', () => {
@@ -464,7 +488,9 @@ describe('enterpriseLabelForPath — breadcrumb labels', () => {
     assert.equal(enterpriseLabelForPath([], '/leads/new'), 'Add Lead');
     assert.equal(enterpriseLabelForPath([], '/settings/system'), 'System Settings');
     assert.equal(enterpriseLabelForPath([], '/settings/performance-diagnostics'), 'Performance Diagnostics');
-    assert.equal(enterpriseLabelForPath([], '/more'), 'More');
+    // /more was retired in audit Batch 5 (2026-12-04) — no fallback
+    // label remains for it.
+    assert.equal(enterpriseLabelForPath([], '/more'), 'LeadFlow');
     assert.equal(enterpriseLabelForPath([], '/administration'), 'Administration');
     // The new routes have fallback labels too (used when the
     // sidebar entry is hidden — e.g. User Management ungranted).
@@ -515,7 +541,9 @@ describe('ENTERPRISE_PAGE_DESCRIPTIONS — the sample\'s subtitles, verbatim', (
   });
 
   it('every insight nav label has a description', () => {
-    for (const label of ['Analytics', 'Performance', 'Campaigns', 'Trends & Reports', 'NCP Progress']) {
+    // Campaigns + Trends & Reports left this list with their pages
+    // (retired in audit Batch 5, 2026-12-04).
+    for (const label of ['Analytics', 'Performance', 'NCP Progress']) {
       assert.ok(
         typeof ENTERPRISE_PAGE_DESCRIPTIONS[label] === 'string' && ENTERPRISE_PAGE_DESCRIPTIONS[label].length > 0,
         `${label} has a description`

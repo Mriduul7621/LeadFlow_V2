@@ -55,8 +55,6 @@ describe('Performance Phase 2 — route-level code splitting', () => {
     ['TeamHierarchy', 'modules/hierarchy/pages/TeamHierarchy'],
     ['ExecutionIntelligence', 'modules/dashboard/pages/ExecutionIntelligence'],
     ['NcpProgress', 'modules/dashboard/pages/NcpProgress'],
-    ['TrendCharts', 'modules/dashboard/pages/TrendCharts'],
-    ['CampaignBreakdown', 'modules/dashboard/pages/CampaignBreakdown'],
     ['Settings', 'modules/settings/pages/Settings'],
   ] as const;
 

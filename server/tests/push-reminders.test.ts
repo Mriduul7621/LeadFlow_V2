@@ -281,12 +281,16 @@ describe('push reminder source guards', () => {
     assert.ok(!read('src/main.tsx').includes('requestPermission'));
   });
 
-  it('vercel.json schedules exactly one daily cron to the cron endpoint', () => {
+  it('vercel.json schedules exactly two daily crons to the cron endpoints', () => {
+    // Audit Batch 5 (2026-12-04) scheduled the meeting-reminder
+    // cron alongside cron-daily (same 08:30 Dhaka slot).
     const vercel = JSON.parse(read('vercel.json'));
     assert.ok(Array.isArray(vercel.crons));
-    assert.equal(vercel.crons.length, 1);
+    assert.equal(vercel.crons.length, 2);
     assert.equal(vercel.crons[0].path, '/api/notifications/push/cron-daily');
     assert.equal(vercel.crons[0].schedule, '30 2 * * *');
+    assert.equal(vercel.crons[1].path, '/api/notifications/push/cron-meeting-reminders');
+    assert.equal(vercel.crons[1].schedule, '30 2 * * *');
   });
 
   it('.env.example documents the VAPID pair, generation and the cron secret', () => {

@@ -1,7 +1,7 @@
 /**
  * diagnostics.ts
  * ------------------------------------------------------------------
- * TEMPORARY, ADMIN-ONLY, READ-ONLY mobile performance diagnostics.
+ * ADMIN-ONLY, READ-ONLY mobile performance diagnostics.
  *
  * Records client-side timing metadata for API requests so an Admin can
  * diagnose production latency from a phone (see
