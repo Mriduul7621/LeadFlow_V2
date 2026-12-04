@@ -114,19 +114,6 @@ export interface RolePermission {
   featurePermissions?: Record<string, Record<string, boolean>>;
 }
 
-export interface Permissions {
-  id: string; // coincided with roleId
-  roleId: string;
-  roleName: string;
-  modules: Record<string, {
-    view: boolean;
-    create: boolean;
-    edit: boolean;
-    delete: boolean;
-    upload: boolean;
-  }>;
-}
-
 /**
  * A single canonical action permission, sourced from the server's
  * `permissions` table and persisted per-role in `role_permissions`.

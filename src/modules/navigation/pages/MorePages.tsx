@@ -3,23 +3,16 @@ import { Link, useNavigate } from 'react-router-dom';
 import {
   Activity,
   ArrowLeft,
-  Bell,
   ChevronRight,
-  CircleHelp,
   Database,
-  Globe,
-  LogOut,
   Settings,
-  Shield,
   Trash2,
   Upload,
-  UserRound,
   Users,
   type LucideProps,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuthStore } from '../../auth/store/authStore';
-import { unregisterPush } from '../../../native/pushNotifications';
 import { DIAGNOSTICS_ADMIN_ROLES } from '../../auth/components/AdminRoute';
 import { usePermissions } from '../../shared/hooks/usePermissions';
 import type { SystemNotification } from '../../shared/types';
@@ -36,7 +29,7 @@ interface DirectoryItem {
   icon: IconComponent;
 }
 
-function PageHeading({ path, backTo = '/more', actions }: { path: string; backTo?: string; actions?: ReactNode }) {
+function PageHeading({ path, backTo = '/', actions }: { path: string; backTo?: string; actions?: ReactNode }) {
   return (
     <EnterprisePageHeader
       path={path}
@@ -55,7 +48,7 @@ function PageHeading({ path, backTo = '/more', actions }: { path: string; backTo
 
 function DirectoryList({ items }: { items: DirectoryItem[] }) {
   return (
-    <nav className="ep-card" style={{ padding: 0, overflow: 'hidden' }} aria-label="More options">
+    <nav className="ep-card" style={{ padding: 0, overflow: 'hidden' }} aria-label="Directory options">
       {items.map(item => (
         <Link
           key={item.path}
@@ -73,64 +66,6 @@ function DirectoryList({ items }: { items: DirectoryItem[] }) {
         </Link>
       ))}
     </nav>
-  );
-}
-
-export function MorePage() {
-  const { user, logout } = useAuthStore();
-  const { roles } = usePermissions();
-  const navigate = useNavigate();
-  const role = String(user?.role || '').toUpperCase();
-  const isAdministrator = DIAGNOSTICS_ADMIN_ROLES.includes(role);
-  const matchedRole = roles.find(permission => permission.roleId === user?.role || permission.roleId === role);
-  const canOpen = (route: string) => resolveFeatureRouteAccess(route, user?.role, matchedRole);
-
-  const items: DirectoryItem[] = [
-    ...(canOpen('/settings')
-      ? [{ label: 'Profile & settings', description: 'Update your contact details and password', path: '/settings', icon: UserRound }]
-      : []),
-    ...(canOpen('/notifications')
-      ? [{ label: 'Notifications', description: 'Recent updates and reminders', path: '/notifications', icon: Bell }]
-      : []),
-    ...(canOpen('/help')
-      ? [{ label: 'Help & Support', description: 'Guidance for everyday LeadFlow tasks', path: '/help', icon: CircleHelp }]
-      : []),
-    ...(canOpen('/about')
-      ? [{ label: 'About LeadFlow', description: 'What LeadFlow helps your team do', path: '/about', icon: Globe }]
-      : []),
-    ...(isAdministrator && canOpen('/administration')
-      ? [{ label: 'Administration', description: 'Users, lead intake, lead pool and system', path: '/administration', icon: Shield }]
-      : []),
-  ];
-
-  return (
-    <div className="ep-page" style={{ maxWidth: 720 }}>
-      <EnterprisePageHeader path="/more" />
-      {user && (
-        <div className="ep-card flex items-center gap-3" style={{ marginBottom: 16 }}>
-          <span className="flex h-12 w-12 items-center justify-center overflow-hidden rounded-full bg-[#978C21]/10 text-base font-bold text-[#756c1b]">
-            {user.avatarUrl
-              ? <img src={user.avatarUrl} alt="" className="h-full w-full object-cover" />
-              : (user.name || user.email || 'U').trim().charAt(0).toUpperCase()}
-          </span>
-          <div className="min-w-0">
-            <p className="truncate text-sm font-semibold text-stone-800">{user.name}</p>
-            <p className="truncate text-xs text-stone-500">{user.email}</p>
-          </div>
-          <span className="ep-pill ml-auto">{user.role}</span>
-        </div>
-      )}
-      <DirectoryList items={items} />
-      <button
-        type="button"
-        onClick={() => { void unregisterPush(); logout(); navigate('/login'); }}
-        className="ep-btn ep-btn-danger"
-        style={{ width: '100%', justifyContent: 'center', marginTop: 16 }}
-      >
-        <LogOut className="h-[18px] w-[18px]" strokeWidth={1.8} />
-        Log out
-      </button>
-    </div>
   );
 }
 

@@ -133,7 +133,6 @@ export interface FeatureRouteEntry {
  */
 export const FEATURE_ROUTES: Record<string, FeatureRouteEntry> = {
   '/': { route: '/', path: '/', roles: EVERYONE },
-  '/more': { route: '/more', path: '/more', roles: EVERYONE },
   '/administration': { route: '/administration', path: '/administration', roles: DIAGNOSTICS_ADMIN_ROLES },
   '/audit-log': { route: '/audit-log', path: '/audit-log', roles: DIAGNOSTICS_ADMIN_ROLES },
   '/leads/delete-requests': { route: '/leads/delete-requests', path: '/leads/delete-requests', roles: DIAGNOSTICS_ADMIN_ROLES },
@@ -180,8 +179,6 @@ export const FEATURE_ROUTES: Record<string, FeatureRouteEntry> = {
   // roles (others are redirected to /execution-intelligence).
   '/performance/self': { route: '/performance/self', path: '/execution-intelligence', roles: EVERYONE },
   '/ncp-progress': { route: '/ncp-progress', path: '/ncp-progress', roles: INSIGHT_ROLES },
-  '/trend-charts': { route: '/trend-charts', path: '/trend-charts', roles: INSIGHT_ROLES },
-  '/campaign-breakdown': { route: '/campaign-breakdown', path: '/campaign-breakdown', roles: INSIGHT_ROLES },
   // FIX-1: the Team overview follows the owner's model — anyone may
   // open it; the endpoint returns only their own scope (a leaf employee
   // sees just themself). The old static TEAM_ROLES list contradicted

@@ -6,6 +6,7 @@ import {
   ClipboardList,
   Clock,
   FileText,
+  Filter,
   Globe,
   LayoutDashboard,
   MapPinned,
@@ -13,6 +14,7 @@ import {
   Settings as SettingsIcon,
   ShieldCheck,
   SlidersHorizontal,
+  Target,
   TrendingUp,
   Upload,
   UserCog,
@@ -79,8 +81,9 @@ import type { EnterpriseRole } from './enterpriseRole';
  *     admins. Performance Diagnostics itself is deliberately NOT a
  *     sidebar entry (standing rule: it belongs to Administration).
  * Help / About live in the sidebar footer (AppLayout), not here.
- * The /more directory page has no entry: every destination it
- * lists is reachable elsewhere in this nav or the footer.
+ * The /more directory page was retired by audit Batch 5
+ * (2026-12-04): every destination it listed is reachable elsewhere
+ * in this nav or the footer.
  *
  * Agent workspace (2026-11-20, Mahadi's demo screenshots): the
  * agent nav is ONE WORKSPACE group — My Work, Activities, My
@@ -184,8 +187,6 @@ export const ENTERPRISE_PAGE_DESCRIPTIONS: Record<string, string> = {
   'Daily Workbench': 'Your day at a glance — numbers, follow-ups due, roadshows and tomorrow.',
   'Sales Pipeline': 'Understand stage volume and conversion bottlenecks.',
   Performance: 'Review target pacing and activity performance.',
-  Campaigns: 'Compare lead volume and campaign outcomes.',
-  'Trends & Reports': 'Explore trends and authorized reports.',
   'NCP Progress': 'Track NCP progress against target.',
   'Roadshow Follow-up': 'Track roadshow activity and follow-up actions.',
   Roadshow: 'Track roadshow activity and follow-up actions.',
@@ -217,7 +218,6 @@ export const ENTERPRISE_PAGE_DESCRIPTIONS: Record<string, string> = {
   // Corporate Group Leads (065): group-insurance companies' employee
   // leads, per-company conversion and premium.
   'Corporate Group Lead': 'Track group-insurance leads by company — conversion and premium.',
-  More: 'More pages and account actions.',
   Help: 'Guidance for everyday LeadFlow tasks.',
   About: 'What LeadFlow helps your team do.',
   'Performance Diagnostics': 'System diagnostics and request performance.',
@@ -275,6 +275,11 @@ function navItemsFor(role: EnterpriseRole): Array<{ title: string; items: NavIte
           { label: 'Follow-up Monitor', path: '/follow-up', icon: FileText },
           { label: 'Team Members', path: '/team', icon: Users },
           { label: 'Team Performance', path: '/execution-intelligence', icon: BarChart3, permission: 'execution_intelligence' },
+          // Audit Batch 5 (2026-12-04): Sales Pipeline + NCP Progress
+          // re-linked — both routes stayed live by URL since the
+          // 2026-11-20 rebuild; they sit with the analytics items.
+          { label: 'Sales Pipeline', path: '/sales-pipeline', icon: Filter },
+          { label: 'NCP Progress', path: '/ncp-progress', icon: Target },
           { label: 'Task Calendar', path: '/task-calendar', icon: CalendarDays },
           { label: 'Roadshow', path: '/roadshows', icon: MapPinned },
           { label: 'Activities', path: '/activities', icon: Activity },
@@ -297,10 +302,11 @@ function navItemsFor(role: EnterpriseRole): Array<{ title: string; items: NavIte
     // workspace minus My Leads and Add Lead, with My Performance
     // (own data) instead of Self Performance. Lead Intake stays
     // (upload), and User Management appears only with the
-    // admin-granted `users.add_employee` grant. Daily Workbench,
-    // Sales Pipeline, Campaigns, Trends & Reports and NCP Progress
-    // left the manager sidebar with this rebuild — their routes
-    // stay live by URL.
+    // admin-granted `users.add_employee` grant. Daily Workbench
+    // left the manager sidebar with this rebuild — its route stays
+    // live by URL. Sales Pipeline and NCP Progress were re-linked
+    // by audit Batch 5 (2026-12-04); Trends & Reports and Campaigns
+    // were retired in the same batch.
     return [
       {
         title: 'WORKSPACE',
@@ -313,6 +319,10 @@ function navItemsFor(role: EnterpriseRole): Array<{ title: string; items: NavIte
           { label: 'Team Members', path: '/team', icon: Users },
           { label: 'Team Performance', path: '/execution-intelligence', icon: BarChart3, permission: 'execution_intelligence' },
           { label: 'My Performance', path: '/performance/self', icon: TrendingUp },
+          // Audit Batch 5 (2026-12-04): Sales Pipeline + NCP Progress
+          // re-linked beside the performance items.
+          { label: 'Sales Pipeline', path: '/sales-pipeline', icon: Filter },
+          { label: 'NCP Progress', path: '/ncp-progress', icon: Target },
           { label: 'Task Calendar', path: '/task-calendar', icon: CalendarDays },
           { label: 'Roadshow', path: '/roadshows', icon: MapPinned },
           { label: 'Activities', path: '/activities', icon: Activity },
@@ -345,6 +355,10 @@ function navItemsFor(role: EnterpriseRole): Array<{ title: string; items: NavIte
           { label: 'Team Members', path: '/team', icon: Users },
           { label: 'Team Performance', path: '/execution-intelligence', icon: BarChart3, permission: 'execution_intelligence' },
           { label: 'Self Performance', path: '/performance/self', icon: TrendingUp },
+          // Audit Batch 5 (2026-12-04): Sales Pipeline + NCP Progress
+          // re-linked beside the performance items.
+          { label: 'Sales Pipeline', path: '/sales-pipeline', icon: Filter },
+          { label: 'NCP Progress', path: '/ncp-progress', icon: Target },
           { label: 'Task Calendar', path: '/task-calendar', icon: CalendarDays },
           { label: 'Roadshow', path: '/roadshows', icon: MapPinned },
           { label: 'Activities', path: '/activities', icon: Activity },
@@ -360,11 +374,12 @@ function navItemsFor(role: EnterpriseRole): Array<{ title: string; items: NavIte
   // Notifications leave the agent sidebar — the profile block at
   // the sidebar bottom (AppLayout) carries the settings gear, the
   // topbar bell opens the notification panel, and the topbar
-  // profile chip stays as it is. Four items left the agent sidebar
+  // profile chip stays as it is. Two items left the agent sidebar
   // with this rebuild (all reported to Mahadi for veto; the routes
-  // stay live and other roles keep them): Daily Workbench and Sales
-  // Pipeline (not in the demo), Add Lead (a button on My Work and
-  // My Leads instead), and NCP Progress (not in the demo).
+  // stay live and other roles keep them): Daily Workbench (not in
+  // the demo) and Add Lead (a button on My Work and My Leads
+  // instead). Sales Pipeline and NCP Progress were re-linked by
+  // audit Batch 5 (2026-12-04), beside My Performance.
   return [
     {
       title: 'WORKSPACE',
@@ -375,6 +390,10 @@ function navItemsFor(role: EnterpriseRole): Array<{ title: string; items: NavIte
         { label: 'Corporate Group Lead', path: '/leads/corporate', icon: Building2 },
         { label: 'Follow-up Queue', path: '/follow-up', icon: FileText },
         { label: 'My Performance', path: '/execution-intelligence', icon: BarChart3, permission: 'execution_intelligence' },
+        // Audit Batch 5 (2026-12-04): Sales Pipeline + NCP Progress
+        // re-linked beside My Performance.
+        { label: 'Sales Pipeline', path: '/sales-pipeline', icon: Filter },
+        { label: 'NCP Progress', path: '/ncp-progress', icon: Target },
         { label: 'Task Calendar', path: '/task-calendar', icon: CalendarDays },
         { label: 'Roadshow', path: '/roadshows', icon: MapPinned },
       ],
@@ -513,7 +532,6 @@ const FALLBACK_LABELS: Record<string, string> = {
   '/users/team': 'User Management',
   '/leads': 'Leads',
   '/administration': 'Administration',
-  '/more': 'More',
   '/help': 'Help',
   '/about': 'About',
   '/settings': 'Profile & Settings',
@@ -533,8 +551,6 @@ const FALLBACK_LABELS: Record<string, string> = {
   '/sales-pipeline': 'Sales Pipeline',
   '/execution-intelligence': 'Analytics',
   '/ncp-progress': 'NCP Progress',
-  '/trend-charts': 'Trends & Reports',
-  '/campaign-breakdown': 'Campaigns',
   '/notifications': 'Notifications',
 };
 

@@ -52,7 +52,7 @@ function appFeatures(): Map<string, { label: string; group: string; path: string
   while ((m = re.exec(block)) !== null) {
     out.set(m[1], { label: m[2], group: m[3], path: m[4] });
   }
-  assert.equal(out.size, 20, 'the editor must catalog exactly 20 features');
+  assert.equal(out.size, 18, 'the editor must catalog exactly 18 features (trend_charts + campaign_breakdown retired in audit Batch 5)');
   return out;
 }
 
@@ -108,8 +108,6 @@ describe('Role editor checklist — source guards', () => {
       activities: { label: 'Activities', group: 'Workspace', path: '/activities' },
       workbench: { label: 'Daily Workbench', group: 'Workspace', path: '/workbench' },
       ncp_progress: { label: 'NCP Progress', group: 'Reports', path: '/ncp-progress' },
-      trend_charts: { label: 'Trends & Reports', group: 'Reports', path: '/trend-charts' },
-      campaign_breakdown: { label: 'Campaigns', group: 'Reports', path: '/campaign-breakdown' },
       user_management: { label: 'Users & Roles', group: 'Administration', path: '/users' },
       settings_control: { label: 'Profile & Settings', group: 'Administration', path: '/settings' },
       notifications: { label: 'Notifications', group: 'More pages', path: '/notifications' },
@@ -136,14 +134,14 @@ describe('Role editor checklist — source guards', () => {
       'Follow-up Queue', 'Follow-up Monitor',
       'Team Members', 'My Performance', 'Team Performance',
       'Task Calendar', 'Roadshow', 'Activities', 'Daily Workbench',
-      'NCP Progress', 'Trends & Reports', 'Campaigns',
+      'NCP Progress',
       'Users & Roles', 'Profile & Settings', 'Notifications', 'Help', 'About',
     ]) {
       assert.ok(nav.includes(`'${part}'`), `app nav must carry the label '${part}'`);
     }
   });
 
-  it('2. every canonical action appears under exactly one feature (reports.view shared by four)', () => {
+  it('2. every canonical action appears under exactly one feature (reports.view shared by two)', () => {
     const map = featureActionCodes();
     const counts = new Map<string, string[]>();
     for (const [feature, codes] of map) {
@@ -158,8 +156,8 @@ describe('Role editor checklist — source guards', () => {
       if (code === 'reports.view') {
         assert.deepEqual(
           [...homes].sort(),
-          ['campaign_breakdown', 'execution_intelligence', 'ncp_progress', 'trend_charts'],
-          'reports.view must appear under exactly the four report pages'
+          ['execution_intelligence', 'ncp_progress'],
+          'reports.view must appear under exactly the two report pages (trend_charts + campaign_breakdown retired in audit Batch 5)'
         );
       } else {
         assert.equal(homes.length, 1, `action ${code} must appear under exactly one feature (found under: ${homes.join(', ') || 'none'})`);
@@ -203,8 +201,6 @@ describe('Role editor checklist — source guards', () => {
       "'/leads': featureOn('lead_tracking')",
       "'/execution-intelligence': featureOn('execution_intelligence')",
       "'/ncp-progress': featureOn('ncp_progress')",
-      "'/trend-charts': featureOn('trend_charts')",
-      "'/campaign-breakdown': featureOn('campaign_breakdown')",
       "'/follow-up': featureOn('follow_up_strategy')",
       "'/task-calendar': featureOn('task_calendar')",
       "'/activities': featureOn('activities')",

@@ -913,15 +913,15 @@ describe('FCM wiring — source guards', () => {
   });
 
   it('only the explicit Log out handlers unregister push', () => {
-    // The three explicit sign-out sites (AppLayout x2, MorePages)
-    // call unregisterPush before logout(). (Settings once carried a
-    // fourth handler, but it was never wired to any UI — dead code,
-    // removed in audit Batch 2; the Settings page has no Log out
-    // button.)
+    // The two explicit sign-out sites (AppLayout x2) call
+    // unregisterPush before logout(). (Settings once carried a
+    // third handler, but it was never wired to any UI — dead code,
+    // removed in audit Batch 2; the MorePages directory Log out
+    // went with the retired /more page in audit Batch 5.)
     const appLayout = read('src/layouts/AppLayout.tsx');
     const morePages = read('src/modules/navigation/pages/MorePages.tsx');
     assert.ok((appLayout.match(/void unregisterPush\(\);/g) || []).length >= 2, 'AppLayout: both Log out paths unregister');
-    assert.ok(morePages.includes('void unregisterPush(); logout();'), 'MorePages Log out unregisters');
+    assert.ok(!morePages.includes('unregisterPush'), 'MorePages carries no Log out anymore (the /more directory retired in audit Batch 5)');
     // ...and no expiry path does: the 30-min inactivity timeout, the
     // startup session validation, and the 401 interceptor must all
     // leave the device subscription alone.

@@ -367,20 +367,22 @@ describe('Agent workspace — sidebar', () => {
         ['Corporate Group Lead', '/leads/corporate'],
         ['Follow-up Queue', '/follow-up'],
         ['My Performance', '/execution-intelligence'],
+        // Audit Batch 5 (2026-12-04): Sales Pipeline + NCP Progress
+        // re-linked beside My Performance.
+        ['Sales Pipeline', '/sales-pipeline'],
+        ['NCP Progress', '/ncp-progress'],
         ['Task Calendar', '/task-calendar'],
         ['Roadshow', '/roadshows'],
       ],
     );
   });
 
-  it('has NO ACCOUNT group and none of the four removed items', () => {
+  it('has NO ACCOUNT group and none of the removed items', () => {
     const labels = agentGroups().flatMap(g => g.items.map(i => i.label));
     assert.ok(!labels.includes('Profile & Settings'));
     assert.ok(!labels.includes('Notifications'));
     assert.ok(!labels.includes('Daily Workbench'));
-    assert.ok(!labels.includes('Sales Pipeline'));
     assert.ok(!labels.includes('Add Lead'));
-    assert.ok(!labels.includes('NCP Progress'));
   });
 
   it('the /execution-intelligence heading for the agent is "My Performance"', () => {

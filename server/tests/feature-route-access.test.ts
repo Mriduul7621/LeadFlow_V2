@@ -37,8 +37,8 @@ const NON_ADMIN_ROLES = ['RO', 'RM', 'ASM', 'BDM', 'BE', 'BH'];
 // Self Performance are EVERYONE routes (their pages gate on the
 // display role themselves); User Management is ADMIN_ONLY with the
 // teamLeadAllowed / managerAllowed predicates (like Lead Intake).
-const WORKSPACE_ROUTES = ['/', '/more', '/notifications', '/help', '/about', '/sales-pipeline', '/workbench', '/activities', '/task-calendar', '/follow-up', '/leads', '/leads/new', '/leads/my', '/performance/self', '/settings', '/leads/:id'];
-const INSIGHT_ROUTES = ['/execution-intelligence', '/ncp-progress', '/trend-charts', '/campaign-breakdown'];
+const WORKSPACE_ROUTES = ['/', '/notifications', '/help', '/about', '/sales-pipeline', '/workbench', '/activities', '/task-calendar', '/follow-up', '/leads', '/leads/new', '/leads/my', '/performance/self', '/settings', '/leads/:id'];
+const INSIGHT_ROUTES = ['/execution-intelligence', '/ncp-progress'];
 const ADMIN_ONLY_ROUTES = ['/administration', '/settings/system', '/settings/status-pipeline', '/settings/products-campaigns', '/leads/upload', '/leads/all', '/users', '/users/team'];
 
 describe('resolveFeatureRouteAccess — pure Layer B decision', () => {
@@ -170,19 +170,23 @@ describe('enterprise sidebar navigation — route coverage', () => {
       assert.ok(nav.includes(`path: '${p}'`), `the enterprise nav must include ${p}`);
       assert.ok(FEATURE_ROUTES[p], `nav path ${p} must have a FEATURE_ROUTES entry (page route gate)`);
     }
-    // Team Lead / Manager / Admin workspace (2026-11-20, Mahadi's
-    // sidebar lists): NCP Progress, Trends & Reports, Campaigns
-    // and Sales Pipeline left the TL/Manager/Admin sidebars (the
-    // agent never had them) — they are NOT sidebar entries
-    // anymore, but their routes stay registered in FEATURE_ROUTES
-    // and App.tsx, live by URL. The nav-coverage rule is now:
-    // every nav destination is registered; registered routes need
-    // not be nav destinations.
+    // Audit Batch 5 (2026-12-04): Sales Pipeline and NCP Progress
+    // were re-linked into every role's sidebar (they left with the
+    // 2026-11-20 rebuild and stayed live by URL); Trends & Reports
+    // and Campaigns were retired outright — routes, gate entries
+    // and pages all removed. The nav-coverage rule stands: every
+    // nav destination is registered; registered routes need not be
+    // nav destinations.
     const appForNav = read('src/App.tsx');
-    for (const p of ['/ncp-progress', '/trend-charts', '/campaign-breakdown', '/sales-pipeline']) {
-      assert.ok(!nav.includes(`path: '${p}'`), `the enterprise nav must NOT include ${p} anymore`);
-      assert.ok(FEATURE_ROUTES[p], `${p} stays registered in FEATURE_ROUTES (live by URL)`);
+    for (const p of ['/ncp-progress', '/sales-pipeline']) {
+      assert.ok(nav.includes(`path: '${p}'`), `the enterprise nav includes ${p} again (Batch 5)`);
+      assert.ok(FEATURE_ROUTES[p], `${p} stays registered in FEATURE_ROUTES`);
       assert.ok(appForNav.includes(`<FeatureGate route="${p}">`), `${p} stays wrapped in App.tsx`);
+    }
+    for (const p of ['/trend-charts', '/campaign-breakdown', '/more']) {
+      assert.ok(!nav.includes(`path: '${p}'`), `the enterprise nav must NOT include the retired ${p}`);
+      assert.ok(!FEATURE_ROUTES[p], `${p} is retired — no FEATURE_ROUTES entry`);
+      assert.ok(!appForNav.includes(`<FeatureGate route="${p}">`), `${p} is retired — no App.tsx route`);
     }
 
     // `/` renders the derived role overview directly (no landing

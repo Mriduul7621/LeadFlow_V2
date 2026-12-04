@@ -92,8 +92,8 @@ describe('Mobile shell — left sidebar drawer', () => {
     for (const page of [
       'src/modules/dashboard/pages/ExecutionIntelligence.tsx',
       'src/modules/dashboard/pages/NcpProgress.tsx',
-      'src/modules/dashboard/pages/TrendCharts.tsx',
-      'src/modules/dashboard/pages/CampaignBreakdown.tsx',
+      // TrendCharts + CampaignBreakdown retired in audit Batch 5
+      // (2026-12-04).
       'src/modules/dashboard/pages/SalesPipelinePage.tsx',
       'src/modules/leads/pages/Activities.tsx',
       'src/modules/leads/pages/FollowUpStrategy.tsx',
@@ -127,13 +127,15 @@ describe('Mobile shell — navigation ownership', () => {
     ]) {
       assert.ok(s.includes(`path: '${route}'`), `sidebar must offer ${route}`);
     }
-    // Team Lead / Manager / Admin workspace (2026-11-20, Mahadi's
-    // sidebar lists): NCP Progress, Trends & Reports, Campaigns
-    // and Sales Pipeline left the sidebars — they are NOT sidebar
-    // entries anymore, but their routes stay registered and live
-    // by URL (see feature-route-access.test.ts).
-    for (const route of ['/ncp-progress', '/trend-charts', '/campaign-breakdown', '/sales-pipeline']) {
-      assert.ok(!s.includes(`path: '${route}'`), `sidebar must NOT offer ${route} anymore`);
+    // Audit Batch 5 (2026-12-04): Sales Pipeline + NCP Progress
+    // were re-linked into the sidebars (they left with the
+    // 2026-11-20 rebuild); Trends & Reports + Campaigns were
+    // retired outright (see feature-route-access.test.ts).
+    for (const route of ['/ncp-progress', '/sales-pipeline']) {
+      assert.ok(s.includes(`path: '${route}'`), `sidebar must offer ${route} again (Batch 5)`);
+    }
+    for (const route of ['/trend-charts', '/campaign-breakdown']) {
+      assert.ok(!s.includes(`path: '${route}'`), `sidebar must NOT offer the retired ${route}`);
     }
     // Analytics entries keep their functional permission gate.
     assert.ok(s.includes("permission: 'execution_intelligence'"), 'analytics entries must keep their view permission');

@@ -31,7 +31,7 @@ import {
 let patched = false;
 
 /**
- * TEMPORARY, READ-ONLY performance diagnostics wrapper (mobile latency
+ * READ-ONLY performance diagnostics wrapper (mobile latency
  * troubleshooting — see docs/MOBILE_PERFORMANCE_DIAGNOSTICS.md).
  *
  * Wraps ONLY the settled promise of the REAL fetch: the Response/error is

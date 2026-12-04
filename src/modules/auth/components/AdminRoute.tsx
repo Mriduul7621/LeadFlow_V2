@@ -5,7 +5,7 @@ import { useAuthStore } from '../store/authStore';
 /**
  * AdminRoute.tsx
  * ------------------------------------------------------------------
- * Route gate for the TEMPORARY admin-only Performance Diagnostics page
+ * Route gate for the admin-only Performance Diagnostics page
  * (/settings/performance-diagnostics). Pure role check against the
  * server-confirmed session user — it introduces NO new permission
  * system and NO new server endpoint (the diagnostics are client-side

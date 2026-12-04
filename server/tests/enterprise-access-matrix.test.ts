@@ -45,7 +45,7 @@ const read = (rel: string) => fs.readFileSync(path.join(repoRoot, rel), 'utf8');
 const canOpen = (route: string, role: string): boolean =>
   resolveFeatureRouteAccess(route, role, undefined);
 
-const INSIGHT_ROUTES = ['/execution-intelligence', '/ncp-progress', '/trend-charts', '/campaign-breakdown'];
+const INSIGHT_ROUTES = ['/execution-intelligence', '/ncp-progress'];
 
 describe('access matrix — the default grant table (2026-11-19 change)', () => {
   it('the field roles hold reports.view by default', () => {
@@ -144,14 +144,13 @@ describe('access matrix — Agent (RO + EMPLOYEE): the new reports.view grant', 
     }
   });
 
-  it('opens Trends and Campaigns at the ROUTE level too — the nav hides them, not the gate', () => {
-    // One grant (`reports.view`) drives all four insight routes, so
-    // the route gate cannot split them. The agent nav omits the
-    // Trends/Campaigns items by construction (next test), and the
-    // feature-permission layer filters the items that ARE listed.
+  it('Trends and Campaigns are retired — unknown routes fail closed', () => {
+    // Audit Batch 5 (2026-12-04) retired /trend-charts and
+    // /campaign-breakdown (routes, gate entries and pages removed).
+    // With no FEATURE_ROUTES entry, the resolver denies every role.
     for (const role of ['RO', 'EMPLOYEE']) {
-      assert.equal(canOpen('/trend-charts', role), true, `${role} passes the route gate for Trends`);
-      assert.equal(canOpen('/campaign-breakdown', role), true, `${role} passes the route gate for Campaigns`);
+      assert.equal(canOpen('/trend-charts', role), false, `${role} cannot open the retired Trends route`);
+      assert.equal(canOpen('/campaign-breakdown', role), false, `${role} cannot open the retired Campaigns route`);
     }
   });
 
@@ -165,16 +164,17 @@ describe('access matrix — Agent (RO + EMPLOYEE): the new reports.view grant', 
     assert.ok(!allPaths.includes('/trend-charts'), 'the agent nav never links Trends & Reports');
     assert.ok(!allPaths.includes('/campaign-breakdown'), 'the agent nav never links Campaigns');
     assert.ok(allPaths.includes('/execution-intelligence'), 'My Performance stays in the agent nav');
-    // Agent workspace rebuild (2026-11-20): NCP Progress left the
-    // agent nav (not in Mahadi's demo) — the route stays live and
-    // the other roles keep it.
-    assert.ok(!allPaths.includes('/ncp-progress'), 'NCP Progress is no longer in the agent nav');
+    // Audit Batch 5 (2026-12-04): NCP Progress was re-linked into
+    // the agent nav (beside My Performance).
+    assert.ok(allPaths.includes('/ncp-progress'), 'NCP Progress is back in the agent nav');
   });
 
   it('the feature-permission layer hides a denied agent insight item (canAccess stub)', () => {
     // Agent workspace rebuild (2026-11-20): the agent's only
     // insight item is My Performance (execution_intelligence) —
-    // NCP Progress is not in the agent nav at all.
+    // The agent's permission-gated insight item is My Performance
+    // (execution_intelligence); Sales Pipeline + NCP Progress are
+    // gated by canOpen alone (audit Batch 5, 2026-12-04).
     const denyPerf = buildEnterpriseNavGroups({
       role: 'agent',
       canOpen: (route: string) => resolveFeatureRouteAccess(route, 'RO', undefined),

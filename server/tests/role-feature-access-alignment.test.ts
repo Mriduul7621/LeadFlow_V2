@@ -125,8 +125,6 @@ describe('Role Feature Access — source guards', () => {
       'Team Members',
       'My Performance / Team Performance',
       'NCP Progress',
-      'Trends & Reports',
-      'Campaigns',
       'Users & Roles',
       'Profile & Settings',
       'Roadshow',
@@ -153,8 +151,8 @@ describe('Role Feature Access — source guards', () => {
     // lives only in usePermissions' SELF_SERVICE_SETTINGS_KEYS mapping).
     for (const key of [
       "'execution_intelligence'",
-      "'trend_charts'",
-      "'campaign_breakdown'",
+      // trend_charts + campaign_breakdown retired in audit Batch 5
+      // (2026-12-04) with their pages — keys gone with the features.
       "'follow_up_strategy'",
       "'team_progress'",
       "'user_management'",
@@ -190,8 +188,8 @@ describe('Role Feature Access — source guards', () => {
       'activities',
       'workbench',
       'ncp_progress',
-      'trend_charts',
-      'campaign_breakdown',
+      // trend_charts + campaign_breakdown retired in audit Batch 5
+      // (2026-12-04) with their pages.
       'user_management',
       'settings_control',
       'notifications',
@@ -222,8 +220,6 @@ describe('Role Feature Access — source guards', () => {
       execution_intelligence: 'Workspace',
       workbench: 'Workspace',
       ncp_progress: 'Reports',
-      trend_charts: 'Reports',
-      campaign_breakdown: 'Reports',
       user_management: 'Administration',
       settings_control: 'Administration',
       notifications: 'More pages',

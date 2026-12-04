@@ -12,7 +12,7 @@ import {
   Sliders,
   HelpCircle
 } from 'lucide-react';
-import { motion, AnimatePresence } from 'motion/react';
+import { motion, AnimatePresence } from 'framer-motion';
 import { settingsService } from '../../../services/settingsService';
 import { userService } from '../../users/services/userService';
 import { MOCK_DROPDOWNS } from '../../../mock/data';

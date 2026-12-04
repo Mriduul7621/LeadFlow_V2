@@ -1,4 +1,4 @@
-import { RolePermission, Team, Permissions, RolePermissionGrant } from '../../shared/types';
+import { RolePermission, Team, RolePermissionGrant } from '../../shared/types';
 import { toast } from 'sonner';
 import { userService } from '../../users/services/userService';
 import { apiRequest, ApiError } from '../../shared/api/http';
@@ -11,52 +11,7 @@ import { shouldFallBackToCache } from '../../shared/api/offlinePolicy';
 const KEYS = {
   ROLES: 'lf_local_roles_permissions',
   TEAMS: 'lf_local_teams',
-  PERMS: 'lf_local_fine_permissions',
 };
-
-const FINE_PERMISSION_MODULES = [
-  'dashboard',
-  'lead_generate',
-  'lead_upload',
-  'lead_tracking',
-  'execution_intelligence',
-  'ncp_progress',
-  'trend_charts',
-  'campaign_breakdown',
-  'follow_up_strategy',
-  'task_calendar',
-  'activities',
-  'team_progress',
-  'user_management'
-];
-
-/** Default module/action matrix for a role with no saved row yet. */
-function defaultPermissionsFor(roleId: string, roleName?: string): Permissions {
-  const roleIdClean = roleId.toLowerCase();
-  const isAdminRole = roleIdClean === 'admin' || roleIdClean === 'superadmin';
-  const modules: Permissions['modules'] = {};
-  FINE_PERMISSION_MODULES.forEach(m => {
-    modules[m] = {
-      view: isAdminRole,
-      create: isAdminRole,
-      edit: isAdminRole,
-      delete: isAdminRole,
-      upload: isAdminRole
-    };
-  });
-  return {
-    id: roleIdClean,
-    roleId: roleIdClean,
-    roleName: roleName || roleId.toUpperCase(),
-    modules
-  };
-}
-
-/** Normalizes an API row to the Permissions contract (roleId lowercase). */
-function normalizePermissions(row: Permissions): Permissions {
-  const roleId = String(row.roleId || '').toLowerCase();
-  return { ...row, id: row.id || roleId, roleId, modules: row.modules || {} };
-}
 
 function readCache<T>(key: string, fallback: T): T {
   try {
@@ -86,9 +41,9 @@ function writeCache<T>(key: string, value: T, notifyRoleChange = true): void {
 
 /**
  * Invalidation hook for the session-scoped role/menu cache (AppLayout).
- * Called AFTER a successful role or fine-permission save/delete: the
- * saved change is authoritative, so the next render re-fetches instead
- * of serving the pre-change session cache.
+ * Called AFTER a successful role save/delete: the saved change is
+ * authoritative, so the next render re-fetches instead of serving the
+ * pre-change session cache.
  */
 function invalidateRoleMenuSessionCache(): void {
   const user = useAuthStore.getState().user;
@@ -110,8 +65,6 @@ export const DEFAULT_ROLE_PERMISSIONS: RolePermission[] = [
       '/leads': true,
       '/execution-intelligence': true,
       '/ncp-progress': true,
-      '/trend-charts': true,
-      '/campaign-breakdown': true,
       '/follow-up': true,
       '/task-calendar': true,
       '/activities': true,
@@ -149,8 +102,6 @@ export function ensureFeaturePermissions(role: RolePermission): RolePermission {
     all_leads: { view: false },
     execution_intelligence: { view: true },
     ncp_progress: { view: true },
-    trend_charts: { view: true },
-    campaign_breakdown: { view: true },
     team_progress: { view: true },
     user_management: { view: true },
     settings_control: { view: true }
@@ -181,8 +132,6 @@ export function ensureFeaturePermissions(role: RolePermission): RolePermission {
         else if (feat === 'lead_tracking') route = '/leads';
         else if (feat === 'execution_intelligence') route = '/execution-intelligence';
         else if (feat === 'ncp_progress') route = '/ncp-progress';
-        else if (feat === 'trend_charts') route = '/trend-charts';
-        else if (feat === 'campaign_breakdown') route = '/campaign-breakdown';
         else if (feat === 'follow_up_strategy') route = '/follow-up';
         else if (feat === 'task_calendar') route = '/task-calendar';
         else if (feat === 'activities') route = '/activities';
@@ -469,78 +418,6 @@ export const adminService = {
       }
     }
     writeCache(KEYS.TEAMS, readCache<Team[]>(KEYS.TEAMS, []).filter(t => t.id !== teamId));
-    return true;
-  },
-
-  // --- FINE-GRAINED MODULE PERMISSIONS (PostgreSQL-authoritative) ---
-  // Reads go to GET /api/permissions first with the localStorage copy as
-  // a read-only cache; writes MUST commit through the API before the
-  // cache is touched, and 4xx failures are never swallowed.
-  async getPermissionsList(): Promise<Permissions[]> {
-    try {
-      const cloud = await apiRequest<Permissions[]>('/api/permissions');
-      const normalized = cloud.map(normalizePermissions);
-      writeCache(KEYS.PERMS, normalized);
-      return normalized;
-    } catch (err) {
-      if (err instanceof ApiError && !shouldFallBackToCache(err.status)) throw err;
-      return readCache<Permissions[]>(KEYS.PERMS, []).map(normalizePermissions);
-    }
-  },
-
-  async getPermissionsByRoleId(roleId: string, roleName?: string): Promise<Permissions> {
-    const roleIdClean = roleId.toLowerCase();
-    try {
-      const row = await apiRequest<Permissions>(`/api/permissions/${encodeURIComponent(roleIdClean)}`);
-      const normalized = normalizePermissions(row);
-      const list = readCache<Permissions[]>(KEYS.PERMS, []).map(normalizePermissions);
-      const idx = list.findIndex(p => p.roleId === roleIdClean);
-      if (idx > -1) list[idx] = normalized;
-      else list.push(normalized);
-      writeCache(KEYS.PERMS, list);
-      return normalized;
-    } catch (err) {
-      // No saved row for this role: return the default matrix WITHOUT
-      // persisting it. Reads must never manufacture database writes;
-      // the caller saves explicitly when the user edits permissions.
-      if (err instanceof ApiError && err.status === 404) {
-        return defaultPermissionsFor(roleIdClean, roleName);
-      }
-      if (err instanceof ApiError && !shouldFallBackToCache(err.status)) throw err;
-      const cached = readCache<Permissions[]>(KEYS.PERMS, [])
-        .map(normalizePermissions)
-        .find(p => p.roleId === roleIdClean);
-      return cached || defaultPermissionsFor(roleIdClean, roleName);
-    }
-  },
-
-  async savePermissions(perms: Permissions): Promise<Permissions> {
-    const saved = await apiRequest<Permissions>('/api/permissions', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(perms),
-    });
-    const normalized = normalizePermissions({ ...perms, ...saved });
-    const list = readCache<Permissions[]>(KEYS.PERMS, []).map(normalizePermissions);
-    const idx = list.findIndex(p => p.roleId === normalized.roleId);
-    if (idx > -1) list[idx] = normalized;
-    else list.push(normalized);
-    writeCache(KEYS.PERMS, list);
-    return normalized;
-  },
-
-  async deletePermissions(roleId: string): Promise<boolean> {
-    if (['ADMIN', 'SUPERADMIN'].includes(String(roleId).toUpperCase())) {
-      toast.error('The Super Admin permission matrix cannot be deleted.');
-      return false;
-    }
-    await apiRequest(`/api/permissions/${encodeURIComponent(roleId)}`, { method: 'DELETE' });
-    writeCache(
-      KEYS.PERMS,
-      readCache<Permissions[]>(KEYS.PERMS, [])
-        .map(normalizePermissions)
-        .filter(p => p.roleId !== String(roleId).toLowerCase())
-    );
     return true;
   }
 };

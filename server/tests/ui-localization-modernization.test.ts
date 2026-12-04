@@ -122,9 +122,10 @@ describe('UI English-only & Design Modernization — source guards', () => {
     assert.ok(navSrc.includes("label: 'Follow-up Queue'"), 'enterprise nav must use the English Follow-up Queue label');
     assert.ok(navSrc.includes("label: 'Follow-up Monitor'"), 'enterprise nav must use the English Follow-up Monitor label');
     assert.ok(navSrc.includes("label: 'Team Members'"), 'enterprise nav must use the English Team Members label');
-    // Sales Pipeline left the sidebars (2026-11-20) — the route stays
-    // live by URL, so the label survives only in the fallback map.
-    assert.ok(!navSrc.includes("label: 'Sales Pipeline'"), 'no sidebar item may carry the Sales Pipeline label anymore');
+    // Sales Pipeline left the sidebars (2026-11-20) and was
+    // re-linked by audit Batch 5 (2026-12-04) — fixed English
+    // label, like every other sidebar item.
+    assert.ok(navSrc.includes("label: 'Sales Pipeline'"), 'the re-linked Sales Pipeline item carries the English label');
   });
 
   it('Role homes are English-only: no useTranslation/t(), polished literals, no leadflow-language', () => {
@@ -237,8 +238,9 @@ describe('UI English-only & Design Modernization — source guards', () => {
     const navSrc = nav();
     assert.ok(navSrc.includes("path: '/task-calendar'"), 'the Task Calendar is a sidebar destination');
     // Sales Pipeline left the sidebars (2026-11-20, Mahadi's exact
-    // sidebar lists) — the route stays live by URL.
-    assert.ok(!navSrc.includes("path: '/sales-pipeline'"), 'the Sales Pipeline is URL-only now, not a sidebar destination');
+    // sidebar lists) and was re-linked by audit Batch 5
+    // (2026-12-04).
+    assert.ok(navSrc.includes("path: '/sales-pipeline'"), 'the Sales Pipeline is a sidebar destination again (audit Batch 5)');
   });
 
   it('Calendar architecture from PR#21 preserved', () => {

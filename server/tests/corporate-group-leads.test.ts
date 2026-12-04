@@ -508,15 +508,17 @@ process.env.JWT_SECRET = JWT_SECRET;
     assert.equal(res.rows[0].n, 1, 'ran twice in before() — the seed must be idempotent');
   });
 
-  it('migration 065 is the registered tail in runMigrations.ts', () => {
+  it('migration 065 is registered after 064 in runMigrations.ts (066 is now the tail)', () => {
     const runner = read('server/database/runMigrations.ts');
     assert.ok(runner.includes('065_leads_corporate_client'), '065 must be registered');
     const idx065 = runner.indexOf('065_leads_corporate_client');
     const idx064 = runner.indexOf('064_users_idra_fa_code');
     assert.ok(idx064 !== -1 && idx065 > idx064, '065 must come after 064');
-    // 065 is the tail: no later migration id appears after it.
-    const tail = runner.slice(idx065);
-    assert.ok(!/0(6[6-9]|[7-9]\d\d)_/.test(tail), 'no migration after 065');
+    // 066 (audit Batch 5, drop fine_permissions) is the tail now.
+    const idx066 = runner.indexOf('066_drop_fine_permissions');
+    assert.ok(idx066 > idx065, '066 must come after 065');
+    const tail = runner.slice(idx066);
+    assert.ok(!/0(6[7-9]|[7-9]\d\d)_/.test(tail), 'no migration after 066');
   });
 
   /* ---- Autocomplete: service + endpoint ---- */
