@@ -59,8 +59,6 @@ describe('UI English-only & Design Modernization — source guards', () => {
   const nav = () => read('src/layouts/enterpriseNav.ts');
   const layout = () => read('src/layouts/AppLayout.tsx');
   const login = () => read('src/modules/auth/pages/Login.tsx');
-  const settings = () => read('src/modules/settings/pages/Settings.tsx');
-  const indexCss = () => read('src/index.css');
   // A bare t('key') / t("key") call — the translation runtime's call
   // shape. The lookbehind keeps import('…'), .split(' '),
   // DateTimeFormat('en-GB', …) and friends from false-positiving.

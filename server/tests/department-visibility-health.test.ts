@@ -478,7 +478,7 @@ describe('Department membership visibility + department health (Phase D)', () =>
 
   it('a FullTeam caller reaches a person through an extra seat alone — proven on GET /leads', async () => {
     const sales = (await saveDepartment({ name: 'Sales', code: 'SALES' })).body;
-    const service = (await saveDepartment({ name: 'Service', code: 'SERVICE' })).body;
+    await saveDepartment({ name: 'Service', code: 'SERVICE' });
     const ops = (await saveDepartment({ name: 'Operations', code: 'OPS' })).body;
 
     const caller = await addManager(sales.id, 'EMP900');

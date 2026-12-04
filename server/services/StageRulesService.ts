@@ -64,7 +64,6 @@ import {
   LEAD_STAGE_RULES,
   validateLeadStatusFieldsWithRules,
   type StageField,
-  type StageRule,
 } from '../../src/modules/leads/utils/leadStatusRules.js';
 import { normalizeStatusKey } from '../../src/modules/shared/utils/statusFieldRules.js';
 
@@ -363,15 +362,6 @@ export async function getTerminalStatusNames(
   opts: { probeFirst?: boolean } = {}
 ): Promise<string[]> {
   return (await getTerminalStatusInfo(executor, opts)).names;
-}
-
-export async function getTerminalStatusIds(
-  executor?: StageRulesExecutor,
-  opts: { probeFirst?: boolean } = {}
-): Promise<string[]> {
-  const dictionary = await getFollowUpStatusDictionary(executor, opts);
-  if (dictionary.length === 0) return [];
-  return dictionary.filter(e => e.isTerminal).map(e => e.id);
 }
 
 /** Demo-mode terminal names (fallback store, else the canonical two). */

@@ -35,9 +35,6 @@ function read(rel: string): string {
 
 describe('Mobile shell — left sidebar drawer', () => {
   const layout = () => read('src/layouts/AppLayout.tsx');
-  const sidebar = () => read('src/layouts/enterpriseNav.ts');
-  const more = () => read('src/modules/navigation/pages/MorePages.tsx');
-  const app = () => read('src/App.tsx');
 
   it('the header toggle opens a left drawer rendered from the nav module', () => {
     const l = layout();

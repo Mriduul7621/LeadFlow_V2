@@ -348,7 +348,7 @@ router.get('/danger-zone/overview', requireAuth, requireSuperAdmin, requireDange
    the admin out via the shared HTTP layer).
 ==================================================================== */
 
-router.get('/danger-zone/lead-quality', requireAuth, requireSuperAdmin, requireDangerZoneUnlock, async (req: any, res) => {
+router.get('/danger-zone/lead-quality', requireAuth, requireSuperAdmin, requireDangerZoneUnlock, async (_req: any, res) => {
   try {
     const data = await getLeadQualityConfigForEdit();
     return sendJson(res, 200, {
@@ -401,7 +401,7 @@ router.put('/danger-zone/lead-quality', requireAuth, requireSuperAdmin, requireD
    the admin out via the shared HTTP layer).
 ==================================================================== */
 
-router.get('/danger-zone/security-policy', requireAuth, requireSuperAdmin, requireDangerZoneUnlock, async (req: any, res) => {
+router.get('/danger-zone/security-policy', requireAuth, requireSuperAdmin, requireDangerZoneUnlock, async (_req: any, res) => {
   try {
     const data = await getSecurityPolicyForEdit();
     return sendJson(res, 200, {
@@ -454,7 +454,7 @@ router.put('/danger-zone/security-policy', requireAuth, requireSuperAdmin, requi
    the admin out via the shared HTTP layer).
 ==================================================================== */
 
-router.get('/danger-zone/role-defaults', requireAuth, requireSuperAdmin, requireDangerZoneUnlock, async (req: any, res) => {
+router.get('/danger-zone/role-defaults', requireAuth, requireSuperAdmin, requireDangerZoneUnlock, async (_req: any, res) => {
   try {
     const data = await getRoleDefaultsForEdit();
     return sendJson(res, 200, { success: true, data });
@@ -515,7 +515,7 @@ router.post('/danger-zone/role-defaults/apply', requireAuth, requireSuperAdmin, 
    the shared HTTP layer).
 ==================================================================== */
 
-router.get('/danger-zone/stage-rules', requireAuth, requireSuperAdmin, requireDangerZoneUnlock, async (req: any, res) => {
+router.get('/danger-zone/stage-rules', requireAuth, requireSuperAdmin, requireDangerZoneUnlock, async (_req: any, res) => {
   try {
     const data = await getStageRulesForEdit();
     return sendJson(res, 200, { success: true, data });
@@ -559,7 +559,7 @@ router.put('/danger-zone/stage-rules', requireAuth, requireSuperAdmin, requireDa
    (never 401 — a 401 logs the admin out via the shared HTTP layer).
 ==================================================================== */
 
-router.get('/danger-zone/hierarchy-rules', requireAuth, requireSuperAdmin, requireDangerZoneUnlock, async (req: any, res) => {
+router.get('/danger-zone/hierarchy-rules', requireAuth, requireSuperAdmin, requireDangerZoneUnlock, async (_req: any, res) => {
   try {
     const data = await getHierarchyRulesForEdit();
     return sendJson(res, 200, { success: true, data });

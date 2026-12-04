@@ -215,7 +215,7 @@ describe('FIX-1 item 5 — GET /api/team/overview', () => {
     const head = await mkUser('THEAD', headRole, ceo.id, 'Business Head');
     const lead = await mkUser('TLEAD', leadRole, head.id, 'Unit Manager');
     const mem1 = await mkUser('TMEM1', memRole, lead.id, 'Relationship Officer');
-    const mem2 = await mkUser('TMEM2', memRole, lead.id, 'Relationship Officer');
+    await mkUser('TMEM2', memRole, lead.id, 'Relationship Officer');
     const other = await mkUser('TOTHER', memRole, null, 'Relationship Officer');
     tokens.ceo = tokenFor({ ...ceo, role: 'CEO' });
     tokens.head = tokenFor({ ...head, role: 'BH' });

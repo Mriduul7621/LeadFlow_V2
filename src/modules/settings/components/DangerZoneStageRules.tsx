@@ -120,7 +120,6 @@ export default function DangerZoneStageRules(props: { onLocked: () => void }) {
   }
 
   const dirty = JSON.stringify(draft) !== JSON.stringify(savedDraft);
-  const set = (patch: Partial<Draft>) => setDraft(prev => (prev ? { ...prev, ...patch } : prev));
 
   const toggleTerminal = (id: string) => {
     setDraft(prev => {

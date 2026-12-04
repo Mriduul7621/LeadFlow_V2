@@ -167,7 +167,6 @@ import {
   requirePermissionCode,
   resolveAssignedTo,
   resolveCallerVisibility,
-  resolveUserId,
   sendDbUnavailable,
   sendJson,
   useDb,
@@ -515,105 +514,6 @@ export async function buildSecureLeadRecord(
     // enforced by the create/bulk handlers, not here.
     corporateClientCode: clean(lead.corporateClientCode || lead.corporate_client_code).slice(0, 50) || null,
     corporateClientName: clean(lead.corporateClientName || lead.corporate_client_name).slice(0, 200) || null,
-  };
-}
-
-/** Legacy buildLeadRecord kept for internal use but now delegates to secure version where possible.
- *  For backward compat, it still exists but should NOT be used for authz-sensitive paths.
- */
-async function buildLeadRecord(lead: any, resolveRefs = true): Promise<LeadRecord | { error: string }> {
-  // This legacy function is kept but will be overridden by secure version in hardened paths.
-  // It still respects FORBIDDEN keys removal.
-  const customerName = clean(lead.customerName || lead.customer_name || lead.prospectName || lead.prospect_name);
-  const mobile = clean(lead.mobile || lead.mobileNumber || lead.phone);
-  if (!customerName || !mobile) {
-    return { error: 'Customer name and mobile are required' };
-  }
-  const numeric = (v: any): number | null => (v === '' || v == null || Number.isNaN(Number(v)) ? null : Number(v));
-  const leadCode = String(lead.leadCode || lead.lead_code || lead.id || createId('lead')).slice(0, 50);
-  const assignedTo = clean(lead.assignedTo);
-  const assignedBy = clean(lead.assignedBy);
-  const assignedToId = resolveRefs && assignedTo ? await resolveUserId(assignedTo) : null;
-  const assignedById = resolveRefs && assignedBy ? await resolveUserId(assignedBy) : null;
-
-  const reserved: Record<string, any> = {
-    assignedTo: assignedTo || '',
-    assignedBy: assignedBy || '',
-    assignedDate: lead.assignedDate || null,
-    projectedNCP: lead.projectedNCP,
-    sumAssured: lead.sumAssured,
-    collectedNCP: lead.collectedNCP,
-    lastFollowUpDate: lead.lastFollowUpDate || null,
-    nextFollowUpDate: lead.nextFollowUpDate || null,
-    nextCallDate: lead.nextCallDate || null,
-    meetingDate: lead.meetingDate || null,
-    meetingType: lead.meetingType || null,
-    lossReason: lead.lossReason || null,
-    followUpType: lead.followUpType || null,
-    familyMember: lead.familyMember || null,
-    noOfChildren: lead.noOfChildren || null,
-    hasChild: lead.hasChild ?? null,
-    residenceAddress: lead.residenceAddress || null,
-    officeAddress: lead.officeAddress || null,
-    otherInfo: lead.otherInfo || null,
-    campaignName: lead.campaignName || null,
-    productName: lead.productName || null,
-    currentStatus: lead.currentStatus || null,
-    thana: lead.thana || null,
-  };
-  const customFields: Record<string, any> = {};
-  for (const [key, value] of Object.entries(lead)) {
-    if (LEAD_IGNORED_KEYS.has(key)) continue;
-    if (FORBIDDEN_CUSTOM_KEYS.has(key)) continue;
-    if (key.startsWith('_')) continue;
-    if (value === undefined || value === null) continue;
-    customFields[key] = value;
-  }
-  for (const [key, value] of Object.entries(reserved)) {
-    if (value !== null && value !== undefined && value !== '') customFields[key] = value;
-  }
-  if (lead.customFields && typeof lead.customFields === 'object') {
-    const sanitized = sanitizeCustomFields(lead.customFields as any);
-    for (const [key, value] of Object.entries(sanitized)) {
-      if (value !== undefined && value !== null && value !== '') customFields[key] = value;
-    }
-  }
-
-  return {
-    leadCode,
-    customerName,
-    mobile,
-    alternateMobile: clean(lead.alternateMobile) || null,
-    email: clean(lead.email) || null,
-    maritalStatus: clean(lead.maritalStatus) || null,
-    occupation: clean(lead.occupation || lead.profession) || null,
-    address: clean(lead.address) || null,
-    area: clean(lead.area) || null,
-    district: clean(lead.district) || null,
-    division: clean(lead.division) || null,
-    source: clean(lead.source) || null,
-    priority: clean(lead.priority || 'NORMAL').toUpperCase().slice(0, 30) || 'NORMAL',
-    projectedNCP: numeric(lead.projectedNCP ?? lead.expectedPremium),
-    sumAssured: numeric(lead.sumAssured ?? lead.expectedValue),
-    collectedNCP: numeric(lead.collectedNCP),
-    notes: lead.notes != null && lead.notes !== '' ? String(lead.notes) : null,
-    assignedTo: assignedToId,
-    assignedBy: assignedById,
-    assignedAt: dateOrNull(lead.assignedDate),
-    lastFollowUpDate: dateOrNull(lead.lastFollowUpDate || lead.lastContactedAt),
-    nextFollowUpDate: dateOrNull(lead.nextFollowUpDate || lead.nextFollowUpAt),
-    currentStatus: clean(lead.currentStatus).slice(0, 255) || null,
-    statusHistory: Array.isArray(lead.statusHistory) ? lead.statusHistory : [],
-    assignmentHistory: Array.isArray(lead.assignmentHistory) ? lead.assignmentHistory : [],
-    documents: Array.isArray(lead.documents) ? lead.documents : [],
-    tags: Array.isArray(lead.tags) ? lead.tags.map(String) : [],
-    customFields,
-    createdBy: null,
-    updatedBy: null,
-    createdAt: null,
-    previousAssignedTo: null,
-    corporateClientCode: null,
-    corporateClientName: null,
   };
 }
 
@@ -1465,7 +1365,7 @@ router.post('/leads', requireAuth, async (req: any, res) => {
     let autoAssignPick: AutoAssignPick | null = null;
     const explicitAssigneeSupplied = assignmentRequested && clean(payload.assignedTo) !== '';
     if (!existingLead && !explicitAssigneeSupplied) {
-      const pick = await resolveAutoAssignment(caller, visibility);
+      const pick = await resolveAutoAssignment(visibility);
       if (pick && pick.userId !== caller.id && isAssignedToAllowed(pick, visibility, caller)) {
         autoAssignPick = pick;
         targetAssigned = { userId: pick.userId, employeeId: pick.employeeId };
@@ -2984,7 +2884,7 @@ async function checkLeadDeletePermission(req: any, res: any): Promise<boolean> {
    POST /leads/:id/follow-up, so the two can never drift. Both sides
    fall back to the code-default table when the DB list cannot be read.
 ------------------------------------------------------------------- */
-router.get('/leads/stage-rules', requireAuth, async (req: any, res) => {
+router.get('/leads/stage-rules', requireAuth, async (_req: any, res) => {
   if (sendDbUnavailable(res)) return;
   try {
     const rules = await getEffectiveStageRules();
@@ -3504,7 +3404,7 @@ router.post('/leads/:id/delete-request', requireAuth, async (req: any, res) => {
     }
     const param = String(req.params.id || '').trim();
     if (!param) return sendJson(res, 400, { success: false, message: 'Lead id is required.' });
-    const row = await findLeadByIdRaw(param, false);
+    const row = await findLeadByIdRaw(param);
     if (!row) return sendJson(res, 404, { success: false, message: 'Lead not found.' });
     const visibility = await resolveCallerVisibility(caller);
     if (!isLeadAccessible(row, visibility, caller)) {
@@ -3904,7 +3804,7 @@ router.post('/leads/bulk-reassign', requireAuth, async (req: any, res) => {
     // single flows (and it never confirms the lead existed).
     const pending: Array<{ param: string; row: any }> = [];
     for (const param of leadIds) {
-      const row = await findLeadByIdRaw(param, false);
+      const row = await findLeadByIdRaw(param);
       if (!row) {
         failed.push({ id: param, reason: 'Lead not found.' });
         continue;
@@ -4045,7 +3945,7 @@ router.post('/leads/bulk-delete', requireAuth, async (req: any, res) => {
       // A soft-deleted lead never reaches the loop body:
       // findLeadByIdRaw excludes is_deleted rows, so it surfaces
       // as 'Lead not found.' — exactly like the single flows.
-      const row = await findLeadByIdRaw(param, false);
+      const row = await findLeadByIdRaw(param);
       if (!row) {
         failed.push({ id: param, reason: 'Lead not found.' });
         continue;
@@ -4178,7 +4078,7 @@ router.get('/leads/:id', requireAuth, async (req: any, res) => {
       });
     }
 
-    const row = await findLeadByIdRaw(param, false);
+    const row = await findLeadByIdRaw(param);
     if (!row) return sendJson(res, 404, { success: false, message: 'Lead not found.' });
     const visibility = await resolveCallerVisibility(caller);
     if (!isLeadAccessible(row, visibility, caller)) {
@@ -4248,7 +4148,7 @@ router.get('/leads/:id/quality', requireAuth, async (req: any, res) => {
       });
     }
 
-    const row = await findLeadByIdRaw(param, false);
+    const row = await findLeadByIdRaw(param);
     if (!row) return sendJson(res, 404, { success: false, message: 'Lead not found.' });
     if (!isLeadAccessible(row, visibility, caller)) {
       return sendJson(res, 404, { success: false, message: 'Lead not found.' });
@@ -4305,7 +4205,7 @@ router.get('/leads/:id/activities', requireAuth, async (req: any, res) => {
       return sendJson(res, 200, acts.map(mapActivityRow));
     }
 
-    const leadRow = await findLeadByIdRaw(param, false);
+    const leadRow = await findLeadByIdRaw(param);
     if (!leadRow) return sendJson(res, 404, { success: false, message: 'Lead not found.' });
     const visibility = await resolveCallerVisibility(caller);
     if (!isLeadAccessible(leadRow, visibility, caller)) {
@@ -5409,7 +5309,7 @@ router.get('/leads/:id/scheduled-activities', requireAuth, async (req: any, res)
       return sendJson(res, 200, { success: true, data: items });
     }
 
-    leadRow = await findLeadByIdRaw(leadParam, false);
+    leadRow = await findLeadByIdRaw(leadParam);
     if (!leadRow) return sendJson(res, 404, { success: false, message: 'Lead not found.' });
     if (leadRow.is_deleted === true) return sendJson(res, 404, { success: false, message: 'Lead not found.' });
     if (!isLeadAccessible(leadRow, visibility, caller)) return sendJson(res, 404, { success: false, message: 'Lead not found.' });

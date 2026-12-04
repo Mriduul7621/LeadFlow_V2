@@ -452,7 +452,7 @@ describe('UM-1 — manager unblocked, tree visibility floor, designation separat
 
   it('team lead (RO role) sees own + subtree leads in list, detail and dashboard counts', async () => {
     const leadSub = await insertLead('01731000001', sub1);
-    const leadSub2 = await insertLead('01731000002', sub2);
+    await insertLead('01731000002', sub2);
     await insertLead('01731000003', tl);
     const leadOut = await insertLead('01731000004', outsider);
     await insertLead('01731000005', mgrSub);

@@ -80,7 +80,7 @@ import {
   getPasswordMinLength,
 } from '../../services/SecurityPolicyService.js';
 import { logAuthAdminPasswordReset } from '../../observability/events.js';
-import { getDhakaBusinessDayBounds, dhakaYmd, dhakaStartUtc, storedTimestampIso } from '../../utils/businessTime.js';
+import { getDhakaBusinessDayBounds, storedTimestampIso } from '../../utils/businessTime.js';
 import { buildKpiExportWorkbook, dhakaDateText } from '../../services/TeamKpiExportService.js';
 import {
   KPI_LABELS,
@@ -98,13 +98,11 @@ import {
   AUDIT_CHANGE_CAP,
   EMPLOYEE_ID_RE,
   USER_SELECT,
-  adminExistsInDb,
   asUuid,
   callerIsAdmin,
   clean,
   dbErrorStatus,
   demoModeAllowed,
-  employeeIdsFor,
   ensureDefaultRoles,
   getCallerDbInfo,
   hasPermissionCode,
@@ -118,7 +116,6 @@ import {
   requireAdmin,
   requireAuth,
   requirePermissionCode,
-  requireSelfOrAdmin,
   resolveCallerVisibility,
   resolveRoleId,
   resolveUserId,
@@ -204,7 +201,7 @@ export async function validateReportingLink(
   exec: { query: Function },
   opts: { selfId: string | null; roleId: string | null; departmentId: string | null; managerId: string | null; managerIsRequired: boolean }
 ): Promise<string | null> {
-  const { selfId, roleId, departmentId, managerId, managerIsRequired } = opts;
+  const { selfId, roleId, managerId, managerIsRequired } = opts;
   const level = await roleLevelOf(exec, roleId);
 
   if (level === 1) {
@@ -525,16 +522,6 @@ function mapHierarchyRow(row: any) {
 /* ====================================================================
    USERS
 ==================================================================== */
-
-router.get('/users/check-admin', requireAuth, async (_req, res) => {
-  if (sendDbUnavailable(res)) return;
-  try {
-    const exists = await adminExistsInDb();
-    return sendJson(res, 200, { exists });
-  } catch (error: any) {
-    return sendJson(res, dbErrorStatus(error), { success: false, message: error?.message || 'Admin check failed' });
-  }
-});
 
 router.get('/users', requireAuth, async (req, res) => {
   if (sendDbUnavailable(res)) return;
@@ -2694,8 +2681,6 @@ router.post('/users/bulk/commit', requireAuth, async (req: any, res) => {
         const userId = empToIdMap.get(empUpper);
         if (!userId) throw new Error(`User ${row.employeeId} not found after creation`);
 
-        let managerId: string | null = null;
-
         if (!row.managerInput) {
           // No manager supplied: must be Level-1 (CEO) — set NULL and validate
           const roleId = row.roleId!;
@@ -2730,7 +2715,6 @@ router.post('/users/bulk/commit', requireAuth, async (req: any, res) => {
           if (linkError) throw new Error(linkError);
 
           await client.query(`UPDATE users SET manager_id = $1, updated_at = NOW() WHERE id = $2`, [resolvedMgrId, userId]);
-          managerId = resolvedMgrId;
         }
 
         await client.query(`RELEASE SAVEPOINT ${spName}`);
@@ -3061,37 +3045,6 @@ router.get('/users/:id/effective-access', requireAuth, requireAdmin, async (req,
   }
 });
 
-router.get('/users/:id/permissions', requireAuth, requireSelfOrAdmin('id'), async (req, res) => {
-  if (sendDbUnavailable(res)) return;
-  if (!useDb()) return sendJson(res, 200, { success: true, data: [] });
-  try {
-    const pool = getPool();
-    const uuid = asUuid(req.params.id);
-    const userResult = await pool.query(
-      `SELECT u.id, u.role_id FROM users u
-       WHERE u.id::text = $1 OR UPPER(u.employee_id) = UPPER($1) OR u.id = $2 LIMIT 1`,
-      [req.params.id, uuid || null]
-    );
-    if (!userResult.rows[0]) return sendJson(res, 404, { success: false, message: 'User not found' });
-    const userId = userResult.rows[0].id;
-    const roleId = userResult.rows[0].role_id;
-
-    const result = await pool.query(
-      `SELECT p.permission_code, p.module_name, p.action_name,
-              COALESCE(rp.is_allowed, FALSE) AS is_allowed,
-              up.is_allowed AS user_override
-       FROM permissions p
-       LEFT JOIN role_permissions rp ON rp.permission_id = p.id AND rp.role_id = $2
-       LEFT JOIN user_permissions up ON up.permission_id = p.id AND up.user_id = $1
-       ORDER BY p.module_name, p.action_name, p.permission_code`,
-      [userId, roleId]
-    );
-    return sendJson(res, 200, { success: true, data: result.rows });
-  } catch (error: any) {
-    return sendJson(res, dbErrorStatus(error), { success: false, message: error?.message || 'Permission fetch failed' });
-  }
-});
-
 router.put('/users/:id/permissions', requireAuth, requirePermissionCode('permissions.manage'), async (req, res) => {
   const overrides = Array.isArray(req.body?.permissions) ? req.body.permissions : [];
   const applied: Array<{ code: string; allowed: boolean }> = [];
@@ -3281,7 +3234,6 @@ async function resolveDeactivationTransfer(
   summary: { count: number; sample: any[] };
   error: { status: number; body: any } | null;
 }> {
-  const empty = { count: 0, sample: [] as any[] };
   const ref = clean(opts.transferRef);
   const summary = await summarizeOpenLeads(client, opts.userId);
 
@@ -4307,25 +4259,6 @@ router.post('/hierarchies', requireAuth, requirePermissionCode('hierarchy.manage
     return sendJson(res, 200, mapHierarchyRow(result.rows[0]));
   } catch (error: any) {
     return sendJson(res, dbErrorStatus(error), { success: false, message: error?.message || 'Hierarchy save failed' });
-  }
-});
-
-router.delete('/hierarchies/:id', requireAuth, requirePermissionCode('hierarchy.manage'), async (req, res) => {
-  if (!useDb()) {
-    if (!demoModeAllowed()) return sendJson(res, 503, { success: false, message: 'Database is not configured.' });
-    const idx = fallbackHierarchies.findIndex(h => h.id === req.params.id || h.departmentId === req.params.id);
-    if (idx >= 0) fallbackHierarchies.splice(idx, 1);
-    return sendJson(res, 200, { success: true, message: 'Hierarchy deleted' });
-  }
-  try {
-    const result = await getPool().query(
-      'DELETE FROM department_hierarchies WHERE id::text = $1 OR department_id::text = $1 RETURNING id',
-      [req.params.id]
-    );
-    if (!result.rows[0]) return sendJson(res, 404, { success: false, message: 'Hierarchy not found' });
-    return sendJson(res, 200, { success: true, message: 'Hierarchy deleted' });
-  } catch (error: any) {
-    return sendJson(res, dbErrorStatus(error), { success: false, message: error?.message || 'Hierarchy delete failed' });
   }
 });
 

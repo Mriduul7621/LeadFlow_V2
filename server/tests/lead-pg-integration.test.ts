@@ -1,7 +1,5 @@
 import { describe, it, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import path from 'node:path';
 import express from 'express';
 import jwt from 'jsonwebtoken';
 import request from 'supertest';
@@ -10,7 +8,6 @@ import { _setTestPoolForTest, _resetPoolsForTest, closePool } from '../database/
 import { getPGliteInstanceAsync, createPGlitePoolAsync, resetPGlite } from '../database/pglitePool.js';
 
 const JWT_SECRET = process.env.JWT_SECRET || 'leadflow_development_only_secret';
-const ROOT = process.cwd();
 
 function signToken(payload: Record<string, any>): string {
   return jwt.sign(payload, JWT_SECRET, { expiresIn: '1h' });
@@ -190,7 +187,7 @@ describe('Lead API - Real PostgreSQL Integration', () => {
     process.env.JWT_SECRET = JWT_SECRET;
     process.env.NODE_ENV = 'test';
 
-    const db = await getPGliteInstanceAsync();
+    await getPGliteInstanceAsync();
     pool = await createPGlitePoolAsync();
     _setTestPoolForTest(pool);
 

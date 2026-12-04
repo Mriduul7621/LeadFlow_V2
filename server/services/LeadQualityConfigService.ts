@@ -63,7 +63,6 @@ import {
   cloneLeadQualityConfig,
   normalizeLeadQualityConfig,
   validateLeadQualityConfig,
-  validateLeadQualityLadder,
   type LeadQualityConfig,
   type LeadQualityLadderRung,
 } from '../utils/leadQuality.js';
@@ -176,23 +175,6 @@ function isTerminalEntry(entry: FollowUpStatusEntry): boolean {
 /* ====================================================================
    STORED ⇄ EFFECTIVE
 ==================================================================== */
-
-/** The code defaults in stored form (empty id maps — defaults are name-keyed by construction). */
-export function defaultStoredConfig(): LeadQualityStoredConfig {
-  const d = DEFAULT_LEAD_QUALITY_CONFIG;
-  return {
-    version: 0,
-    baseScore: d.baseScore,
-    thresholds: { ...d.thresholds },
-    statusPointsById: {},
-    advancedStatusIds: [],
-    recency: d.recency.map(r => ({ ...r })),
-    engagement: { ...d.engagement },
-    failedContact: { ...d.failedContact },
-    followUp: { scheduledPoints: d.followUp.scheduledPoints, overdue: d.followUp.overdue.map(r => ({ ...r })) },
-    investment: { ...d.investment },
-  };
-}
 
 /**
  * Resolve a stored config to the effective (name-keyed) form against
@@ -408,17 +390,6 @@ async function readDictionaryAndStored(): Promise<DictionaryAndStored> {
 export async function getLeadQualityConfig(): Promise<LeadQualityConfig> {
   const { dictionary, stored } = await readDictionaryAndStored();
   return resolveStoredConfig(stored, dictionary);
-}
-
-/** The current FollowUpStatus dictionary entries (empty when unreadable). */
-export async function getLeadQualityDictionary(): Promise<FollowUpStatusEntry[]> {
-  return (await readDictionaryAndStored()).dictionary;
-}
-
-/** The stored version (0 when the config was never saved). */
-export async function getLeadQualityVersion(): Promise<number> {
-  const { stored } = await readDictionaryAndStored();
-  return stored?.version ?? 0;
 }
 
 function buildStatusOptions(

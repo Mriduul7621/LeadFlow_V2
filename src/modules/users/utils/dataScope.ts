@@ -160,22 +160,3 @@ export function filterLeadsByScope(
   const visibleIds = new Set(getVisibleEmployeeIds(currentUser, allUsers, roles));
   return leads.filter(l => visibleIds.has(l.assignedTo || '') || visibleIds.has(l.assignedBy || ''));
 }
-
-/**
- * Filters a list of users/employees down to only what the current
- * user is permitted to view/manage, based on their resolved scope.
- * ADMIN always sees everyone.
- */
-export function filterUsersByScope(
-  users: User[],
-  currentUser: Pick<User, 'employeeId' | 'role' | 'departmentId' | 'primaryDepartmentId' | 'departmentIds'> | null | undefined,
-  roles: RolePermission[]
-): User[] {
-  if (!currentUser?.employeeId) return users;
-
-  const roleNormalized = String(currentUser.role || '').toUpperCase();
-  if (roleNormalized === 'ADMIN') return users;
-
-  const visibleIds = new Set(getVisibleEmployeeIds(currentUser, users, roles));
-  return users.filter(u => visibleIds.has(u.employeeId));
-}

@@ -270,9 +270,6 @@ describe('IDRA FA Code (migration 064)', () => {
   let beRoleId: string;
   let adminUserId: string;
   let mgrUserId: string;
-  let dsf1Id: string;
-  let dsf2Id: string;
-  let nofaId: string;
   let exist1Id: string;
   let exist2Id: string;
 
@@ -381,10 +378,10 @@ describe('IDRA FA Code (migration 064)', () => {
     adminUserId = await mkUser('ADMIN001', adminRoleId, null, null, 'hashed');
     mgrUserId = await mkUser('MGR001', mgrRoleId, adminUserId, null, 'hashed');
     // DSF001: the live case — Employee ID 2026010, FA code 1101010116002.
-    dsf1Id = await mkUser('2026010', beRoleId, mgrUserId, '1101010116002', pwHash);
+    await mkUser('2026010', beRoleId, mgrUserId, '1101010116002', pwHash);
     // DSF002: mixed-case code, for the case-insensitivity checks.
-    dsf2Id = await mkUser('2026011', beRoleId, mgrUserId, 'FA-ABC123', pwHash);
-    nofaId = await mkUser('2026012', beRoleId, mgrUserId, null, 'hashed');
+    await mkUser('2026011', beRoleId, mgrUserId, 'FA-ABC123', pwHash);
+    await mkUser('2026012', beRoleId, mgrUserId, null, 'hashed');
     exist1Id = await mkUser('EXIST001', beRoleId, mgrUserId, null, 'hashed');
     exist2Id = await mkUser('EXIST002', beRoleId, mgrUserId, '1101010116888', 'hashed');
 

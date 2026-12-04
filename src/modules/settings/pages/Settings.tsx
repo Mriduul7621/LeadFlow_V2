@@ -1,11 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { 
   Users, 
-  Settings as SettingsIcon, 
   ShieldCheck, 
   Bell, 
   Database,
-  Key,
   ChevronRight,
   Globe,
   Plus,
@@ -18,7 +16,6 @@ import {
   Power,
   Radio,
   Wifi,
-  CheckCircle2,
   AlertTriangle,
   Timer,
   CalendarDays,
@@ -30,12 +27,9 @@ import {
   SlidersHorizontal,
   MessageCircle
 } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../../auth/store/authStore';
-import { unregisterPush } from '../../../native/pushNotifications';
 import { usePermissions } from '../../shared/hooks/usePermissions';
 import { motion, AnimatePresence } from 'framer-motion';
-import { settingsService } from '../../../services/settingsService';
 import { metadataService } from '../../metadata/services/metadataService';
 import { formBuilderService } from '../../forms/services/formBuilderService';
 import { workflowService } from '../../workflow/services/workflowService';
@@ -51,7 +45,7 @@ import DangerZoneRoleDefaults from '../components/DangerZoneRoleDefaults';
 import DangerZoneSecurityPolicy from '../components/DangerZoneSecurityPolicy';
 import DangerZoneStageRules from '../components/DangerZoneStageRules';
 import DangerZoneHierarchyRules from '../components/DangerZoneHierarchyRules';
-import { DropdownOption, MetadataType, FormField, FormFieldType, WorkflowRule, UserRole } from '../../shared/types';
+import { DropdownOption, MetadataType, FormField, FormFieldType, WorkflowRule } from '../../shared/types';
 import { toast } from 'sonner';
 import { cn } from '../../../lib/utils';
 import { OverviewHeading } from '../../workspace/components/EnterprisePrimitives';
@@ -88,9 +82,8 @@ export const SETTINGS_VARIANT_DROPDOWN_TYPES: Record<
 };
 
 export default function Settings({ variant = 'system' }: { variant?: SettingsVariant }) {
-  const { user, logout, login, isOfflineMode } = useAuthStore();
+  const { user, login, isOfflineMode } = useAuthStore();
   const { canAccess } = usePermissions();
-  const navigate = useNavigate();
   const userRoleNormalized = (user?.role || '').toUpperCase();
   const isSystemAdmin = ['ADMIN', 'SUPERADMIN'].includes(userRoleNormalized);
   // Filtered variants start on the tab their content comes from, so
@@ -812,15 +805,6 @@ export default function Settings({ variant = 'system' }: { variant?: SettingsVar
     } finally {
       setPasswordLoading(false);
     }
-  };
-
-  const handleLogout = () => {
-    // Explicit sign-out: unregister push (the session-null sync must
-    // not — it cannot tell sign-out from session expiry, and an
-    // expired session keeps its device subscription).
-    void unregisterPush();
-    logout();
-    navigate('/login');
   };
 
   useEffect(() => {
@@ -1556,7 +1540,7 @@ export default function Settings({ variant = 'system' }: { variant?: SettingsVar
             <div className="lg:col-span-2 space-y-4">
               {activeSection === 'overview' ? (
                 <>
-                  {sections.map((section, idx) => (
+                  {sections.map((section) => (
                     <div 
                       key={section.id}
                       onClick={() => setActiveSection(section.id)}

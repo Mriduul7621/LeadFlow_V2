@@ -184,7 +184,6 @@ describe('Lead Follow-up / Activity History — Server-authoritative (Step 4A)',
   let managerUser: any;
   let employeeA: any;
   let employeeB: any;
-  let subordinate: any;
 
   before(async () => {
     process.env.DATABASE_URL = 'pglite://memory';
@@ -245,8 +244,7 @@ describe('Lead Follow-up / Activity History — Server-authoritative (Step 4A)',
     employeeA = { id: (empARes.rows[0] as any).id, employeeId: 'EMPA', email: 'empaa@test.com', role: 'EMPLOYEE' };
     const empBRes: any = await pool.query(`INSERT INTO users (employee_id, full_name, email, password, role_id, department_id, is_active) VALUES ('EMPB', 'Employee B', 'empb@test.com', 'hashed', $1, $2, true) RETURNING id`, [employeeRoleId, deptId]);
     employeeB = { id: (empBRes.rows[0] as any).id, employeeId: 'EMPB', email: 'empb@test.com', role: 'EMPLOYEE' };
-    const subRes: any = await pool.query(`INSERT INTO users (employee_id, full_name, email, password, role_id, department_id, manager_id, is_active) VALUES ('SUBA', 'Subordinate A', 'suba@test.com', 'hashed', $1, $2, $3, true) RETURNING id`, [employeeRoleId, deptId, managerUser.id]);
-    subordinate = { id: (subRes.rows[0] as any).id, employeeId: 'SUBA', email: 'suba@test.com', role: 'EMPLOYEE' };
+    await pool.query(`INSERT INTO users (employee_id, full_name, email, password, role_id, department_id, manager_id, is_active) VALUES ('SUBA', 'Subordinate A', 'suba@test.com', 'hashed', $1, $2, $3, true) RETURNING id`, [employeeRoleId, deptId, managerUser.id]);
 
     app = await createTestApp();
   });
@@ -272,10 +270,7 @@ describe('Lead Follow-up / Activity History — Server-authoritative (Step 4A)',
       ...overrides,
     });
     assert.equal(res.status, 200, `createLead failed: ${JSON.stringify(res.body)}`);
-    const lead = res.body.data || res.body;
-    // lead may be wrapped with success envelope unwrapped? Actually apiRequest unwraps but supertest gets raw JSON { success:true, data: lead }
-    const actualLead = (lead && lead.lead) ? lead.lead : (lead && lead.id ? lead : (res.body.data || res.body));
-    // Simpler: if res.body.data contains id, it's the lead
+    // res.body.data contains the created lead (with id)
     const leadObj = res.body.data;
     assert.ok(leadObj && leadObj.id, 'lead creation must return lead with id');
     return leadObj;
@@ -478,7 +473,7 @@ describe('Lead Follow-up / Activity History — Server-authoritative (Step 4A)',
   it('M. missing edit permission fails closed', async () => {
     // Remove leads.edit from employeeA's role
     await pool.query(`DELETE FROM role_permissions WHERE role_id = $1 AND permission_id = $2`, [employeeRoleId, permIds['leads.edit']]);
-    const lead = await createLeadAs(adminUser, { mobile: '01700001013', customerName: 'Perm Lead' });
+    await createLeadAs(adminUser, { mobile: '01700001013', customerName: 'Perm Lead' });
     // Re-assign lead to employeeA so it's visible but permission denied
     // For simplicity, create lead as admin but assignedTo employeeA via bulk? Instead just have admin update to reassign visibility not needed; we need a lead visible to employeeA
     // Create lead as employeeA via admin token but assignedTo employeeA
@@ -750,7 +745,6 @@ describe('Lead Follow-up / Activity History — Server-authoritative (Step 4A)',
     // Must contain actorEmployeeId and prefer it
     assert.ok(byLine.includes('actorEmployeeId'), 'Lead360 timeline must reference actorEmployeeId');
     const idxActorEmployeeId = byLine.indexOf('actorEmployeeId');
-    const idxActor = byLine.indexOf('|| act.actor');
     const idxUpdatedBy = byLine.indexOf('updatedBy');
     const idxCreatedBy = byLine.indexOf('createdBy');
     const idxCreatedBySnake = byLine.indexOf('created_by');

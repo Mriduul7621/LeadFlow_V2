@@ -515,7 +515,7 @@ describe('Flexible Skip-Level Reporting Hierarchy', () => {
 
   it('recursive manager visibility includes deeper descendants', async () => {
     await recomputeReportingChains(pool);
-    const ceoVisibility = await resolveVisibility(ceoSalesId, 'CEO', salesDeptId);
+    await resolveVisibility(ceoSalesId, 'CEO', salesDeptId);
     // CEO has Organization visibility by role, so `all` is true; assert instead on the downline.
     const downline = await getDownlineIds(ceoSalesId);
     for (const id of [mgrSalesId, tlSalesId, sbeSalesId, beSalesId]) {

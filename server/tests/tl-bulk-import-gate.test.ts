@@ -39,8 +39,6 @@ describe('POST /api/leads/bulk — admin or team lead only (PGlite, real grants)
   let deptId: string;
   let ceo: any;
   let tl: any;
-  let e1: any;
-  let e2: any;
   let loneMgr: any;
   let loneTl: any;
   let agent: any;
@@ -118,8 +116,8 @@ describe('POST /api/leads/bulk — admin or team lead only (PGlite, real grants)
 
     ceo = await addUser('CEO1', 'CEO');
     tl = await addUser('TL001', 'TEAM_LEAD');
-    e1 = await addUser('EMP001', 'EMPLOYEE', tl.id);
-    e2 = await addUser('EMP002', 'EMPLOYEE', tl.id);
+    await addUser('EMP001', 'EMPLOYEE', tl.id);
+    await addUser('EMP002', 'EMPLOYEE', tl.id);
     loneMgr = await addUser('MGR9', 'MANAGER');
     loneTl = await addUser('TL999', 'TEAM_LEAD');
     agent = await addUser('AGENT1', 'EMPLOYEE');

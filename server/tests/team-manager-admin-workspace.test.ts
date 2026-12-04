@@ -657,7 +657,6 @@ describe('Migration 063 + POST /api/users/employee — the admin-granted Employe
   let deptId: string;
   let ceo: any;
   let tl: any;
-  let e1: any;
   let mgr: any;
   let agent: any;
 
@@ -747,7 +746,7 @@ describe('Migration 063 + POST /api/users/employee — the admin-granted Employe
 
     ceo = await addUser('CEO1', 'CEO');
     tl = await addUser('TL001', 'TEAM_LEAD');
-    e1 = await addUser('EMP001', 'EMPLOYEE', tl.id);
+    await addUser('EMP001', 'EMPLOYEE', tl.id);
     mgr = await addUser('MGR1', 'MANAGER');
     agent = await addUser('AGENT1', 'EMPLOYEE');
   });

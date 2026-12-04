@@ -27,7 +27,7 @@ import {
 } from '../modules/shared/api/sessionCache';
 import { markShellStartupSettled, waitForShellStartup } from '../modules/shared/api/startupPriority';
 import { resolveFeatureRouteAccess } from './featureRouteAccess';
-import { buildEnterpriseBottomNavTabs, buildEnterpriseNavGroups, enterpriseActivePath, enterpriseBottomNavActivePath, enterpriseLabelForPath, type EnterpriseNavGroup } from './enterpriseNav';
+import { buildEnterpriseBottomNavTabs, buildEnterpriseNavGroups, enterpriseActivePath, enterpriseBottomNavActivePath, enterpriseLabelForPath } from './enterpriseNav';
 import EnterpriseBottomNav from './EnterpriseBottomNav';
 import { ENTERPRISE_ROLE_LABELS, type EnterpriseRole } from './enterpriseRole';
 import { useEnterpriseRole } from './useEnterpriseRole';

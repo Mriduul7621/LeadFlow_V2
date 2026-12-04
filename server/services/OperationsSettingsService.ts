@@ -169,10 +169,6 @@ export async function getUserBulkImportMaxRows(): Promise<number> {
   return (await getOperationsSettings()).userBulkImportMaxRows;
 }
 
-export async function getImageUploadMaxMb(): Promise<number> {
-  return (await getOperationsSettings()).imageUploadMaxMb;
-}
-
 function metaFor(optionValue: string, value: number): string {
   if (optionValue === IMAGE_UPLOAD_MAX_MB_OPTION_VALUE) return JSON.stringify({ mb: value });
   return JSON.stringify({ rows: value });

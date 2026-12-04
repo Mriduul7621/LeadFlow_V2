@@ -47,7 +47,6 @@ import { fallbackStore } from '../fallbackStore.js';
 import { getTerminalStatusNames, getTerminalStatusNamesFallback } from './StageRulesService.js';
 import {
   useDb,
-  type CallerDbInfo,
   type CallerVisibilityResult,
 } from '../routes/production/shared.js';
 
@@ -258,7 +257,6 @@ export function buildDemoAutoAssignCandidates(
  * inside its own transaction; the single-create path passes the pool.
  */
 export async function resolveAutoAssignment(
-  caller: CallerDbInfo,
   visibility: CallerVisibilityResult,
   exec?: { query: (sql: string, params?: any[]) => Promise<{ rows: any[] }> }
 ): Promise<AutoAssignPick | null> {

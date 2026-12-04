@@ -67,7 +67,6 @@ export interface ColumnFilters {
   created: CreatedPreset;
 }
 
-export const EMPTY_COLUMN_FILTERS: ColumnFilters = { sources: [], owners: [], created: 'all' };
 
 /** The value of the dynamic SORT BY option while a column sort is active. */
 export const COLUMN_SORT_SELECT_VALUE = '__column__';

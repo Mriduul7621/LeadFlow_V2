@@ -460,7 +460,7 @@ export default function AdvancedFilterPanel({
                   </div>
                 ) : (
                   <div className="space-y-3">
-                    {rules.map((rule, idx) => {
+                    {rules.map((rule) => {
                       const selectedFieldConfig = FILTER_FIELDS.find(f => f.value === rule.field);
                       const isDropdownField = selectedFieldConfig?.type === 'select';
                       const isDateField = selectedFieldConfig?.type === 'date';

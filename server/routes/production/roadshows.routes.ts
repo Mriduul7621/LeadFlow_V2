@@ -431,11 +431,8 @@ router.put('/roadshows/:id', requireAuth, async (req: any, res) => {
    =================================================================== */
 
 const SCHEDULED_TYPES = ['call', 'meeting', 'follow_up', 'task'] as const;
-type ScheduledType = typeof SCHEDULED_TYPES[number];
 const SCHEDULED_STATUSES = ['scheduled', 'completed', 'cancelled'] as const;
-type ScheduledStatus = typeof SCHEDULED_STATUSES[number];
 const SCHEDULED_PRIORITIES = ['LOW', 'NORMAL', 'MEDIUM', 'HIGH'] as const;
-type ScheduledPriority = typeof SCHEDULED_PRIORITIES[number];
 const SCHEDULED_MAX_LIMIT = 200;
 const SCHEDULED_DEFAULT_LIMIT = 50;
 
@@ -480,8 +477,6 @@ function normalizePriority(value: any): string | null {
    probe reads information_schema (which always exists), so no failed
    SQL can poison a caller's transaction.
 ==================================================================== */
-
-const ATTENDEE_RESPONSES = ['pending', 'accepted', 'declined'] as const;
 
 async function probeMeetingSchema(): Promise<{ attendees: boolean; reminder: boolean }> {
   if (!useDb()) return { attendees: true, reminder: true };
@@ -1372,7 +1367,7 @@ router.post('/scheduled-activities', requireAuth, async (req: any, res) => {
     const pool = getPool();
     // Resolve lead by id or lead_code, visibility check via isLeadAccessible after fetch
     if (!isLeadless) {
-      leadRow = await findLeadByIdRaw(leadId, false);
+      leadRow = await findLeadByIdRaw(leadId);
       if (!leadRow) {
         perf.finish(res);
         return sendJson(res, 404, { success: false, message: 'Lead not found.' });

@@ -1,4 +1,4 @@
-import { Lead, LeadQuality, LeadStatus, RolePermission, StatusHistoryEntry, User } from '../../shared/types';
+import { Lead, LeadQuality, LeadStatus, RolePermission, User } from '../../shared/types';
 import { useAuthStore } from '../../auth/store/authStore';
 import { localDb } from '../../../services/localDb';
 import { userService } from '../../users/services/userService';
@@ -644,7 +644,7 @@ export const leadService = {
       uploadedBy,
       date: new Date().toISOString(),
     };
-    const saved = await this.updateLead(leadId, { documents: [...(existing.documents || []), doc] }, uploadedBy);
+    await this.updateLead(leadId, { documents: [...(existing.documents || []), doc] }, uploadedBy);
     return doc;
   },
 

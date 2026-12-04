@@ -86,7 +86,6 @@ import {
   getTerminalStatusInfo,
   getTerminalStatusInfoFallback,
   isTerminalStatus,
-  type TerminalStatusInfo,
 } from './StageRulesService.js';
 import { createId } from '../fallbackStore.js';
 
@@ -95,7 +94,6 @@ type Queryable = {
 };
 
 export type NextStepKind = 'call' | 'meeting' | 'follow_up';
-export type NextStepSourceKind = 'follow_up' | 'scheduled_complete' | 'lead_save' | 'bulk_import' | 'backfill';
 
 /**
  * Pure terminal check against a resolved name list (DZ-6: the

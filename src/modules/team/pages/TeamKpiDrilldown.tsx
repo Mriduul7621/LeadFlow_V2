@@ -13,7 +13,6 @@ import { cn } from '../../../lib/utils';
 import { useCallerTeam } from '../hooks/useCallerTeam';
 import { usePermissions } from '../../shared/hooks/usePermissions';
 import { ApiError, apiRequest } from '../../shared/api/http';
-import type { TeamOverviewPerson } from '../services/teamOverviewService';
 import {
   KPI_META,
   isKpiKey,

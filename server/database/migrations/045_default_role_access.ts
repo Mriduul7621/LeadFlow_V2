@@ -1,5 +1,3 @@
-import { query } from "../connection.js";
-
 /**
  * 045 — default access for the standard roles (fresh-install fix).
  * ------------------------------------------------------------------

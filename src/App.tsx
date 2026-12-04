@@ -211,8 +211,6 @@ const router = createBrowserRouter([
     element: <ProtectedRoute><FeatureGate route="/leads/:id/edit"><LazyPage page={<LeadGenerate />} /></FeatureGate></ProtectedRoute>,
   },
   {
-  },
-  {
     path: '/leads/:id',
     element: <ProtectedRoute><FeatureGate route="/leads/:id"><LazyPage page={<Lead360 />} /></FeatureGate></ProtectedRoute>,  },
   {

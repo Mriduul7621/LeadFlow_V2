@@ -91,11 +91,6 @@ export interface ScheduledActivityListParams {
   offset?: number;
 }
 
-export interface ScheduledActivityListResult {
-  data: ScheduledActivity[];
-  pagination?: { limit: number; offset: number; total: number };
-}
-
 function toQuery(params: ScheduledActivityListParams): string {
   const q = new URLSearchParams();
   if (params.from) q.set('from', params.from);

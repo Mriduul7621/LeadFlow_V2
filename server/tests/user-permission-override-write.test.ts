@@ -60,7 +60,10 @@ describe('Per-user permission overrides — write path against the shipped schem
         id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
         role_code VARCHAR(30) UNIQUE,
         role_name VARCHAR(150),
-        is_active BOOLEAN DEFAULT TRUE
+        is_active BOOLEAN DEFAULT TRUE,
+        hierarchy_level INTEGER NOT NULL DEFAULT 10,
+        menu_access JSONB,
+        data_visibility VARCHAR(30) NOT NULL DEFAULT 'Own'
       );
     `);
     await pool.query(`
@@ -68,10 +71,12 @@ describe('Per-user permission overrides — write path against the shipped schem
         id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
         employee_id VARCHAR(50) UNIQUE,
         idra_fa_code VARCHAR(30) UNIQUE,
+        full_name VARCHAR(150),
         email VARCHAR(150),
         role_id UUID,
         department_id UUID,
         is_active BOOLEAN DEFAULT TRUE,
+        must_change_password BOOLEAN NOT NULL DEFAULT FALSE,
         created_at TIMESTAMP DEFAULT NOW(),
         updated_at TIMESTAMP DEFAULT NOW()
       );
@@ -189,18 +194,21 @@ describe('Per-user permission overrides — write path against the shipped schem
     assert.equal(rows.rows.length, 0, 'allowed:null must delete the override row');
   });
 
-  it('the read path keeps exposing user_override for the client', async () => {
+  it('the read path keeps exposing the override for the client', async () => {
     await request(app)
       .put(`/api/users/${targetUserId}/permissions`)
       .set('Authorization', `Bearer ${adminToken()}`)
       .send({ permissions: [{ code: 'audit.view', allowed: true }] });
 
+    // Audit Batch 2 removed the dead GET /users/:id/permissions; the read
+    // path the client actually uses is effective-access (adminService).
     const read = await request(app)
-      .get(`/api/users/${targetUserId}/permissions`)
+      .get(`/api/users/${targetUserId}/effective-access`)
       .set('Authorization', `Bearer ${adminToken()}`);
     assert.equal(read.status, 200, JSON.stringify(read.body));
-    const row = (read.body?.data || []).find((r: any) => r.permission_code === 'audit.view');
+    const row = (read.body?.data?.permissions || []).find((r: any) => r.code === 'audit.view');
     assert.ok(row, 'the sheet must contain the permission row');
-    assert.equal(row.user_override, true, 'the override must be reported to the client');
+    assert.equal(row.overrideAllowed, true, 'the override must be reported to the client');
+    assert.equal(row.source, 'user-override', 'the override layer must be named as the decider');
   });
 });

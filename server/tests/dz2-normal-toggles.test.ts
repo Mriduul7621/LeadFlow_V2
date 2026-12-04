@@ -263,7 +263,6 @@ describe('DZ-2 Normal Toggles — DB mode', () => {
   let privileged: any;
   let plain: any;
   let assignee: any;
-  let manager: any;
 
   before(async () => {
     process.env.DATABASE_URL = ['postgres:/', 'test:test', '@localhost:5432', '/test'].join('');
@@ -296,7 +295,7 @@ describe('DZ-2 Normal Toggles — DB mode', () => {
     adminUser = { ...(await mkUser('ADMIN1', 'Admin User', adminRole.rows[0].id)), role: 'ADMIN' };
     privileged = { ...(await mkUser('EMPP', 'Privileged Employee', empRole.rows[0].id)), role: 'EMPLOYEE' };
     plain = { ...(await mkUser('EMPU', 'Plain Employee', plainRole.rows[0].id)), role: 'EMPLOYEE' };
-    manager = { ...(await mkUser('MGR1', 'Manager One', empRole.rows[0].id)), role: 'EMPLOYEE' };
+    await mkUser('MGR1', 'Manager One', empRole.rows[0].id);
     assignee = { ...(await mkUser('ASN1', 'Assignee One', plainRole.rows[0].id, ['MGR1'])), role: 'EMPLOYEE' };
 
     app = await createTestApp();

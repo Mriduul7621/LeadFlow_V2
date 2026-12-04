@@ -21,30 +21,6 @@
  * The server copy below is authoritative.
  */
 
-/** The exact headers used by the legacy/current-state lead spreadsheet. */
-export const REAL_SHEET_HEADERS = [
-  'Assigned Date',
-  'Lead Date',
-  'Name',
-  'Phone',
-  'E-mail',
-  'Area',
-  'Interested amount of investment',
-  'Source',
-  'Product',
-  'Other Info',
-  'Campaign Name',
-  'Assigned To',
-  'Previously Assigned',
-  'TAT',
-  '1st Call date',
-  'Initial Status',
-  'Initial Remarks',
-  'Follow up date',
-  'Follow up',
-  'Final Remarks',
-] as const;
-
 export type CanonicalField =
   | 'assignedDate' | 'leadDate' | 'name' | 'phone' | 'email' | 'area'
   | 'interestedAmount' | 'source' | 'product' | 'otherInfo' | 'campaign'

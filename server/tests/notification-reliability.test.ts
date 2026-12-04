@@ -18,7 +18,7 @@
  *
  * Uses PGlite (in-memory PostgreSQL) for real SQL semantics.
  */
-import { describe, it, before, after, beforeEach } from 'node:test';
+import { describe, it, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -31,7 +31,7 @@ import {
   createAssignmentNotifications,
   createAssignmentNotificationsDemo,
 } from '../services/NotificationService.js';
-import { fallbackStore, createId } from '../fallbackStore.js';
+import { fallbackStore } from '../fallbackStore.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -163,7 +163,7 @@ describe('Demo-mode assignment notifications', () => {
   });
 
   it('7. idempotency: second call with same key creates no duplicates', () => {
-    const result1 = createAssignmentNotificationsDemo({
+    createAssignmentNotificationsDemo({
       leadId: 'lead-123',
       leadCode: 'lead-123',
       prospectName: 'Test Lead',
@@ -195,7 +195,7 @@ describe('Demo-mode assignment notifications', () => {
     // Create a cycle: A -> B -> A
     fallbackStore.users[2].managerId = 'EMP_B'; // A reports to B (cycle)
 
-    const result = createAssignmentNotificationsDemo({
+    createAssignmentNotificationsDemo({
       leadId: 'lead-123',
       leadCode: 'lead-123',
       prospectName: 'Test Lead',

@@ -5,7 +5,6 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import {
   User as UserIcon,
   ShieldCheck,
-  Check,
   AlertCircle
 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -66,8 +65,8 @@ const MORE_DETAILS_FIELDS = [
 // be merged or cherry-picked.)
 export default function LeadGenerate() {
   const { user } = useAuthStore();
-  const { t, language } = useTranslation();
-  const { canAccess, userRole } = usePermissions();
+  const { t } = useTranslation();
+  const { canAccess } = usePermissions();
   const navigate = useNavigate();
   const { id: editLeadId } = useParams<{ id: string }>();
   const isEditMode = Boolean(editLeadId);

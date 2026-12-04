@@ -49,7 +49,6 @@ export const USER_TEMPLATE_HEADERS = [
   'Status',
 ] as const;
 
-export type UserTemplateHeader = typeof USER_TEMPLATE_HEADERS[number];
 
 export interface ParsedUserBulkRow {
   rowNumber: number; // 1-based data row number (first data row = 1)
@@ -169,19 +168,6 @@ function extractField(row: Record<string, any>, field: string): string {
     }
   }
   return '';
-}
-
-export function generateSecurePassword(length = 10): string {
-  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
-  const array = new Uint8Array(length);
-  if (typeof window !== 'undefined' && window.crypto?.getRandomValues) {
-    window.crypto.getRandomValues(array);
-  } else {
-    for (let i = 0; i < length; i++) array[i] = Math.floor(Math.random() * 256);
-  }
-  let out = '';
-  for (let i = 0; i < length; i++) out += chars[array[i] % chars.length];
-  return out;
 }
 
 export interface ReferenceDataForTemplate {

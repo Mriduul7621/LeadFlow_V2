@@ -344,17 +344,6 @@ export async function findSlaBreaches(
   return useDb() ? scanBreachesDb(config, now) : scanBreachesDemo(config, now);
 }
 
-/** Count of currently-breached leads for ONE assignee (0 when OFF). */
-export async function countSlaBreachesForAssignee(
-  assigneeUserId: string,
-  config: LeadSlaConfig,
-  now: Date = new Date()
-): Promise<number> {
-  if (!config.enabled || !assigneeUserId) return 0;
-  const breaches = await findSlaBreaches(config, now);
-  return breaches.filter(b => b.assigneeUserId === assigneeUserId).length;
-}
-
 /* ====================================================================
    Breach alerts (idempotent notifications; rides the morning run)
 ==================================================================== */

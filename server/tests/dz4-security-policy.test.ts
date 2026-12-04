@@ -57,7 +57,6 @@ import type { SecurityPolicyInput } from '../services/SecurityPolicyService.js';
 // JWT_SECRET once at module load. A top-level import would cache the
 // unset value and every test token would verify as invalid.
 let getSecurityPolicy: typeof import('../services/SecurityPolicyService.js').getSecurityPolicy;
-let setSecurityPolicy: typeof import('../services/SecurityPolicyService.js').setSecurityPolicy;
 let getAuthRateLimitAttempts: typeof import('../services/SecurityPolicyService.js').getAuthRateLimitAttempts;
 let resolvePasswordMinLength: typeof import('../services/SecurityPolicyService.js').resolvePasswordMinLength;
 let resolveAuthRateLimitAttempts: typeof import('../services/SecurityPolicyService.js').resolveAuthRateLimitAttempts;
@@ -127,7 +126,6 @@ describe('DZ-4 — Security policy in the Danger Zone', () => {
     // Env first, imports second (see the note at the top of this file).
     ({
       getSecurityPolicy,
-      setSecurityPolicy,
       getAuthRateLimitAttempts,
       resolvePasswordMinLength,
       resolveAuthRateLimitAttempts,

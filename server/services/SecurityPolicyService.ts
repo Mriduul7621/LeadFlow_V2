@@ -312,12 +312,6 @@ export async function getLockoutConfig(): Promise<LockoutConfig> {
   };
 }
 
-/** The stored version (0 when the policy was never saved). */
-export async function getSecurityPolicyVersion(): Promise<number> {
-  const stored = await readStoredPolicy();
-  return stored?.version ?? 0;
-}
-
 /** The latest DZ-4 change, from the audit log (null when never changed). */
 export async function getLastSecurityPolicyChange(): Promise<SecurityPolicyLastChange | null> {
   if (!useDb()) return null;

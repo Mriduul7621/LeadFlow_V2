@@ -20,8 +20,6 @@
 
 import { isProductionRuntime, validateProductionConfig, isWeakJwtSecret } from './config/env.js';
 
-export type DatabaseReachability = boolean;
-
 export interface ReadinessReport {
   /** Overall readiness: 'ready' only when every critical check passes. */
   status: 'ready' | 'not_ready';

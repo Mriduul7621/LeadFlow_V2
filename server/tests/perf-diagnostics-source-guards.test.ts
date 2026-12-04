@@ -505,7 +505,7 @@ describe('Diagnostics — fresh login / session capture', () => {
     // Stub fetch BEFORE installing the app's patch (same order as main.tsx,
     // where installAuthenticatedFetch() runs before anything renders).
     const realFetch = globalThis.fetch;
-    (globalThis as any).fetch = async (input: any, init: any = {}) => {
+    (globalThis as any).fetch = async (input: any) => {
       const url = typeof input === 'string' ? input : String(input);
       if (url.startsWith('/api/auth/login')) {
         return new Response(

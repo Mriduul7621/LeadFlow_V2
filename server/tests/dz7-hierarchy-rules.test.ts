@@ -55,7 +55,6 @@ import {
   allowedManagerLevels,
   reportingLinkWarnings,
   validateReportingManagerCandidate,
-  type HierarchyRulesShape,
 } from '../utils/reportingRules.js';
 import { computeHierarchyHealth } from '../utils/hierarchyHealth.js';
 import {
@@ -72,7 +71,6 @@ let getHierarchyRules: typeof import('../services/HierarchyRulesService.js').get
 let setHierarchyRules: typeof import('../services/HierarchyRulesService.js').setHierarchyRules;
 let getHierarchyRulesForEdit: typeof import('../services/HierarchyRulesService.js').getHierarchyRulesForEdit;
 let validateHierarchyRulesInput: typeof import('../services/HierarchyRulesService.js').validateHierarchyRulesInput;
-let normalizeHierarchyRules: typeof import('../services/HierarchyRulesService.js').normalizeHierarchyRules;
 let HIERARCHY_RULES_AUDIT_ACTION: typeof import('../services/HierarchyRulesService.js').HIERARCHY_RULES_AUDIT_ACTION;
 let validateReportingLink: typeof import('../routes/production/users.routes.js').validateReportingLink;
 
@@ -157,7 +155,6 @@ describe('DZ-7 — Hierarchy knobs in the Danger Zone', () => {
       setHierarchyRules,
       getHierarchyRulesForEdit,
       validateHierarchyRulesInput,
-      normalizeHierarchyRules,
       HIERARCHY_RULES_AUDIT_ACTION,
     } = await import('../services/HierarchyRulesService.js'));
     ({ validateReportingLink } = await import('../routes/production/users.routes.js'));

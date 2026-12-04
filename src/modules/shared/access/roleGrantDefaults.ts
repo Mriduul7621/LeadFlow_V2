@@ -120,9 +120,6 @@ export const DEFAULT_VISIBILITY: Record<string, string> = {
   ASM: 'DownTeam',
 };
 
-/** Named sets, exported for documentation and tests. */
-export const DEFAULT_GRANT_SETS = { FIELD_EXEC, TEAM_LEAD, MANAGER, EXECUTIVE };
-
 /**
  * Every standard role code that the DEFAULT table grants `permissionCode`.
  * ADMIN/SUPERADMIN are deliberately excluded: they bypass every check and

@@ -62,7 +62,6 @@ describe('bulk lead actions — server', () => {
   let mem1Token = '';
   let plainToken = '';
   let adminId = '';
-  let tlId = '';
   let tl2Id = '';
   let mem1Id = '';
   let mem2Id = '';
@@ -301,7 +300,6 @@ describe('bulk lead actions — server', () => {
     const outsider = await mkUser('BOUT', outRoleId, null);
     await mkUser('BIN', roRoleId, tl.id, false);
     adminId = admin.id;
-    tlId = tl.id;
     tl2Id = tl2.id;
     mem1Id = mem1.id;
     mem2Id = mem2.id;

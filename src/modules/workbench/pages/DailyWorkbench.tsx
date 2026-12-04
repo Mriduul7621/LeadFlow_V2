@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import {
   AlertTriangle,
   BellRing,
@@ -7,7 +7,6 @@ import {
   CalendarClock,
   CalendarPlus,
   CheckCircle2,
-  Clock,
   FolderOpen,
   History,
   Layers,
@@ -32,7 +31,6 @@ import { useRoadshowAccess } from '../../shared/hooks/useRoadshowAccess';
 import { leadService, type FollowUpQueueItem, type LeadSlaInfo } from '../../leads/services/leadService';
 import { scheduledActivityService, type ScheduledActivity } from '../../scheduledActivities/services/scheduledActivityService';
 import { roadshowService, type Roadshow } from '../../roadshows/services/roadshowService';
-import { getLeadStatusColorClasses } from '../../workflow/utils/leadStatusMeta';
 import type { LeadQuality } from '../../shared/types';
 import LeadQualityBadge from '../../leads/components/LeadQualityBadge';
 import LeadSlaChip from '../../leads/components/LeadSlaChip';
@@ -325,7 +323,6 @@ function KpiStripCard({
 export default function DailyWorkbench() {
   const { user } = useAuthStore();
   const { canAccess } = usePermissions();
-  const navigate = useNavigate();
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);

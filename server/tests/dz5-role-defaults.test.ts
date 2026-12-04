@@ -52,11 +52,7 @@ import type { RoleDefaultsInput } from '../services/RoleDefaultsService.js';
 // unset value and every test token would verify as invalid.
 let getEffectiveRoleDefaults: typeof import('../services/roleDefaultsStore.js').getEffectiveRoleDefaults;
 let normalizeRoleDefaults: typeof import('../services/roleDefaultsStore.js').normalizeRoleDefaults;
-let getRoleDefaultsForEdit: typeof import('../services/RoleDefaultsService.js').getRoleDefaultsForEdit;
-let setRoleDefaults: typeof import('../services/RoleDefaultsService.js').setRoleDefaults;
-let applyRoleDefaults: typeof import('../services/RoleDefaultsService.js').applyRoleDefaults;
 let validateRoleDefaultsInput: typeof import('../services/RoleDefaultsService.js').validateRoleDefaultsInput;
-let applyDefaultRoleAccess: typeof import('../database/roleAccessDefaults.js').applyDefaultRoleAccess;
 let revertDefaultRoleAccess: typeof import('../database/roleAccessDefaults.js').revertDefaultRoleAccess;
 let resolveVisibility: typeof import('../authz.js').resolveVisibility;
 
@@ -140,12 +136,9 @@ describe('DZ-5 — Role defaults in the Danger Zone', () => {
       normalizeRoleDefaults,
     } = await import('../services/roleDefaultsStore.js'));
     ({
-      getRoleDefaultsForEdit,
-      setRoleDefaults,
-      applyRoleDefaults,
       validateRoleDefaultsInput,
     } = await import('../services/RoleDefaultsService.js'));
-    ({ applyDefaultRoleAccess, revertDefaultRoleAccess } = await import('../database/roleAccessDefaults.js'));
+    ({ revertDefaultRoleAccess } = await import('../database/roleAccessDefaults.js'));
     ({ resolveVisibility } = await import('../authz.js'));
 
     await getPGliteInstanceAsync();

@@ -119,7 +119,6 @@ const DEFAULT_OPTIONS: DefaultOption[] = [
 
 export async function seedMetadata(): Promise<void> {
   const typeCount = await query<{ count: number }>("SELECT COUNT(*)::int AS count FROM metadata_types");
-  const optionCount = await query<{ count: number }>("SELECT COUNT(*)::int AS count FROM options");
 
   if ((typeCount.rows[0]?.count ?? 0) === 0) {
     for (let i = 0; i < DEFAULT_TYPES.length; i++) {

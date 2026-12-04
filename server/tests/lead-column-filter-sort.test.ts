@@ -43,8 +43,6 @@ import {
   sortLeadsByColumn,
   toggleFilterValue,
   type ColumnFilters,
-  type ColumnSort,
-  type CreatedPreset,
 } from '../../src/modules/leads/utils/leadColumnSort.js';
 import type { Lead } from '../../src/modules/shared/types';
 

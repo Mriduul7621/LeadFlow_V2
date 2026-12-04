@@ -20,7 +20,7 @@
  * touches the client-side notificationService.ts.
  */
 
-import { getPool, isDatabaseConfigured } from '../database/connection.js';
+import { isDatabaseConfigured } from '../database/connection.js';
 import { fallbackStore, createId } from '../fallbackStore.js';
 import { fcmRouteForNotification, publishToUserTopic } from './FcmService.js';
 import {
