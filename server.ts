@@ -8,7 +8,6 @@ import {
   checkDatabaseHealth,
   isDatabaseConfigured,
   getPool,
-  resolveConnectionString,
 } from './server/database/connection.js';
 import productionRoutes from './server/routes/production.routes.js';
 import {

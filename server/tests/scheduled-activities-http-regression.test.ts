@@ -90,7 +90,6 @@ describe('ScheduledActivities HTTP regression — single request via shared laye
     // Prepare auth state
     useAuthStore.setState({ token: 'test-token-123', user: { id: 'u1' } as any, isAuthenticated: true });
     let logoutCalled = false;
-    const origLogout = useAuthStore.getState().logout;
     // monkey patch logout to track
     const store: any = useAuthStore.getState();
     // zustand: we can spy by replacing logout
@@ -132,15 +131,6 @@ describe('ScheduledActivities HTTP regression — single request via shared laye
 
     // 2. Auth header preserved: patch should add Authorization via window.fetch wrapper
     // Our http's fetchAndHandle captures sentWithToken before fetch, but Authorization header is added by window.fetch patch.
-    // Verify that fetch was called with Authorization header added by patch
-    const hadAuthHeader = (() => {
-      const h = fetchCalls[0].init.headers as any;
-      if (!h) return false;
-      // Headers may be Headers object or plain object
-      if (h instanceof Headers) return h.get('Authorization') === 'Bearer test-token-123';
-      if (typeof h === 'object') return (h as any)['Authorization'] === 'Bearer test-token-123' || (h as any).authorization === 'Bearer test-token-123';
-      return false;
-    })();
     // Since our mock bypasses the patch's header injection (we mock global.fetch after patch), we need to verify via patch's logic:
     // Instead, verify that http.ts's sentWithToken logic is shared: both helpers capture token before fetch.
     // We can verify by checking that logout on 401 uses sentWithToken.

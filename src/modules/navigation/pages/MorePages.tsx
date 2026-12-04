@@ -78,7 +78,7 @@ function DirectoryList({ items }: { items: DirectoryItem[] }) {
 
 export function MorePage() {
   const { user, logout } = useAuthStore();
-  const { canAccess, roles } = usePermissions();
+  const { roles } = usePermissions();
   const navigate = useNavigate();
   const role = String(user?.role || '').toUpperCase();
   const isAdministrator = DIAGNOSTICS_ADMIN_ROLES.includes(role);

@@ -16,13 +16,13 @@ import BackButton from '../../shared/components/BackButton';
 export default function CampaignBreakdown() {
   const { user } = useAuthStore();
   const [period, setPeriod] = useState('THIS MONTH');
-  const [selectedDate, setSelectedDate] = useState<string>(new Date().toISOString().substring(0, 10));
+  const [selectedDate] = useState<string>(new Date().toISOString().substring(0, 10));
   const [customDates, setCustomDates] = useState({ 
     start: new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString().split('T')[0],
     end: new Date().toISOString().split('T')[0]
   });
   const [loading, setLoading] = useState(true);
-  const [leads, setLeads] = useState<Lead[]>([]);
+  const [, setLeads] = useState<Lead[]>([]);
   const [campaignStats, setCampaignStats] = useState<any[]>([]);
   const [grandTotal, setGrandTotal] = useState(0);
 

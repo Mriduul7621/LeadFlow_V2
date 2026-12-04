@@ -4,18 +4,8 @@ import {
   Search,
   Trash2,
   Edit3,
-  UserPlus,
-  ChevronRight,
-  Calendar,
   AlertTriangle,
   X,
-  CheckCircle,
-  FileText,
-  User,
-  MapPin,
-  Clipboard,
-  DollarSign,
-  History,
   UserCheck,
   RefreshCw
 } from 'lucide-react';

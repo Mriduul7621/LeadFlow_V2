@@ -242,11 +242,6 @@ export interface ConfigValidation {
   checks: ConfigCheck[];
 }
 
-/** A short, non-secret stand-in for redacting a value in a message. */
-export function redact(_value: unknown): string {
-  return '<redacted>';
-}
-
 /**
  * Validate the environment against the catalog. Pure: never throws, never
  * logs, never mutates, and never includes a secret value in any message.

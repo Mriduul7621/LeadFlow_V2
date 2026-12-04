@@ -95,10 +95,6 @@ function getStatuses(): DropdownOption[] {
   return cachedStatuses;
 }
 
-export function getAllLeadStatusValues(): string[] {
-  return getStatuses().filter(s => s.status === 'Active').map(s => s.label || s.value);
-}
-
 export function getLeadStatusMeta(status: string): { color: string; isWon: boolean; isLost: boolean; isTerminal: boolean } {
   const match = getStatuses().find(s => s.value === status);
   const meta = match?.meta || {};

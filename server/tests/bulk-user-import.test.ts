@@ -10,12 +10,8 @@ import { getPGliteInstanceAsync, createPGlitePoolAsync, resetPGlite } from '../d
 import {
   normalizeEmployeeId,
   normalizeEmail,
-  generateTempPassword,
   parseMustChangePassword,
-  parseStatus,
   normalizeUserBulkRow,
-  buildReferenceMaps,
-  validateBulkRows,
   USER_BULK_MAX_ROWS,
 } from '../routes/userBulkImport.js';
 
@@ -192,17 +188,12 @@ describe('Bulk User Import - Security & Provisioning', () => {
   let ceoRoleId: string;
   let managerRoleId: string;
   let beRoleId: string;
-  let sbeRoleId: string;
-  let customRoleId: string;
 
   let salesDeptId: string;
-  let hrDeptId: string;
 
   let adminUserId: string;
   let ceoUserId: string;
   let managerUserId: string;
-
-  let teamId: string;
 
   let salesDeptName: string;
   let beRoleName: string;
@@ -235,8 +226,7 @@ describe('Bulk User Import - Security & Provisioning', () => {
     salesDeptId = salesRes.rows[0].id;
     salesDeptName = salesRes.rows[0].department_name;
 
-    const hrRes: any = await pool.query(`INSERT INTO departments (department_code, department_name, is_active) VALUES ('HR', 'HR', TRUE) RETURNING id`);
-    hrDeptId = hrRes.rows[0].id;
+    await pool.query(`INSERT INTO departments (department_code, department_name, is_active) VALUES ('HR', 'HR', TRUE) RETURNING id`);
 
     // Roles with hierarchy levels
     const adminRoleRes: any = await pool.query(`INSERT INTO roles (role_code, role_name, hierarchy_level, data_visibility, is_active) VALUES ('ADMIN', 'Administrator', 1, 'Organization', TRUE) RETURNING id`);
@@ -253,15 +243,12 @@ describe('Bulk User Import - Security & Provisioning', () => {
     beRoleName = beRoleRes.rows[0].role_name;
 
     // Level-4 role so skip-level tests can prove a >2 gap is rejected.
-    const sbeRoleRes: any = await pool.query(`INSERT INTO roles (role_code, role_name, hierarchy_level, data_visibility, is_active) VALUES ('SBE', 'Senior Business Executive', 4, 'Own', TRUE) RETURNING id`);
-    sbeRoleId = sbeRoleRes.rows[0].id;
+    await pool.query(`INSERT INTO roles (role_code, role_name, hierarchy_level, data_visibility, is_active) VALUES ('SBE', 'Senior Business Executive', 4, 'Own', TRUE) RETURNING id`);
 
-    const customRoleRes: any = await pool.query(`INSERT INTO roles (role_code, role_name, hierarchy_level, data_visibility, is_active) VALUES ('OFFICER', 'Officer', 99, 'Own', TRUE) RETURNING id`);
-    customRoleId = customRoleRes.rows[0].id;
+    await pool.query(`INSERT INTO roles (role_code, role_name, hierarchy_level, data_visibility, is_active) VALUES ('OFFICER', 'Officer', 99, 'Own', TRUE) RETURNING id`);
 
     // Teams
-    const teamRes: any = await pool.query(`INSERT INTO teams (team_code, team_name, department_id, is_active) VALUES ('TEAM_A', 'Team A', $1, TRUE) RETURNING id`, [salesDeptId]);
-    teamId = teamRes.rows[0].id;
+    await pool.query(`INSERT INTO teams (team_code, team_name, department_id, is_active) VALUES ('TEAM_A', 'Team A', $1, TRUE) RETURNING id`, [salesDeptId]);
 
     // Permissions
     const permCodes = ['users.create', 'users.edit', 'users.delete', 'roles.manage', 'departments.manage'];
@@ -527,14 +514,14 @@ describe('Bulk User Import - Security & Provisioning', () => {
     const res = await validateRows(rows);
     assert.equal(res.status, 200);
     // At least one row should error due to cycle or level mismatch; we expect cycle detection
-    const hasCycleError = res.body.data.rows.some((r: any) => r.errors.some((e: string) => /circular/));
+    const hasCycleError = res.body.data.rows.some((r: any) => r.errors.some(() => /circular/));
     // Even if level mismatch also triggers, we ensure cycle logic runs
     assert.ok(hasCycleError || res.body.data.errorRows > 0, 'cycle should be detected');
   });
 
   // Test 20: Manager must be active
   it('20. Inactive manager is error', async () => {
-    const inactiveMgrRes: any = await pool.query(
+    await pool.query(
       `INSERT INTO users (employee_id, full_name, email, password, role_id, department_id, is_active) VALUES ('INACT_MGR', 'Inactive Mgr', 'inactmgr@test.com', 'hashed', $1, $2, FALSE) RETURNING id`,
       [managerRoleId, salesDeptId]
     );
@@ -575,7 +562,7 @@ describe('Bulk User Import - Security & Provisioning', () => {
     // Same level: BE (3) reporting to BE (3). Before UM-1 this failed the
     // row; the owner's role-model fix makes ANY active user a valid
     // manager — the unusual shape is a warning, not an error.
-    const beMgrRes: any = await pool.query(
+    await pool.query(
       `INSERT INTO users (employee_id, full_name, email, password, role_id, department_id, manager_id, is_active) VALUES ('BE_MGR', 'BE Mgr', 'bemgr@test.com', 'hashed', $1, $2, $3, TRUE) RETURNING id`,
       [beRoleId, salesDeptId, managerUserId]
     );
@@ -857,7 +844,7 @@ describe('Bulk User Import - Security & Provisioning', () => {
     const validateRes = await validateRows(rows, 'createAndUpdate');
     assert.equal(validateRes.status, 200);
     // Should have warning about password ignored
-    assert.ok(validateRes.body.data.rows[0].warnings.some((w: string) => /ignored for existing users/));
+    assert.ok(validateRes.body.data.rows[0].warnings.some(() => /ignored for existing users/));
 
     const commitRes = await commitRows(rows, 'createAndUpdate');
     assert.equal(commitRes.status, 200);
@@ -967,10 +954,6 @@ describe('Bulk User Import - Security & Provisioning', () => {
 
   // 37: Failed row no credentials
   it('37. Failed row must not return credentials', async () => {
-    const rows = [
-      makeUserRow({ employeeId: 'CRED_FAIL', fullName: 'Cred Fail', role: 'BE', department: 'Sales', reportingManagerEmployeeId: 'MGR001', temporaryPassword: '', rowNumber: 1 }),
-      makeUserRow({ employeeId: '', fullName: 'Invalid', role: 'BE', department: 'Sales', reportingManagerEmployeeId: 'MGR001', rowNumber: 2 }),
-    ];
     // Make first row fail by duplicate email with second? Actually second invalid due to missing empId, first valid would succeed, so we need first to fail
     // Instead make first row have invalid role to fail
     const rows2 = [

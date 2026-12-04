@@ -77,7 +77,6 @@ describe('Performance & latency hardening — server behavior', () => {
   let app: express.Express;
 
   let employeeRoleId = '';
-  let adminRoleId = '';
   let loginUserId = '';
   let empA: { id: string; employeeId: string };
   let empB: { id: string; employeeId: string };
@@ -106,7 +105,7 @@ describe('Performance & latency hardening — server behavior', () => {
     process.env.JWT_SECRET = JWT_SECRET;
     process.env.NODE_ENV = 'test';
 
-    const db = await getPGliteInstanceAsync();
+    await getPGliteInstanceAsync();
     pool = await createPGlitePoolAsync();
     _setTestPoolForTest(pool);
 
@@ -271,10 +270,9 @@ describe('Performance & latency hardening — server behavior', () => {
     const dept = await pool.query(`INSERT INTO departments (department_code, department_name) VALUES ('DEPT1', 'Sales') RETURNING id`);
     const deptId = dept.rows[0].id;
 
-    const adminRole = await pool.query(
+    await pool.query(
       `INSERT INTO roles (role_code, role_name, hierarchy_level, data_visibility) VALUES ('ADMIN', 'Administrator', 1, 'Organization') RETURNING id`
     );
-    adminRoleId = adminRole.rows[0].id;
     const employeeRole = await pool.query(
       `INSERT INTO roles (role_code, role_name, hierarchy_level, data_visibility) VALUES ('EMPLOYEE', 'Employee', 10, 'Own') RETURNING id`
     );
@@ -661,7 +659,6 @@ describe('Performance & latency hardening — client source guards', () => {
   });
 
   it('D. dynamic menuAccess behavior remains correct (pure function)', () => {
-    const itemAll = { path: '/leads', roles: ['ADMIN'] };
     const itemRestricted = { path: '/users', roles: ['ADMIN'] };
 
     // 1. ADMIN bypass: sees everything regardless of menuAccess.

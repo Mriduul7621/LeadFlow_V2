@@ -46,11 +46,6 @@ export interface EffectivePermissionRow {
   overrideIsNoop: boolean;
 }
 
-export interface EffectivePageRow {
-  path: string;
-  allowed: boolean;
-}
-
 export interface EffectiveAccess {
   permissions: EffectivePermissionRow[];
   /** Explicit deny that beats a role allow — "does not do what it looks like". */

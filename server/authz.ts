@@ -235,33 +235,3 @@ export async function resolveVisibility(
     return { all: false, userIds: [userId], employeeIds: [] };
   }
 }
-
-/**
- * Legacy helper kept for compatibility: employee-id based subtree set.
- * Returns null when unrestricted (ADMIN).
- */
-export async function getScopedEmployeeIds(employeeId: string, role: string): Promise<Set<string> | null> {
-  if (role === 'ADMIN') return null;
-
-  const pool = getPool();
-  if (!pool) return new Set([employeeId]);
-
-  try {
-    const result = await pool.query<{ employee_id: string }>(
-      `WITH RECURSIVE downline(id, depth) AS (
-         SELECT u.id, 0 FROM users u WHERE u.employee_id = $1
-         UNION ALL
-         SELECT u.id, d.depth + 1
-           FROM users u
-           JOIN downline d ON u.manager_id = d.id
-          WHERE d.depth < 100 AND u.id <> d.id
-       )
-       SELECT u.employee_id
-         FROM users u
-         JOIN downline d ON u.id = d.id`
-    , [employeeId]);
-    return new Set(result.rows.map(r => r.employee_id));
-  } catch {
-    return new Set([employeeId]);
-  }
-}

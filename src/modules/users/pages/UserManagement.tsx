@@ -12,7 +12,6 @@ import {
   Phone,
   Lock,
   Save,
-  Check,
   ArrowLeft,
   AlertTriangle,
   Layers,

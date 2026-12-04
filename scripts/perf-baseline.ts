@@ -56,8 +56,8 @@ async function main() {
        VALUES ($1, $2, $3, $4, $5, TRUE, FALSE) RETURNING id`,
       [empId, name, `${empId.toLowerCase()}@leadflow.local`, hash, role.id]
     );
-  const adminId = (await mkUser('ADM9100', 'Perf Admin', adminRole)).rows[0].id;
-  const rmId = (await mkUser('RM9101', 'Perf RM', rmRole)).rows[0].id;
+  await mkUser('ADM9100', 'Perf Admin', adminRole);
+  await mkUser('RM9101', 'Perf RM', rmRole);
   const roId = (await mkUser('RO9102', 'Perf RO', roRole)).rows[0].id;
   await pool.query(
     `UPDATE users SET manager_id = (SELECT id FROM users WHERE employee_id = 'RM9101') WHERE employee_id = 'RO9102'`

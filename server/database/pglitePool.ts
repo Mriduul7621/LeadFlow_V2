@@ -60,13 +60,6 @@ export async function getPGliteInstanceAsync(): Promise<any> {
   return pgliteInstance;
 }
 
-export function getPGliteInstance(): any {
-  if (!pgliteInstance) {
-    throw new Error('PGlite instance not initialized. Call getPGliteInstanceAsync() first.');
-  }
-  return pgliteInstance;
-}
-
 export async function createPGlitePoolAsync(): Promise<any> {
   if (!pgliteInstance) {
     const { PGlite } = await import('@electric-sql/pglite');
@@ -74,13 +67,6 @@ export async function createPGlitePoolAsync(): Promise<any> {
   }
   if (!pglitePool) {
     pglitePool = new PGlitePool(pgliteInstance);
-  }
-  return pglitePool;
-}
-
-export function createPGlitePool(): any {
-  if (!pgliteInstance || !pglitePool) {
-    throw new Error('PGlite pool not initialized. Call createPGlitePoolAsync() first.');
   }
   return pglitePool;
 }

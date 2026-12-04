@@ -1,4 +1,4 @@
-import { RolePermission, Team, User, Permissions, RolePermissionGrant } from '../../shared/types';
+import { RolePermission, Team, Permissions, RolePermissionGrant } from '../../shared/types';
 import { toast } from 'sonner';
 import { userService } from '../../users/services/userService';
 import { apiRequest, ApiError } from '../../shared/api/http';

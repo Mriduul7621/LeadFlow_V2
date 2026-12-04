@@ -1,4 +1,4 @@
-import { useLanguageStore, Language } from '../../../store/languageStore';
+import { useLanguageStore } from '../../../store/languageStore';
 
 export const translations = {
   en: {

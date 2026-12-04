@@ -157,7 +157,7 @@ router.get('/notifications/leads/:leadId', requireAuth, async (req, res) => {
     if (!leadParam) return sendJson(res, 400, { success: false, message: 'Lead id is required.' });
 
     const visibility = await resolveCallerVisibility(caller);
-    const leadRow = await findLeadByIdRaw(leadParam, false);
+    const leadRow = await findLeadByIdRaw(leadParam);
     if (!leadRow || !isLeadAccessible(leadRow, visibility, caller)) {
       return sendJson(res, 404, { success: false, message: 'Lead not found.' });
     }

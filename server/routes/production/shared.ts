@@ -122,17 +122,6 @@ export function requireAuth(req: any, res: any, next: any): void {
   next();
 }
 
-export function requireRole(...roles: string[]) {
-  return (req: any, res: any, next: any): void => {
-    const currentRole = normalizeRole(req.currentUser?.role || req.currentUser?.roleCode);
-    if (!roles.some(role => normalizeRole(role) === currentRole)) {
-      res.status(403).json({ success: false, message: 'You do not have permission to perform this action.' });
-      return;
-    }
-    next();
-  };
-}
-
 /** requireAuth + ADMIN/SUPERADMIN resolved FROM THE DATABASE when a
  *  DB is configured (audit Batch 1 / M1). The JWT role claim is a
  *  snapshot minted at login (7-day default lifetime): a demoted
@@ -1015,7 +1004,7 @@ export const LEAD_SELECT = `
   LEFT JOIN users cu ON cu.id = l.created_by
 `;
 
-export async function findLeadByIdRaw(leadIdParam: string, forUpdate = false): Promise<any | null> {
+export async function findLeadByIdRaw(leadIdParam: string): Promise<any | null> {
   const raw = String(leadIdParam || '').trim();
   if (!raw) return null;
   if (!useDb()) {
@@ -1024,8 +1013,8 @@ export async function findLeadByIdRaw(leadIdParam: string, forUpdate = false): P
   }
   const pool = getPool();
   // Note: FOR UPDATE is only valid inside a transaction (client.query). Caller must handle when useDb() but not in tx.
-  // This helper is used both inside and outside tx; when forUpdate=true we use SELECT ... FOR UPDATE (caller must be inside tx via client).
-  // However to keep helper simple, we just do normal select; the transactional callers will do their own SELECT FOR UPDATE.
+  // This helper always does a normal select; transactional callers that
+  // need row locking do their own SELECT FOR UPDATE via the tx client.
   // Sargable dual lookup: lead_code equality OR PK equality. The id branch
   // is only populated for canonical-lowercase UUID input — exactly the
   // inputs that could match the legacy `l.id::text = $1` comparison — so

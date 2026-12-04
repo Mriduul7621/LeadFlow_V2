@@ -67,10 +67,7 @@ import { up as migrate060, down as migrate060Down } from '../database/migrations
 // unset value and every test token would verify as invalid.
 let getEffectiveStageRules: typeof import('../services/StageRulesService.js').getEffectiveStageRules;
 let getTerminalStatusNames: typeof import('../services/StageRulesService.js').getTerminalStatusNames;
-let getTerminalStatusInfo: typeof import('../services/StageRulesService.js').getTerminalStatusInfo;
 let validateStageRulesInput: typeof import('../services/StageRulesService.js').validateStageRulesInput;
-let setStageRules: typeof import('../services/StageRulesService.js').setStageRules;
-let getStageRulesForEdit: typeof import('../services/StageRulesService.js').getStageRulesForEdit;
 let getLeadQualityConfig: typeof import('../services/LeadQualityConfigService.js').getLeadQualityConfig;
 let computeLeadSla: typeof import('../services/LeadSlaService.js').computeLeadSla;
 let loadAutoAssignCandidates: typeof import('../services/AutoAssignmentService.js').loadAutoAssignCandidates;
@@ -141,7 +138,6 @@ describe('DZ-6 — Stage rules & terminal unification', () => {
   let superAdmin: any;
   let mgr: any;
   let ro1: any;
-  let ro2: any;
   /** option id -> original seed value (renames are restored by id). */
   let statusIdByValue = new Map<string, string>();
   let leadSeq = 0;
@@ -155,10 +151,7 @@ describe('DZ-6 — Stage rules & terminal unification', () => {
     ({
       getEffectiveStageRules,
       getTerminalStatusNames,
-      getTerminalStatusInfo,
       validateStageRulesInput,
-      setStageRules,
-      getStageRulesForEdit,
     } = await import('../services/StageRulesService.js'));
     ({ getLeadQualityConfig } = await import('../services/LeadQualityConfigService.js'));
     ({ computeLeadSla } = await import('../services/LeadSlaService.js'));
@@ -225,7 +218,7 @@ describe('DZ-6 — Stage rules & terminal unification', () => {
     superAdmin = await mkUser('DZ6ADMIN', adminRoleId, 'ADMIN');
     mgr = await mkUser('DZ6MGR', managerRoleId, 'MANAGER');
     ro1 = await mkUser('DZ6RO1', roRoleId, 'RO', mgr.id);
-    ro2 = await mkUser('DZ6RO2', roRoleId, 'RO', mgr.id);
+    await mkUser('DZ6RO2', roRoleId, 'RO', mgr.id);
 
     await pool.query(
       `INSERT INTO metadata_types (key, label, description, is_system, sort_order)

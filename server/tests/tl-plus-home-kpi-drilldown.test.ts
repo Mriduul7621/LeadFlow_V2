@@ -432,7 +432,6 @@ describe('KPI drill-down — HTTP endpoints (production leads shape)', () => {
   let headToken: string;
   let tlToken: string;
   let memToken: string;
-  let outToken: string;
   let nogToken: string;
   let adminToken: string;
   let umRoleId: string;
@@ -581,7 +580,6 @@ describe('KPI drill-down — HTTP endpoints (production leads shape)', () => {
     headToken = jwt.sign({ ...head, role: 'BH' }, JWT_SECRET, { expiresIn: '1h' });
     tlToken = jwt.sign({ ...tl, role: 'UM' }, JWT_SECRET, { expiresIn: '1h' });
     memToken = jwt.sign({ ...mem, role: 'RO' }, JWT_SECRET, { expiresIn: '1h' });
-    outToken = jwt.sign({ ...out, role: 'RO' }, JWT_SECRET, { expiresIn: '1h' });
     nogToken = jwt.sign({ ...nog, role: 'NOG' }, JWT_SECRET, { expiresIn: '1h' });
     adminToken = jwt.sign({ ...admin, role: 'ADMIN' }, JWT_SECRET, { expiresIn: '1h' });
 

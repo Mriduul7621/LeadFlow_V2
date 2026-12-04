@@ -43,10 +43,6 @@ export const ROLE_DEFAULTS_CONFIG_OPTION_LABEL = 'Role Defaults Config';
 
 /** The four data-visibility scopes (audit §2.3 C7 — definitions fixed). */
 export const VISIBILITY_SCOPES = ['Own', 'DownTeam', 'FullTeam', 'Organization'] as const;
-export type VisibilityScope = (typeof VISIBILITY_SCOPES)[number];
-
-/** Role codes the code table describes, in display order. */
-export const STANDARD_ROLE_CODES: string[] = Object.keys(DEFAULT_GRANTS);
 
 /** Roles that may never appear as keys in this table (audit §3.4.5). */
 export const BYPASS_ROLE_CODES = ['ADMIN', 'SUPERADMIN'] as const;

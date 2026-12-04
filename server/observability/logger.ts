@@ -152,15 +152,6 @@ export function logEvent(
   }
 }
 
-export const logDebug = (event: string, fields?: Record<string, unknown>, allowlist?: readonly string[]) =>
-  logEvent('debug', event, fields, allowlist);
-export const logInfo = (event: string, fields?: Record<string, unknown>, allowlist?: readonly string[]) =>
-  logEvent('info', event, fields, allowlist);
-export const logWarn = (event: string, fields?: Record<string, unknown>, allowlist?: readonly string[]) =>
-  logEvent('warn', event, fields, allowlist);
-export const logError = (event: string, fields?: Record<string, unknown>, allowlist?: readonly string[]) =>
-  logEvent('error', event, fields, allowlist);
-
 // Re-exported so callers can sanitize one-off values without importing two
 // modules (the allowlist boundary stays the primary mechanism).
 export { sanitizeValue };

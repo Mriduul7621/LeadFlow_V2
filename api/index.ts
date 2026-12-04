@@ -49,7 +49,6 @@ const app = express();
  */
 applyProductionHttpSecurity(app, { production: true });
 
-let dbInitialized = false;
 let dbInitializationAttempted = false;
 
 async function ensureDb() {
@@ -76,7 +75,6 @@ async function ensureDb() {
     // LEADFLOW_RUNTIME_MIGRATIONS=off the deploy step owns the DDL and this
     // becomes a reachability + seed-marker check only.
     const result = await initializeDatabase();
-    dbInitialized = true;
     console.log(
       `Database initialized in ${Math.round(result.durationMs)} ms` +
         ` (mode=${resolveRuntimeMigrationMode()}` +

@@ -23,6 +23,9 @@
     "isolatedModules": true,
     "skipLibCheck": true,
 
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+
     "noEmit": true,
 
     "typeRoots": [

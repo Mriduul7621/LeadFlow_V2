@@ -19,13 +19,6 @@
  * lesson: two places that each decide the same thing will eventually disagree).
  */
 
-/** The origins a Capacitor WebView runs under (Android/iOS/web-preview). */
-export const CAPACITOR_WEBVIEW_ORIGINS = [
-  'https://localhost',
-  'capacitor://localhost',
-  'http://localhost',
-];
-
 /**
  * Accept only a plain http(s) origin and strip trailing slashes. Anything else
  * (a path, a query, a javascript: URL, a typo) is refused rather than guessed

@@ -388,7 +388,6 @@ async function setupSchema(p: any) {
 
 describe('Bulk import — preview/server consistency on the real import path (PGlite, TZ=Asia/Dhaka)', () => {
   let adminUser: any;
-  let monsoor: any;
 
   before(async () => {
     assertTzApplied();
@@ -399,10 +398,10 @@ describe('Bulk import — preview/server consistency on the real import path (PG
     jwt = (await import('jsonwebtoken')).default;
     request = (await import('supertest')).default;
 
-    const { getPGliteInstanceAsync, createPGlitePoolAsync, resetPGlite } = await import('../database/pglitePool.js');
-    const { _setTestPoolForTest, _resetPoolsForTest, closePool } = await import('../database/connection.js');
+    const { getPGliteInstanceAsync, createPGlitePoolAsync } = await import('../database/pglitePool.js');
+    const { _setTestPoolForTest } = await import('../database/connection.js');
 
-    const db = await getPGliteInstanceAsync();
+    await getPGliteInstanceAsync();
     pool = await createPGlitePoolAsync();
     _setTestPoolForTest(pool);
 
@@ -438,8 +437,7 @@ describe('Bulk import — preview/server consistency on the real import path (PG
     const adminRes: any = await pool.query(`INSERT INTO users (employee_id, full_name, email, password, role_id, department_id, is_active) VALUES ('ADMIN1', 'Admin User', 'admin@test.com', 'hashed', $1, $2, true) RETURNING id`, [adminRoleId, deptId]);
     adminUser = { id: adminRes.rows[0].id, employeeId: 'ADMIN1', email: 'admin@test.com', role: 'ADMIN' };
 
-    const monsoorRes: any = await pool.query(`INSERT INTO users (employee_id, full_name, email, password, role_id, department_id, is_active) VALUES ('Monsoor_CTG', 'Monsoor CTG', 'monsoor@test.com', 'hashed', $1, $2, true) RETURNING id`, [employeeRoleId, deptId]);
-    monsoor = { id: monsoorRes.rows[0].id, employeeId: 'Monsoor_CTG' };
+    await pool.query(`INSERT INTO users (employee_id, full_name, email, password, role_id, department_id, is_active) VALUES ('Monsoor_CTG', 'Monsoor CTG', 'monsoor@test.com', 'hashed', $1, $2, true) RETURNING id`, [employeeRoleId, deptId]);
 
     const mod = await import('../routes/production.routes.js');
     const express = (await import('express')).default;

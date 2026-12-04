@@ -289,27 +289,6 @@ export interface Lead {
   convertedAt?: string | null;
 }
 
-export interface FollowUp {
-  id: string;
-  leadId: string;
-  count: number;
-  status: LeadStatus;
-  remarks: string;
-  firstCallDate?: string;
-  nextFollowUpDate?: string;
-  finalRemarks?: string;
-  projectedNCP: number;
-  collectedNCP: number;
-  updatedBy: string;
-  updatedDate: string;
-}
-
-export interface Campaign {
-  id: string;
-  name: string;
-  status: 'Active' | 'Inactive';
-}
-
 export interface DropdownOption {
   id?: string;
   type: string;

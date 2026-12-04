@@ -1,7 +1,5 @@
 import {
   Lead,
-  LeadStatus,
-  StatusHistoryEntry,
   SystemNotification,
   User,
 } from '../modules/shared/types';
@@ -130,9 +128,6 @@ export const localDb = {
   getUser(id: string): User | null {
     return this.getUsers().find(user => user.id === id || user.employeeId === id) || null;
   },
-  getUserByEmail(email: string): User | null {
-    return this.getUsers().find(user => user.email.toLowerCase() === email.toLowerCase()) || null;
-  },
   createUser(user: User): User {
     const users = this.getUsers().filter(existing => existing.id !== user.id);
     users.push(user);
@@ -174,7 +169,6 @@ export const localDb = {
     this.saveLeads([...this.getLeads().filter(existing => existing.id !== lead.id), lead]);
     return lead;
   },
-  bulkUploadLeads(leads: Lead[]): void { this.saveLeads([...this.getLeads(), ...leads]); },
   clearAllLeads(): void { this.saveLeads([]); },
   updateLead(id: string, fields: Partial<Lead>): boolean {
     const leads = this.getLeads();
@@ -184,56 +178,10 @@ export const localDb = {
     this.saveLeads(leads);
     return true;
   },
-  updateLeadStatus(
-    id: string,
-    status: LeadStatus,
-    collectedNCP?: number,
-    remarks?: string,
-    nextFollowUpDate?: string,
-    updatedBy?: string,
-    nextCallDate?: string,
-    meetingDate?: string,
-    sumAssured?: number,
-    productName?: string,
-    projectedNCP?: number,
-    lossReason?: string,
-    meetingType?: string,
-  ): boolean {
-    const lead = this.getLead(id);
-    if (!lead) return false;
-    const history: StatusHistoryEntry = {
-      status,
-      date: new Date().toISOString(),
-      remarks: remarks || '',
-      nextFollowUpDate,
-      nextCallDate,
-      meetingDate,
-      sumAssured,
-      productName,
-      updatedBy,
-      lossReason,
-      meetingType,
-    };
-    return this.updateLead(id, {
-      currentStatus: status,
-      collectedNCP,
-      nextFollowUpDate,
-      nextCallDate,
-      meetingDate,
-      productName,
-      projectedNCP,
-      lossReason,
-      meetingType,
-      statusHistory: [...(lead.statusHistory || []), history],
-    });
-  },
   deleteLead(id: string): boolean {
     const leads = this.getLeads();
     this.saveLeads(leads.filter(lead => lead.id !== id));
     return leads.length !== this.getLeads().length;
-  },
-  deleteLeadsByCampaign(campaignName: string): void {
-    this.saveLeads(this.getLeads().filter(lead => lead.campaignName !== campaignName));
   },
 
   // Org-wide reference data: NOT user-scoped (see module header).

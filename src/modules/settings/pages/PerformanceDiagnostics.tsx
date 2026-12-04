@@ -8,7 +8,6 @@ import {
   Wifi,
   WifiOff,
   Timer,
-  Gauge,
   ShieldCheck,
 } from 'lucide-react';
 import { Navigate } from 'react-router-dom';

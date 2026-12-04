@@ -195,7 +195,6 @@ describe('Bulk Lead Import - Real PostgreSQL Integration', () => {
 
   let adminUser: any;
   let monsoor: any;
-  let inactiveUser: any;
   let employeeA: any;
 
   before(async () => {
@@ -203,7 +202,7 @@ describe('Bulk Lead Import - Real PostgreSQL Integration', () => {
     process.env.JWT_SECRET = JWT_SECRET;
     process.env.NODE_ENV = 'test';
 
-    const db = await getPGliteInstanceAsync();
+    await getPGliteInstanceAsync();
     pool = await createPGlitePoolAsync();
     _setTestPoolForTest(pool);
 
@@ -245,8 +244,7 @@ describe('Bulk Lead Import - Real PostgreSQL Integration', () => {
     const monsoorRes: any = await pool.query(`INSERT INTO users (employee_id, full_name, email, password, role_id, department_id, is_active) VALUES ('Monsoor_CTG', 'Monsoor CTG', 'monsoor@test.com', 'hashed', $1, $2, true) RETURNING id`, [employeeRoleId, deptId]);
     monsoor = { id: (monsoorRes.rows[0] as any).id, employeeId: 'Monsoor_CTG', email: 'monsoor@test.com', role: 'EMPLOYEE' };
 
-    const inactiveRes: any = await pool.query(`INSERT INTO users (employee_id, full_name, email, password, role_id, department_id, is_active) VALUES ('GONE_EMP', 'Gone Employee', 'gone@test.com', 'hashed', $1, $2, FALSE) RETURNING id`, [employeeRoleId, deptId]);
-    inactiveUser = { id: (inactiveRes.rows[0] as any).id, employeeId: 'GONE_EMP', email: 'gone@test.com', role: 'EMPLOYEE' };
+    await pool.query(`INSERT INTO users (employee_id, full_name, email, password, role_id, department_id, is_active) VALUES ('GONE_EMP', 'Gone Employee', 'gone@test.com', 'hashed', $1, $2, FALSE) RETURNING id`, [employeeRoleId, deptId]);
 
     const empARes: any = await pool.query(`INSERT INTO users (employee_id, full_name, email, password, role_id, department_id, is_active) VALUES ('EMPA', 'User A', 'usera@test.com', 'hashed', $1, $2, true) RETURNING id`, [employeeRoleId, deptId]);
     employeeA = { id: (empARes.rows[0] as any).id, employeeId: 'EMPA', email: 'usera@test.com', role: 'EMPLOYEE' };

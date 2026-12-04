@@ -33,12 +33,6 @@ export function isBlank(value: unknown): boolean {
   return false;
 }
 
-/** Trimmed text of a value, or '' when it is not a usable string. */
-export function requireText(value: unknown): string {
-  if (value === undefined || value === null) return '';
-  return String(value).trim();
-}
-
 /**
  * Number check for a required numeric field.
  *
@@ -56,13 +50,4 @@ export function requireNumber(
   if (!Number.isFinite(n)) return 'invalid';
   if (kind === 'positive' && n <= 0) return 'zero';
   return null;
-}
-
-/**
- * Shared decision: does a numeric field count as "supplied" for the rule?
- * Kept next to requireNumber so both sides cannot disagree about, say,
- * whether the string "0" counts (it does — and `positive` then rejects it).
- */
-export function isNumericValuePresent(value: unknown): boolean {
-  return requireNumber(value, 'finite') === null;
 }

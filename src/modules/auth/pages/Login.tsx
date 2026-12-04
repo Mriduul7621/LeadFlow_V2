@@ -11,42 +11,10 @@ import { localDb } from '../../../services/localDb';
 import { userService } from '../../users/services/userService';
 import { ApiError } from '../../shared/api/http';
 import { activateSession, loginWithCredentials } from '../services/authFlow';
-import { User, UserRole } from '../../shared/types';
+import { User } from '../../shared/types';
 import { preloadLeadStatuses, invalidateLeadStatusCache } from '../../workflow/utils/leadStatusMeta';
 import { waitForShellStartup } from '../../shared/api/startupPriority';
 import AndroidAppDownloadLink from '../../../native/AndroidAppDownloadLink';
-
-function detectRoleFromEmployeeId(empId: string): UserRole {
-  const norm = empId.trim().toUpperCase();
-  if (norm === 'ADMIN' || norm.startsWith('ADM')) return UserRole.ADMIN;
-  if (norm.startsWith('RO')) return UserRole.RO;
-  if (norm.startsWith('RM')) return UserRole.RM;
-  if (norm.startsWith('ASM')) return UserRole.ASM;
-  if (norm.startsWith('BDM')) return UserRole.BDM;
-  if (norm.startsWith('BE')) return UserRole.BUSINESS_EXECUTIVE;
-  if (norm.startsWith('BH')) return UserRole.BUSINESS_HEAD;
-  if (norm.includes('ADMIN')) return UserRole.ADMIN;
-  if (norm.includes('BH') || norm.includes('BUSINESSHEAD')) return UserRole.BUSINESS_HEAD;
-  if (norm.includes('BE') || norm.includes('BUSINESSEXECUTIVE') || norm.includes('EXEC')) return UserRole.BUSINESS_EXECUTIVE;
-  if (norm.includes('BDM') || norm.includes('DEVELOPMENT')) return UserRole.BDM;
-  if (norm.includes('ASM')) return UserRole.ASM;
-  if (norm.includes('RM') || norm.includes('MANAGER')) return UserRole.RM;
-  if (norm.includes('RO') || norm.includes('OFFICER')) return UserRole.RO;
-  return UserRole.RO;
-}
-
-function getDesignationFromRole(role: UserRole): string {
-  switch (role) {
-    case UserRole.ADMIN: return 'Administrator';
-    case UserRole.RO: return 'Relationship Officer';
-    case UserRole.RM: return 'Relationship Manager';
-    case UserRole.ASM: return 'Area Sales Manager';
-    case UserRole.BDM: return 'Business Development Manager';
-    case UserRole.BUSINESS_EXECUTIVE: return 'Business Executive';
-    case UserRole.BUSINESS_HEAD: return 'Business Head';
-    default: return 'Office Employee';
-  }
-}
 
 const loginSchema = z.object({
   username: z.string().min(3, 'Employee ID or FA Code is required'),
@@ -76,7 +44,7 @@ export default function Login() {
     resolver: zodResolver(loginSchema),
   });
 
-  const { register: registerSetup, handleSubmit: handleSetupSubmit, formState: { errors: setupErrors, isSubmitting: isSetupSubmitting }, reset: resetSetup } = useForm({
+  const { register: registerSetup, handleSubmit: handleSetupSubmit, formState: { errors: setupErrors, isSubmitting: isSetupSubmitting } } = useForm({
     resolver: zodResolver(setupSchema),
   });
 

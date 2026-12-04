@@ -233,7 +233,6 @@ const BF3_AT = '2027-02-03T09:00:00.000Z';
 describe('Next-step calendar sync (PR A) — status-update next steps land on the Task Calendar', () => {
   let pool: any;
   let app: express.Express;
-  let adminUser: any;
   let employeeA: any;
   let employeeB: any;
   // Backfill fixture handles (seeded pre-migration, asserted after).
@@ -274,8 +273,7 @@ describe('Next-step calendar sync (PR A) — status-update next steps land on th
     for (let i = 0; i < statuses.length; i++) {
       await pool.query(`INSERT INTO options (field_key, option_value, option_label, sort_order, is_active) VALUES ('FollowUpStatus', $1, $1, $2, true) ON CONFLICT DO NOTHING`, [statuses[i], i + 1]);
     }
-    const adminRes: any = await pool.query(`INSERT INTO users (employee_id, full_name, email, password, role_id, department_id, is_active) VALUES ('ADMIN1', 'Admin User', 'admin@test.com', 'hashed', $1, $2, true) RETURNING id`, [adminRoleRes.rows[0].id, deptId]);
-    adminUser = { id: adminRes.rows[0].id, employeeId: 'ADMIN1', email: 'admin@test.com', role: 'ADMIN' };
+    await pool.query(`INSERT INTO users (employee_id, full_name, email, password, role_id, department_id, is_active) VALUES ('ADMIN1', 'Admin User', 'admin@test.com', 'hashed', $1, $2, true) RETURNING id`, [adminRoleRes.rows[0].id, deptId]);
     const empARes: any = await pool.query(`INSERT INTO users (employee_id, full_name, email, password, role_id, department_id, is_active) VALUES ('EMPA', 'Employee A', 'empaa@test.com', 'hashed', $1, $2, true) RETURNING id`, [empRoleRes.rows[0].id, deptId]);
     employeeA = { id: empARes.rows[0].id, employeeId: 'EMPA', email: 'empaa@test.com', role: 'EMPLOYEE' };
     const empBRes: any = await pool.query(`INSERT INTO users (employee_id, full_name, email, password, role_id, department_id, is_active) VALUES ('EMPB', 'Employee B', 'empb@test.com', 'hashed', $1, $2, true) RETURNING id`, [empRoleRes.rows[0].id, deptId]);
@@ -462,7 +460,7 @@ describe('Next-step calendar sync (PR A) — status-update next steps land on th
   });
 
   it('service upsert: re-syncing the SAME follow-up moves its row instead of duplicating', async () => {
-    const lead = await createLeadAs(employeeA, { mobile: '01722220005', customerName: 'Move Prospect' });
+    await createLeadAs(employeeA, { mobile: '01722220005', customerName: 'Move Prospect' });
     const dbLead = await dbLeadByMobile('01722220005');
     const act: any = await pool.query(
       `INSERT INTO lead_activities (lead_id, activity_type, status, next_follow_up_at, created_by) VALUES ($1, 'follow_up', 'Follow-up Set', $2, $3) RETURNING id`,

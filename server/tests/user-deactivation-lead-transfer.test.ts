@@ -307,7 +307,7 @@ describe('Deactivation requires transferring open leads (Phase E)', () => {
 
   it('removing an account has the same rule, and the same hand-over', async () => {
     const owner = await addUser('EMP500');
-    const successor = await addUser('EMP501');
+    await addUser('EMP501');
     await addLead('01750000001', owner.id);
 
     const refused = await request(app)
@@ -367,7 +367,7 @@ describe('Deactivation requires transferring open leads (Phase E)', () => {
 
   it('an administrator may hand a book over without deactivating anybody', async () => {
     const owner = await addUser('EMP700');
-    const successor = await addUser('EMP701');
+    await addUser('EMP701');
     await addLead('01770000001', owner.id);
 
     const res = await request(app)
@@ -429,7 +429,7 @@ describe('Deactivation requires transferring open leads (Phase E)', () => {
   it('a notification failure never blocks the deactivation (best-effort, transaction-safe)', async () => {
     // LAST in the file on purpose: it removes a table from the shared fixture.
     const owner = await addUser('EMP900');
-    const successor = await addUser('EMP901');
+    await addUser('EMP901');
     await addLead('01790000001', owner.id);
     await pool.query('DROP TABLE IF EXISTS notifications');
 

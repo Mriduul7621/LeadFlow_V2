@@ -70,12 +70,6 @@ describe('Phase F — role templates', () => {
     return res.body.templates;
   }
 
-  const find = (templates: any[], id: string) => {
-    const found = templates.find(t => t.id === id || t.name === id);
-    assert.ok(found, `template ${id} must be listed: ${templates.map(t => t.id).join(', ')}`);
-    return found;
-  };
-
   before(async () => {
     process.env.DATABASE_URL = 'pglite://memory';
     process.env.JWT_SECRET = JWT_SECRET;

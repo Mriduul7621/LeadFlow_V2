@@ -47,7 +47,6 @@ describe('Daily Workbench — source guards', () => {
       .map(name => read(`src/modules/workspace/pages/${name}.tsx`))
       .join('\n');
   const scheduledSvc = () => read('src/modules/scheduledActivities/services/scheduledActivityService.ts');
-  const leadSvc = () => read('src/modules/leads/services/leadService.ts');
   const permsHook = () => read('src/modules/shared/hooks/usePermissions.ts');
   const menuVis = () => read('src/layouts/menuVisibility.ts');
 

@@ -224,7 +224,6 @@ describe('Scheduled Activities — server-authoritative calendar (Step 5C)', () 
   it('F. list filtering — from/to (Dhaka) and type/status/leadId', async () => {
     const leadId = await insertLead({ code: 'filt_f', name: 'Filt F', mobile: '01710000009', assignedTo: employeeA.id });
     // Create two activities: today+1 and today+5 in Dhaka
-    const today = new Date();
     const iso1 = futureIso(1);
     const iso2 = futureIso(5);
     await request(app).post('/api/scheduled-activities').set('Authorization', `Bearer ${token(employeeA)}`).send({ leadId, activityType: 'call', scheduledAt: iso1 });

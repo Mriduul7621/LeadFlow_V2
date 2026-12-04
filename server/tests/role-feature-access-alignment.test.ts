@@ -42,7 +42,6 @@ function appFeaturesBlock(): string {
 describe('Role Feature Access — source guards', () => {
   const userMgmt = () => read('src/modules/users/pages/UserManagement.tsx');
   const adminSvc = () => read('src/modules/admin/services/adminService.ts');
-  const layout = () => read('src/layouts/AppLayout.tsx');
   const workbench = () => read('src/modules/workbench/pages/DailyWorkbench.tsx');
   const permsHook = () => read('src/modules/shared/hooks/usePermissions.ts');
 

@@ -245,7 +245,10 @@ describe('inner pages — every link target is a real App.tsx route', () => {
     // TeamUserManagement -> /).
     'src/modules/dashboard/pages/SelfPerformance.tsx': 1,
     'src/modules/users/pages/TeamUserManagement.tsx': 1,
-    'src/modules/settings/pages/Settings.tsx': 1,
+    // Audit Batch 2 (2026-12-04): 0 — the only site was the dead
+    // handleLogout's navigate('/login'); the handler was never
+    // wired to any UI and was removed as dead code.
+    'src/modules/settings/pages/Settings.tsx': 0,
   };
 
   for (const [file, expected] of Object.entries(EXPECTED_SITES)) {

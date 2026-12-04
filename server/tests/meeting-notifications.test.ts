@@ -261,7 +261,6 @@ const T2 = '2027-03-11T15:30:00.000Z'; // Thu 11 Mar 2027, 9:30 pm Dhaka
 describe('Meeting notifications + reminder runner (PR E)', () => {
   let pool: any;
   let app: express.Express;
-  let adminUser: any;
   let manager: any;
   let empA: any;
   let empB: any;
@@ -319,7 +318,7 @@ describe('Meeting notifications + reminder runner (PR E)', () => {
       );
       return { id: r.rows[0].id, employeeId: emp, email: `${emp.toLowerCase()}@test.com` };
     };
-    adminUser = { ...(await mkUser('ADMIN1', 'Admin User', adminRole.rows[0].id, null)), role: 'ADMIN' };
+    await mkUser('ADMIN1', 'Admin User', adminRole.rows[0].id, null);
     manager = { ...(await mkUser('MGR1', 'Manager One', mgrRole.rows[0].id, null)), role: 'MANAGER' };
     empA = { ...(await mkUser('EMPA', 'Employee A', empRole.rows[0].id, manager.id)), role: 'EMPLOYEE' };
     empB = { ...(await mkUser('EMPB', 'Employee B', empRole.rows[0].id, manager.id)), role: 'EMPLOYEE' };

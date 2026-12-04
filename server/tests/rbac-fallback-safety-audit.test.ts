@@ -69,14 +69,10 @@ describe('RBAC / fallback-safety audit — server enforcement', () => {
   let bobLeadId = '';
   let aliceLeadId = '';
   let carolLeadId = '';
-  let daveLeadId = '';
-  let erinLeadId = '';
-  let frankLeadId = '';
 
   const adminT = () => signToken({ id: adminId, employeeId: 'ADMIN1', role: 'ADMIN', email: 'admin1@test.com', name: 'Admin' });
   const superT = () => signToken({ id: superId, employeeId: 'SUPER1', role: 'SUPERADMIN', email: 'super1@test.com', name: 'Super' });
   const bobT = () => signToken({ id: bobId, employeeId: 'BOB', role: 'OFFICER', email: 'bob@test.com', name: 'Bob' });
-  const carolT = () => signToken({ id: carolId, employeeId: 'CAROL', role: 'OFFICER', email: 'carol@test.com', name: 'Carol' });
   const daveT = () => signToken({ id: daveId, employeeId: 'DAVE', role: 'FEATUREONLY', email: 'dave@test.com', name: 'Dave' });
   const aliceT = () => signToken({ id: aliceId, employeeId: 'ALICE', role: 'FULLPERMS', email: 'alice@test.com', name: 'Alice' });
   const erinT = () => signToken({ id: erinId, employeeId: 'ERIN', role: 'CEO', email: 'erin@test.com', name: 'Erin' });
@@ -414,9 +410,9 @@ describe('RBAC / fallback-safety audit — server enforcement', () => {
     bobLeadId = await mkLead('lead_bob1', 'Bob Prospect', bobId, bobId);
     aliceLeadId = await mkLead('lead_al1', 'Alice Prospect', aliceId, aliceId);
     carolLeadId = await mkLead('lead_car1', 'Carol Prospect', carolId, carolId);
-    daveLeadId = await mkLead('lead_dav1', 'Dave Prospect', daveId, daveId);
-    erinLeadId = await mkLead('lead_er1', 'Erin Prospect', erinId, erinId);
-    frankLeadId = await mkLead('lead_fr1', 'Frank Prospect', frankId, frankId);
+    await mkLead('lead_dav1', 'Dave Prospect', daveId, daveId);
+    await mkLead('lead_er1', 'Erin Prospect', erinId, erinId);
+    await mkLead('lead_fr1', 'Frank Prospect', frankId, frankId);
 
     // Audit row so GET /audit-logs has data once authorized.
     await pool.query(
@@ -456,7 +452,8 @@ describe('RBAC / fallback-safety audit — server enforcement', () => {
       ['POST', '/api/teams', { teamName: 'X Team', teamCode: 'XT' }],
       ['DELETE', '/api/teams/00000000-0000-0000-0000-000000000000', undefined],
       ['POST', '/api/hierarchies', { departmentId: salesDept, layers: [] }],
-      ['DELETE', '/api/hierarchies/00000000-0000-0000-0000-000000000000', undefined],
+      // DELETE /api/hierarchies/:id was removed in audit Batch 2 (zero
+      // client callers) — no route left to guard.
       ['PUT', '/api/hierarchy-config', { levels: [] }],
       ['POST', '/api/metadata-types', { key: 'x_type', label: 'X' }],
       ['DELETE', '/api/metadata-types/x_type', undefined],

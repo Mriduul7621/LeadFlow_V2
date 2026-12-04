@@ -42,8 +42,6 @@ export const CORPORATE_PERIODS: Array<{ key: CorporatePeriodKey; label: string }
   { key: 'THIS_YEAR', label: 'This year' },
 ];
 
-export const DEFAULT_CORPORATE_PERIOD: CorporatePeriodKey = 'THIS_MONTH';
-
 export interface CorporatePeriod {
   key: CorporatePeriodKey;
   label: string;

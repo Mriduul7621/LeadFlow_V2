@@ -150,8 +150,3 @@ export async function searchCorporateClients(query: string): Promise<CorporateCl
   const list = await listCorporateClients();
   return { ...list, clients: rankCorporateSearch(list.clients, query) };
 }
-
-export async function findCorporateClientByCode(code: string): Promise<{ client: CorporateClient | null; available: boolean }> {
-  const list = await listCorporateClients();
-  return { client: matchCorporateCode(list.clients, code), available: list.available };
-}

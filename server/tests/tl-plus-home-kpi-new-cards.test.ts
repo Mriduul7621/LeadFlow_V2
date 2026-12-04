@@ -189,7 +189,6 @@ describe('new KPI cards — HTTP endpoints (production shape + activities)', () 
   let pool: any;
   let app: express.Express;
   let headToken: string;
-  let tlToken: string;
   let memToken: string;
   let nogToken: string;
   let memRoleId: string;
@@ -352,7 +351,6 @@ describe('new KPI cards — HTTP endpoints (production shape + activities)', () 
     const out = await mkUser('NOUT', memRoleId, null);
     const nog = await mkUser('NNOG', nogRole, null);
     headToken = jwt.sign({ ...head, role: 'BH' }, JWT_SECRET, { expiresIn: '1h' });
-    tlToken = jwt.sign({ ...tl, role: 'UM' }, JWT_SECRET, { expiresIn: '1h' });
     memToken = jwt.sign({ ...mem, role: 'RO' }, JWT_SECRET, { expiresIn: '1h' });
     nogToken = jwt.sign({ ...nog, role: 'NOG' }, JWT_SECRET, { expiresIn: '1h' });
 

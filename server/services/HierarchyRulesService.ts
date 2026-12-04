@@ -51,7 +51,6 @@ import { fallbackStore } from '../fallbackStore.js';
 import { useDb, logAccessChange } from '../routes/production/shared.js';
 import {
   DEFAULT_HIERARCHY_RULES as CODE_DEFAULT_RULES,
-  MAX_REPORTING_GAP,
   MAX_REPORTING_GAP_MAX,
   MAX_REPORTING_GAP_MIN,
 } from '../utils/reportingRules.js';
@@ -70,8 +69,6 @@ export const HIERARCHY_RULES_AUDIT_ACTION = 'danger_zone.hierarchy_rules.update'
 
 /** C2: maximum reporting gap. Audit bound 1–3; code default 2. */
 export { MAX_REPORTING_GAP_MIN, MAX_REPORTING_GAP_MAX };
-/** C2 code default (and the fail-closed fallback). */
-export const MAX_REPORTING_GAP_DEFAULT = MAX_REPORTING_GAP;
 
 export interface HierarchyRules {
   version: number;
@@ -216,22 +213,6 @@ async function readStoredRules(): Promise<HierarchyRules | null> {
 export async function getHierarchyRules(): Promise<HierarchyRules> {
   const stored = await readStoredRules();
   return stored ?? { ...DEFAULT_HIERARCHY_RULES };
-}
-
-/** C2 — the effective maximum reporting gap (bounded 1–3). */
-export async function getMaxReportingGap(): Promise<number> {
-  return (await getHierarchyRules()).maxReportingGap;
-}
-
-/** C4 — whether cross-department links are flagged as warnings. */
-export async function getRequireSameDepartment(): Promise<boolean> {
-  return (await getHierarchyRules()).requireSameDepartment;
-}
-
-/** The stored version (0 when the rules were never saved). */
-export async function getHierarchyRulesVersion(): Promise<number> {
-  const stored = await readStoredRules();
-  return stored?.version ?? 0;
 }
 
 /** The latest DZ-7 change, from the audit log (null when never changed). */
