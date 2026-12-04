@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import type { Lead } from '../../shared/types';
 import { KpiCard } from '../../workspace/components/EnterprisePrimitives';
 import { dhakaDayStartMs, formatDhakaShort, money } from '../../workspace/utils/enterpriseData';
+import { downloadBlob } from '../../shared/utils/downloadBlob';
 import {
   agentPerformanceKpis,
   conversionFunnel,
@@ -175,14 +176,7 @@ export function AgentPerformance(props: {
       ...insights.map(insight => [`${insight.title} — ${insight.sub}`]),
     ];
     const blob = new Blob([toCsv(rows)], { type: 'text/csv;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `${title.replace(/\s+/g, '_')}_${period.replace(' ', '_')}_${dhakaDateString(new Date())}.csv`;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    downloadBlob(`${title.replace(/\s+/g, '_')}_${period.replace(' ', '_')}_${dhakaDateString(new Date())}.csv`, blob);
     toast.success('Performance CSV downloaded.');
   };
 

@@ -49,6 +49,7 @@ import { DropdownOption, MetadataType, FormField, FormFieldType, WorkflowRule } 
 import { toast } from 'sonner';
 import { cn } from '../../../lib/utils';
 import { OverviewHeading } from '../../workspace/components/EnterprisePrimitives';
+import { downloadBlob } from '../../shared/utils/downloadBlob';
 
 const WEEKDAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MONTH_LABELS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -713,12 +714,7 @@ export default function Settings({ variant = 'system' }: { variant?: SettingsVar
       ],
     };
     const blob = new Blob([JSON.stringify(sample, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'holiday-import-sample.json';
-    a.click();
-    URL.revokeObjectURL(url);
+    downloadBlob('holiday-import-sample.json', blob);
   };
 
   const holidayImportYears: [string, number][] = [];

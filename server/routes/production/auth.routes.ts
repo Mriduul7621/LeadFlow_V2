@@ -535,7 +535,7 @@ router.post('/auth/change-password', requireAuth, async (req, res) => {
   }
   // Self-service only: one authenticated user must not rotate another
   // user's password. Admins use POST /users/:id/reset-password.
-  if (!callerIsAdmin(req) && !isSelfRef(req, userId)) {
+  if (!(await callerIsAdmin(req)) && !isSelfRef(req, userId)) {
     return sendJson(res, 403, { success: false, message: 'You can only change your own password.' });
   }
 

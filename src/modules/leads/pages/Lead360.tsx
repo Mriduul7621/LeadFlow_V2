@@ -15,6 +15,7 @@ import { getLeadStatusColorClasses } from '../../workflow/utils/leadStatusMeta';
 import LeadQualityBadge from '../components/LeadQualityBadge';
 import WhatsAppAction from '../components/WhatsAppAction';
 import LeadQualityPanel from '../components/LeadQualityPanel';
+import CorporateLinkCard from '../components/CorporateLinkCard';
 import ReassignLeadDialog from '../components/ReassignLeadDialog';
 import RequestDeleteDialog from '../components/RequestDeleteDialog';
 import DirectDeleteDialog from '../components/DirectDeleteDialog';
@@ -642,6 +643,22 @@ export default function Lead360() {
           ))}
         </div>
       </section>
+
+      {/* Corporate client link (065; clear/re-link in the polish batch) */}
+      {(lead.corporateClientCode || lead.source === 'Corporate Client Group Insurance') && (
+        <div className={cn(mobileSection === 'overview' ? 'block' : 'hidden md:block')}>
+          <CorporateLinkCard
+            lead={lead}
+            canEdit={canAccess('lead_tracking', 'edit')}
+            onChanged={(patch) => setLead(prev => prev ? {
+              ...prev,
+              corporateClientCode: patch.corporateClientCode || undefined,
+              corporateClientName: patch.corporateClientName || undefined,
+              source: patch.source || prev.source,
+            } : prev)}
+          />
+        </div>
+      )}
 
       {/* Lead Quality — server-authoritative explanation (score arrives with the lead record) */}
       <div className={cn('bg-white rounded-sm border border-slate-100 shadow-sm p-6', mobileSection === 'quality' ? 'block' : 'hidden md:block')}>

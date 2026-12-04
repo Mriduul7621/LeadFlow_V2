@@ -417,7 +417,7 @@ describe('audit batch 1 — source guards', () => {
     const shared = read('server/routes/production/shared.ts');
     const start = shared.indexOf('export async function requireAdmin');
     assert.ok(start >= 0, 'requireAdmin is async (DB resolution)');
-    const block = shared.slice(start, shared.indexOf('export function callerIsAdmin', start));
+    const block = shared.slice(start, shared.indexOf('export async function callerIsAdmin', start));
     assert.ok(block.includes('await getCallerDbInfo(req)'), 'the role comes from the DB, not the token claim');
     assert.ok(block.includes("role !== 'ADMIN' && role !== 'SUPERADMIN'"), 'only ADMIN/SUPERADMIN pass');
     assert.ok(block.includes('if (!useDb())'), 'demo mode keeps the claim check');

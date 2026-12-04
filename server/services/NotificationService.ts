@@ -22,7 +22,7 @@
 
 import { isDatabaseConfigured } from '../database/connection.js';
 import { fallbackStore, createId } from '../fallbackStore.js';
-import { fcmRouteForNotification, publishToUserTopic } from './FcmService.js';
+import { fcmRouteForNotification, publishToUserTopic, type FcmPublishInput } from './FcmService.js';
 import {
   ASSIGNEE_ALERTS_OPTION_VALUE,
   ASSIGNMENT_ALERTS_OPTION_VALUE,
@@ -210,12 +210,20 @@ export async function resolveUplineRecipients(
  * FCM: a row that was actually created is ALSO published to the
  * recipient's FCM topic (fire-and-forget — see FcmService.ts). An
  * idempotent skip publishes nothing, so a retried mutation never
- * re-pushes. The publish never throws and never blocks the caller;
- * see the pre-commit note in FcmService.ts.
+ * re-pushes. The publish never throws and never blocks the caller.
+ *
+ * POST-COMMIT PUBLISH (polish batch): when the caller runs inside a
+ * business transaction it passes `deferPublish` — the publish intent
+ * is collected instead of fired, and the caller flushes it with
+ * flushDeferredFcmPublishes() only after COMMIT, so a rollback can
+ * never leave a phantom push for a notification that never landed.
+ * Callers on the pool (autocommit) omit it and publish immediately,
+ * exactly as before.
  */
 export async function insertNotificationWithIdempotency(
   exec: { query: Function },
   input: SystemNotificationInput,
+  deferPublish?: FcmPublishInput[],
 ): Promise<any | null> {
   const result = await exec.query(
     `INSERT INTO notifications (
@@ -244,7 +252,9 @@ export async function insertNotificationWithIdempotency(
     // FCM fan-out (fire-and-forget): only a genuinely new row
     // publishes. publishToUserTopic never throws; the trailing
     // catch is belt-and-braces against an unhandled rejection.
-    void publishToUserTopic({
+    // Inside a transaction the caller defers the publish past
+    // COMMIT (see the header note) — the intent is queued here.
+    const publishInput: FcmPublishInput = {
       employeeId: input.recipientKey,
       title: input.title,
       body: input.message,
@@ -254,9 +264,27 @@ export async function insertNotificationWithIdempotency(
         leadId: input.leadId,
         leadCode: input.leadCode,
       }),
-    }).catch(() => undefined);
+    };
+    if (deferPublish) {
+      deferPublish.push(publishInput);
+    } else {
+      void publishToUserTopic(publishInput).catch(() => undefined);
+    }
   }
   return row;
+}
+
+/**
+ * Fire the FCM publishes collected inside a transaction. Callers
+ * invoke this ONLY after their COMMIT succeeded; a rolled-back
+ * transaction simply never flushes, so no phantom push escapes.
+ * Fire-and-forget per publish, exactly like the immediate path.
+ */
+export function flushDeferredFcmPublishes(deferred: FcmPublishInput[] | undefined): void {
+  if (!deferred || deferred.length === 0) return;
+  for (const input of deferred) {
+    void publishToUserTopic(input).catch(() => undefined);
+  }
 }
 
 // ── Batch Assignment Notifications ──────────────────────────────────
@@ -295,6 +323,10 @@ export async function createAssignmentNotifications(
     eventType: string;
     assignmentHistoryId: string;
     excludeNotifyUserId?: string;
+    /** Post-commit FCM deferral (polish batch): when the caller runs
+     *  inside a transaction, publish intents collect here and the
+     *  caller flushes after COMMIT. Omit on the pool (immediate). */
+    deferPublish?: FcmPublishInput[];
   },
 ): Promise<{ created: number; skipped: number; failed: number }> {
   const {
@@ -307,6 +339,7 @@ export async function createAssignmentNotifications(
     eventType,
     assignmentHistoryId,
     excludeNotifyUserId,
+    deferPublish,
   } = opts;
 
   let created = 0;
@@ -339,7 +372,7 @@ export async function createAssignmentNotifications(
     leadId,
     leadCode,
     referenceType: 'lead',
-  });
+  }, deferPublish);
   if (assigneeResult) created++;
   else skipped++;
   }
@@ -365,7 +398,7 @@ export async function createAssignmentNotifications(
       leadId,
       leadCode,
       referenceType: 'lead',
-    });
+    }, deferPublish);
     if (mgrResult) created++;
     else skipped++;
   }

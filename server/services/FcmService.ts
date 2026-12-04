@@ -63,14 +63,13 @@
  * call it AFTER creating the in-app row, so hooking it would
  * double-publish every meeting notification.
  *
- * PRE-COMMIT NOTE: insertNotificationWithIdempotency is sometimes
- * called inside a business transaction (lead assignment, delete
- * requests). The FCM publish fires when the insert returns a row,
- * which can be before the transaction commits — a later rollback
- * would leave a phantom push (the event was attempted, then
- * undone). That is accepted: push is best-effort, rollbacks there
- * are rare, and deferring past commit would require restructuring
- * every caller.
+ * POST-COMMIT PUBLISH (polish batch): insertNotificationWithIdempotency
+ * is sometimes called inside a business transaction (lead assignment,
+ * delete requests). Those callers pass a deferPublish collector — the
+ * publish intent is queued and fired by flushDeferredFcmPublishes()
+ * only after COMMIT, so a rollback can never leave a phantom push for
+ * a notification that never landed in the bell. Pool (autocommit)
+ * callers publish immediately, as before.
  */
 import { createSign } from 'node:crypto';
 import { safePushRoute, userPushTopic } from '../../src/native/pushRouting.js';

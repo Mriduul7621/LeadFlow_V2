@@ -290,7 +290,7 @@ describe('Role Permission Model — three-layer separation (source guards)', () 
     // non-admin callers (no side-door reset through the edit endpoint).
     const putIdx = src.indexOf("router.put('/users/:id'");
     const putBlock = src.slice(putIdx, src.indexOf("if (!useDb())", putIdx));
-    assert.ok(/payload\.password[\s\S]*!callerIsAdmin\(req\)/.test(putBlock), 'PUT /users/:id must reject inline password changes for non-admins');
+    assert.ok(/payload\.password[\s\S]*!\(await callerIsAdmin\(req\)\)/.test(putBlock), 'PUT /users/:id must reject inline password changes for non-admins');
     assert.ok(putBlock.includes("restricted to administrators"), 'the rejection must be explicit, not silent');
   });
 

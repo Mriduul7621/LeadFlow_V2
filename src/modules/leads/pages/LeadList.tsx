@@ -58,6 +58,7 @@ import { dhakaDayKey, formatDhakaShort } from '../../workspace/utils/enterpriseD
 import { isTerminalStatus } from '../../workspace/utils/agentWorkspaceData';
 import type { TeamOverviewPerson } from '../../team/services/teamOverviewService';
 import type { TlLeadGroup } from '../../workspace/utils/teamWorkspaceData';
+import { downloadBlob } from '../../shared/utils/downloadBlob';
 import { Link } from 'react-router-dom';
 
 const getStatusColor = (status: string) => getLeadStatusColorClasses(status);
@@ -735,14 +736,7 @@ export default function LeadList(props: { scope?: 'default' | 'my' }) {
         from: exportFrom || undefined,
         to: exportTo || undefined,
       });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = filename;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      downloadBlob(filename, blob);
       setExportOpen(false);
       toast.success(`Exported ${leadCount} lead${leadCount === 1 ? '' : 's'} with ${historyCount} history events (Excel).`);
     } catch (err: any) {

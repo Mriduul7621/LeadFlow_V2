@@ -97,6 +97,8 @@ import {
   EMPTY_LEAGUE_COUNTS,
 } from '../../services/FollowUpLeagueService.js';
 import { getTerminalStatusInfo, getTerminalStatusInfoFallback, getTerminalStatusNames } from '../../services/StageRulesService.js';
+import { flushDeferredFcmPublishes } from '../../services/NotificationService.js';
+import type { FcmPublishInput } from '../../services/FcmService.js';
 import { getHierarchyRules } from '../../services/HierarchyRulesService.js';
 import {
   AUDIT_CHANGE_CAP,
@@ -1700,7 +1702,7 @@ router.put('/users/:id', requireAuth, requirePermissionCode('users.edit'), async
   // another account's password through the side door. Reject it for
   // non-admin callers; admins keep the previous behavior (and also have
   // POST /users/:id/reset-password).
-  if (payload.password && String(payload.password).length > 0 && !callerIsAdmin(req)) {
+  if (payload.password && String(payload.password).length > 0 && !(await callerIsAdmin(req))) {
     return sendJson(res, 403, { success: false, message: 'Password reset is restricted to administrators.' });
   }
 
@@ -1708,7 +1710,7 @@ router.put('/users/:id', requireAuth, requirePermissionCode('users.edit'), async
   // flow (Q4) — CLEAR-ONLY, never a lock: it can only remove a
   // lockout, never set one, so no edit can lock the last super admin
   // out (audit §3.4 invariant 4). Admin-only, like the reset.
-  if (payload.clearLockout === true && !callerIsAdmin(req)) {
+  if (payload.clearLockout === true && !(await callerIsAdmin(req))) {
     return sendJson(res, 403, { success: false, message: 'Only administrators can unlock a locked account.' });
   }
 
@@ -1980,6 +1982,8 @@ router.put('/users/:id', requireAuth, requirePermissionCode('users.edit'), async
     // Phase E: the hand-over rides in the SAME transaction as the
     // deactivation — either the person is off and their book has a new owner,
     // or nothing happened at all.
+    // Post-commit FCM (polish batch): transfer publishes fire after COMMIT.
+    const deferredFcm: FcmPublishInput[] = [];
     const transfer = deactivation.target
       ? await transferOpenLeads(client, {
           fromUserId: existing.id,
@@ -1991,6 +1995,7 @@ router.put('/users/:id', requireAuth, requirePermissionCode('users.edit'), async
           note: status === false
             ? `Transferred when ${existing.employee_id} was deactivated`
             : `Transferred while editing ${existing.employee_id}`,
+          deferPublish: deferredFcm,
         })
       : null;
     // A9 early unlock (DZ-4): clear-only, in the SAME transaction as
@@ -2003,6 +2008,7 @@ router.put('/users/:id', requireAuth, requirePermissionCode('users.edit'), async
       );
     }
     await client.query('COMMIT');
+    flushDeferredFcmPublishes(deferredFcm);
     const fresh = await getPool().query(`${USER_SELECT} WHERE u.id = $1`, [row.id]);
     const freshRow = fresh.rows[0] || row;
     const roleCode = await roleCodeOf(freshRow.role_id);
@@ -2138,6 +2144,8 @@ router.delete('/users/:id', requireAuth, requirePermissionCode('users.delete'), 
       await client.query('ROLLBACK');
       return sendJson(res, removal.error.status, removal.error.body);
     }
+    // Post-commit FCM (polish batch): transfer publishes fire after COMMIT.
+    const deferredFcm: FcmPublishInput[] = [];
     const removalTransfer = removal.target
       ? await transferOpenLeads(client, {
           fromUserId: existing.id,
@@ -2147,6 +2155,7 @@ router.delete('/users/:id', requireAuth, requirePermissionCode('users.delete'), 
           actorUserId: req.currentUser?.id || null,
           actorEmployeeId: req.currentUser?.employeeId || 'SYSTEM',
           note: `Transferred when ${existing.employee_id} was removed`,
+          deferPublish: deferredFcm,
         })
       : null;
     // Organogram fix 3: a deleted manager must not strand their
@@ -2193,6 +2202,7 @@ router.delete('/users/:id', requireAuth, requirePermissionCode('users.delete'), 
     // a recompute failure rolls the whole delete back.
     await recomputeReportingChains(client);
     await client.query('COMMIT');
+    flushDeferredFcmPublishes(deferredFcm);
     // target_user_id is left NULL on purpose: the row it pointed at is gone
     // (the FK is ON DELETE SET NULL anyway), so the employee id is recorded
     // in the metadata where it stays readable.
@@ -2310,8 +2320,14 @@ async function loadUserBulkReferenceData(pool: any, batchEmployeeIds: string[], 
   const mgrUpperList = managerEmployeeIds.map(id => id.toUpperCase()).filter(Boolean);
   // 064: users matching a batch FA code are loaded too, so a row whose
   // FA code already belongs to another account errors instead of
-  // colliding at commit time.
-  const faUpperList = batchFaCodes.map(c => String(c).toUpperCase()).filter(Boolean);
+  // colliding at commit time. Polish batch: manager values join the
+  // FA-code lookup as well — a reporting-manager value may BE an FA
+  // code (roster sheets whose UM/BM/GM Code columns hold FA codes),
+  // and that manager must be loaded for the validator to resolve it.
+  const faUpperList = Array.from(new Set([
+    ...batchFaCodes.map(c => String(c).toUpperCase()).filter(Boolean),
+    ...mgrUpperList,
+  ]));
 
   const allLookupIds = Array.from(new Set([...empUpperList, ...mgrUpperList]));
 
@@ -2717,11 +2733,17 @@ router.post('/users/bulk/commit', requireAuth, async (req: any, res) => {
       }
     }
 
-    // Build fresh emp->id map after Phase A (including newly created)
-    const allUsersAfterRes = await client.query(`SELECT id, employee_id FROM users`);
+    // Build fresh emp->id map after Phase A (including newly created).
+    // Polish batch: also build the FA-code -> id map so a manager
+    // value that is an FA code resolves here exactly as the
+    // validator resolved it (Employee ID wins on ambiguity).
+    const allUsersAfterRes = await client.query(`SELECT id, employee_id, idra_fa_code FROM users`);
     const empToIdMap = new Map<string, string>();
+    const faToIdMap = new Map<string, string>();
     for (const u of allUsersAfterRes.rows) {
       empToIdMap.set(String(u.employee_id).toUpperCase(), u.id);
+      const fa = String(u.idra_fa_code || '').trim().toUpperCase();
+      if (fa) faToIdMap.set(fa, u.id);
     }
 
     // Phase B: resolve and apply manager_id links with row-atomicity
@@ -2761,7 +2783,7 @@ router.post('/users/bulk/commit', requireAuth, async (req: any, res) => {
           if (failedEmpIds.has(mgrUpper)) {
             throw new Error(`Reporting manager "${row.managerInput}" failed to be provisioned`);
           }
-          const resolvedMgrId = empToIdMap.get(mgrUpper);
+          const resolvedMgrId = empToIdMap.get(mgrUpper) ?? faToIdMap.get(mgrUpper);
           if (!resolvedMgrId) throw new Error(`Manager ${row.managerInput} not found after creation`);
 
           const roleId = row.roleId!;

@@ -994,4 +994,161 @@ process.env.JWT_SECRET = JWT_SECRET;
     assert.ok(upload.includes('Corporate leads:'), 'the hint text must name the behaviour');
     assert.ok(upload.includes('Corporate Client Group Insurance'));
   });
+
+  /* ---- Polish batch: converted_at on every status-write path ---- */
+
+  const convertedPayload = (mobile: string, extra: Record<string, any> = {}) => ({
+    customerName: 'Convert Me', mobile, source: 'Walk-in',
+    currentStatus: 'Converted',
+    sumAssured: 100000, productName: 'Test Product', collectedNCP: 5000,
+    nextFollowUpDate: '2026-12-10',
+    ...extra,
+  });
+
+  it('converted_at: a lead created directly as Converted via POST /leads is stamped', async () => {
+    const mobile = nextMobile();
+    const res = await request(app)
+      .post('/api/leads')
+      .set('Authorization', `Bearer ${adminToken()}`)
+      .send(convertedPayload(mobile));
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    const stored = await leadByMobile(mobile);
+    assert.ok(stored);
+    assert.equal(stored.current_status, 'Converted');
+    assert.ok(stored.converted_at, 'converted_at stamped on the upsert path, not only follow-up');
+  });
+
+  it('converted_at: a New lead is unstamped, an update to Converted stamps, first stamp wins', async () => {
+    const mobile = nextMobile();
+    const created = await request(app)
+      .post('/api/leads')
+      .set('Authorization', `Bearer ${adminToken()}`)
+      .send({ customerName: 'Later Convert', mobile, source: 'Walk-in', currentStatus: 'New', nextFollowUpDate: '2026-12-10' });
+    assert.equal(created.status, 200, JSON.stringify(created.body));
+    let stored = await leadByMobile(mobile);
+    assert.equal(stored.converted_at, null, 'no stamp before conversion');
+
+    const updated = await request(app)
+      .post('/api/leads')
+      .set('Authorization', `Bearer ${adminToken()}`)
+      .send(convertedPayload(mobile, { customerName: 'Later Convert' }));
+    assert.equal(updated.status, 200, JSON.stringify(updated.body));
+    stored = await leadByMobile(mobile);
+    assert.ok(stored.converted_at, 'stamped when the upsert lands on Converted');
+    const firstStamp = new Date(stored.converted_at).getTime();
+
+    // Backdate the stamp, re-save as Converted: COALESCE keeps the first.
+    await pool.query(`UPDATE leads SET converted_at = '2026-01-01T00:00:00Z' WHERE id = $1`, [stored.id]);
+    const again = await request(app)
+      .post('/api/leads')
+      .set('Authorization', `Bearer ${adminToken()}`)
+      .send(convertedPayload(mobile, { customerName: 'Later Convert' }));
+    assert.equal(again.status, 200, JSON.stringify(again.body));
+    stored = await leadByMobile(mobile);
+    assert.equal(new Date(stored.converted_at).getTime(), new Date('2026-01-01T00:00:00Z').getTime(), 'first stamp wins');
+    assert.ok(firstStamp > new Date('2026-01-01T00:00:00Z').getTime());
+  });
+
+  /* ---- Polish batch: corporate link clear / re-link ---- */
+
+  const corpLink = (token: string, leadId: string, body: any) =>
+    request(app).post(`/api/leads/${leadId}/corporate-link`).set('Authorization', `Bearer ${token}`).send(body);
+
+  it('corporate-link: re-link stores the canonical code + name from the sheet', async () => {
+    const mobile = nextMobile();
+    const created = await request(app)
+      .post('/api/leads')
+      .set('Authorization', `Bearer ${adminToken()}`)
+      .send({ customerName: 'Relink Me', mobile, source: CORPORATE_SOURCE, corporateClientCode: 'SLI-C01', corporateClientName: 'Shanta Textile Mills Ltd' });
+    assert.equal(created.status, 200, JSON.stringify(created.body));
+    const stored = await leadByMobile(mobile);
+
+    // Lowercase typed code — the sheet match canonicalizes it.
+    const res = await corpLink(adminToken(), stored.id, { corporateClientCode: 'abc-100' });
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    assert.equal(res.body.data.corporateClientCode, 'ABC-100');
+    assert.equal(res.body.data.corporateClientName, 'ABC Garments');
+    const after = await leadByMobile(mobile);
+    assert.equal(after.corporate_client_code, 'ABC-100');
+    assert.equal(after.source, CORPORATE_SOURCE);
+  });
+
+  it('corporate-link: an unknown code against a readable sheet is a 400, link unchanged', async () => {
+    const mobile = nextMobile();
+    const created = await request(app)
+      .post('/api/leads')
+      .set('Authorization', `Bearer ${adminToken()}`)
+      .send({ customerName: 'Keep Link', mobile, source: CORPORATE_SOURCE, corporateClientCode: 'SLI-C01', corporateClientName: 'Shanta Textile Mills Ltd' });
+    assert.equal(created.status, 200, JSON.stringify(created.body));
+    const stored = await leadByMobile(mobile);
+
+    const res = await corpLink(adminToken(), stored.id, { corporateClientCode: 'NOPE-404' });
+    assert.equal(res.status, 400, JSON.stringify(res.body));
+    const after = await leadByMobile(mobile);
+    assert.equal(after.corporate_client_code, 'SLI-C01', 'failed re-link never strips the stored link');
+  });
+
+  it('corporate-link: clear nulls the link and resets a corporate Source to Unknown', async () => {
+    const mobile = nextMobile();
+    const created = await request(app)
+      .post('/api/leads')
+      .set('Authorization', `Bearer ${adminToken()}`)
+      .send({ customerName: 'Clear Me', mobile, source: CORPORATE_SOURCE, corporateClientCode: 'SLI-C02', corporateClientName: 'Shanta Properties Ltd' });
+    assert.equal(created.status, 200, JSON.stringify(created.body));
+    const stored = await leadByMobile(mobile);
+
+    const res = await corpLink(adminToken(), stored.id, { corporateClientCode: null });
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    assert.equal(res.body.data.corporateClientCode, null);
+    assert.equal(res.body.data.source, 'Unknown');
+    const after = await leadByMobile(mobile);
+    assert.equal(after.corporate_client_code, null);
+    assert.equal(after.corporate_client_name, null);
+    assert.equal(after.source, 'Unknown');
+
+    // The lead left the corporate list (it keys off the code).
+    const list = await request(app)
+      .get('/api/leads?corporateOnly=1')
+      .set('Authorization', `Bearer ${adminToken()}`);
+    assert.equal(list.status, 200, JSON.stringify(list.body).slice(0, 200));
+    const rows = Array.isArray(list.body) ? list.body : (list.body.data || list.body.leads || []);
+    assert.ok(!rows.some((l: any) => String(l.id) === String(stored.id)), 'cleared lead is out of the corporate list');
+  });
+
+  it('corporate-link: linking a plain lead sets the corporate Source', async () => {
+    const mobile = nextMobile();
+    const created = await request(app)
+      .post('/api/leads')
+      .set('Authorization', `Bearer ${adminToken()}`)
+      .send({ customerName: 'Plain Lead', mobile, source: 'Walk-in', currentStatus: 'New', nextFollowUpDate: '2026-12-10' });
+    assert.equal(created.status, 200, JSON.stringify(created.body));
+    const stored = await leadByMobile(mobile);
+
+    const res = await corpLink(adminToken(), stored.id, { corporateClientCode: 'XYZ-9' });
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    assert.equal(res.body.data.source, CORPORATE_SOURCE);
+    const after = await leadByMobile(mobile);
+    assert.equal(after.corporate_client_code, 'XYZ-9');
+    assert.equal(after.corporate_client_name, 'Shanta Assurance Staff');
+  });
+
+  it('corporate-link: out-of-scope caller gets 404, missing field gets 400', async () => {
+    const mobile = nextMobile();
+    const created = await request(app)
+      .post('/api/leads')
+      .set('Authorization', `Bearer ${adminToken()}`)
+      .send({ customerName: 'Scoped Lead', mobile, source: CORPORATE_SOURCE, corporateClientCode: 'SLI-C01', corporateClientName: 'Shanta Textile Mills Ltd' });
+    assert.equal(created.status, 200, JSON.stringify(created.body));
+    const stored = await leadByMobile(mobile);
+
+    // agent2 (Own visibility) cannot see the admin-created lead.
+    const scoped = await corpLink(agent2Token(), stored.id, { corporateClientCode: null });
+    assert.equal(scoped.status, 404, JSON.stringify(scoped.body));
+
+    const missing = await corpLink(adminToken(), stored.id, {});
+    assert.equal(missing.status, 400, JSON.stringify(missing.body));
+
+    const after = await leadByMobile(mobile);
+    assert.equal(after.corporate_client_code, 'SLI-C01', 'neither rejected call touched the link');
+  });
 });

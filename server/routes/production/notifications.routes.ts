@@ -305,7 +305,7 @@ router.post('/notifications/:id/read', requireAuth, async (req, res) => {
       [isCanonicalLowerUuid(req.params.id) ? req.params.id : null]
     );
     if (!found.rows[0]) return sendJson(res, 404, { success: false, message: 'Notification not found' });
-    if (!callerIsAdmin(req)) {
+    if (!(await callerIsAdmin(req))) {
       const row = found.rows[0];
       const owned = isSelfRef(req, row.recipient_key) ||
         isSelfRef(req, row.user_id) ||

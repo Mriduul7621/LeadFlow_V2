@@ -164,18 +164,20 @@ describe('Android app — Capacitor release shell (remote-load)', () => {
     );
   });
 
-  it('assetlinks names the new package with no fingerprint recorded yet', () => {
-    // The old file named the old package + the debug fingerprint. The new
-    // app declares no App Links (no deep links by design) and the branded
-    // domain has no DNS, so the file is inert today — but it must not
-    // carry the dead identity or a fingerprint nobody verified.
+  it('assetlinks names the new package with the verified release fingerprint', () => {
+    // The old file named the old package + the debug fingerprint. The
+    // release signing certificate SHA-256 was verified from the
+    // Android workflow run #1 job log ("Verify signature, signer and
+    // version" step) and recorded here (polish batch) so Android App
+    // Links verification works for com.shantalife.leadflow. It must
+    // never carry the dead debug identity.
     const links = JSON.parse(read('public/.well-known/assetlinks.json'));
     const target = links[0].target;
     assert.equal(target.package_name, 'com.shantalife.leadflow', 'the assetlinks package must be the new app id');
     assert.deepEqual(
       target.sha256_cert_fingerprints,
-      [],
-      'no fingerprint recorded yet — the release fingerprint goes in after the first release build (never the old debug fingerprint, never invented)',
+      ['04:86:AD:3A:C9:4C:B0:A2:F3:DE:32:C4:F5:45:A5:47:15:BF:64:8B:F1:C9:D4:9B:02:0F:D8:05:1D:58:12:C8'],
+      'the verified release fingerprint is recorded (never the old debug fingerprint, never invented)',
     );
     assert.equal(
       read('public/.well-known/assetlinks.json').includes('85:9B:81:1A'),

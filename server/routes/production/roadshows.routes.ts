@@ -36,6 +36,7 @@ import {
   fetchScheduledQualitySignals,
 } from '../../utils/leadQualitySignals.js';
 import { getLeadQualityConfig } from '../../services/LeadQualityConfigService.js';
+import { getWonStatusChecker } from '../../services/StageRulesService.js';
 import {
   resolveNextStep,
   syncNextStepAfterFollowUp,
@@ -301,7 +302,7 @@ router.put('/roadshows/:id', requireAuth, async (req: any, res) => {
         await client.query('ROLLBACK');
         return sendJson(res, 404, { success: false, message: 'Roadshow not found.' });
       }
-      const isAdmin = callerIsAdmin(req);
+      const isAdmin = await callerIsAdmin(req);
       if (existing.status === 'execute' && !isAdmin) {
         await client.query('ROLLBACK');
         return sendJson(res, 409, { success: false, message: 'Executed Roadshows are locked. Only an administrator can edit them.' });
@@ -2056,6 +2057,9 @@ router.post('/scheduled-activities/:id/complete', requireAuth, async (req: any, 
       perf.finish(res);
       return sendJson(res, 200, { success: true, data: { scheduled: mapScheduledActivityRow(sched), activity: mapActivityRow(activity) } });
     }
+    // Won-status predicate resolved BEFORE BEGIN (polish batch): the
+    // dictionary read must never run inside the transaction.
+    const isWonStatus = await getWonStatusChecker();
     const pool = getPool();
     const client = await pool.connect();
     try {
@@ -2173,6 +2177,12 @@ router.post('/scheduled-activities/:id/complete', requireAuth, async (req: any, 
         const params: any[] = [];
         let idx2 = 1;
         if (rawStatus !== undefined && String(rawStatus).trim() !== '') { setClauses.push(`current_status = $${idx2++}`); params.push(newStatus); }
+        // converted_at (065, polish batch): completing a scheduled
+        // follow-up onto a won status stamps the conversion instant,
+        // first-stamp-wins — same rule as every other status write.
+        if (rawStatus !== undefined && String(rawStatus).trim() !== '' && isWonStatus(newStatus)) {
+          setClauses.push(`converted_at = COALESCE(converted_at, NOW())`);
+        }
         if (remarksForHistory !== null || rawRemarks !== undefined) { setClauses.push(`notes = $${idx2++}`); params.push(remarksForHistory); }
         if (nextFollowUpDateInput !== undefined) { setClauses.push(`next_follow_up_at = $${idx2++}`); params.push(nextFollowUpDateInput); }
         setClauses.push(`last_contacted_at = $${idx2++}`); params.push(nowForDb);
