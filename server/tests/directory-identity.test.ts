@@ -399,11 +399,11 @@ describe('Directory identity (migration 069 + Phase 4)', () => {
   /* 1. Migration 069                                                 */
   /* ================================================================ */
 
-  it('069 is registered as the tail and excluded from legacy adoption', async () => {
+  it('069 is registered (070 is now the tail) and excluded from legacy adoption', async () => {
     const { MIGRATION_IDS } = await import('../database/runMigrations.js');
     assert.ok(MIGRATION_IDS.includes('069_directory_identity'));
     assert.ok(MIGRATION_IDS.indexOf('069_directory_identity') > MIGRATION_IDS.indexOf('068_lead_targets'));
-    assert.equal(MIGRATION_IDS[MIGRATION_IDS.length - 1], '069_directory_identity');
+    assert.equal(MIGRATION_IDS[MIGRATION_IDS.length - 1], '070_rls_advisory');
     const runner = read('server/database/runMigrations.ts');
     assert.ok(runner.includes('id !== "069_directory_identity"'), '069 excluded from adoption ids');
   });

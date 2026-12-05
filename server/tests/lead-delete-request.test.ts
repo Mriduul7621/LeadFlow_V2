@@ -389,7 +389,7 @@ describe('lead delete requests — server', () => {
     const i063 = MIGRATION_IDS.indexOf('063_users_add_employee');
     assert.ok(i060 !== -1 && i062 !== -1 && i063 !== -1, '060, 062 and 063 are all registered');
     assert.ok(i060 < i062 && i062 < i063, '062 sits between 060 and 063');
-    assert.equal(MIGRATION_IDS[MIGRATION_IDS.length - 1], '069_directory_identity', '069 is the migration tail');
+    assert.equal(MIGRATION_IDS[MIGRATION_IDS.length - 1], '070_rls_advisory', '070 is the migration tail');
     assert.ok(read('server/database/runMigrations.ts').includes('062_lead_delete_requests'), 'runner names migration 062');
   });
 
