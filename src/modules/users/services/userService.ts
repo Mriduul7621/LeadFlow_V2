@@ -56,6 +56,33 @@ async function extractErrorMessage(err: unknown, fallback: string): Promise<stri
   return err instanceof Error ? err.message : fallback;
 }
 
+/** One Employee Directory sync run (server/services/DirectorySyncService). */
+export interface DirectorySyncReport {
+  status: 'completed' | 'failed';
+  created: number;
+  updated: number;
+  deactivated: number;
+  skipped: number;
+  tempPasswordConfigured: boolean;
+  warnings: string[];
+  error?: string;
+}
+
+/** A recorded sync run row (directory_sync_runs). */
+export interface DirectorySyncRun {
+  id: string;
+  source: string;
+  status: string;
+  created_count: number;
+  updated_count: number;
+  deactivated_count: number;
+  skipped_count: number;
+  warnings: string[];
+  error_message: string | null;
+  started_at: string;
+  finished_at: string | null;
+}
+
 export const userService = {
   /** POST /api/auth/bootstrap-admin - secure first-admin creation (server guards it). */
   async bootstrapAdmin(payload: {
@@ -184,6 +211,24 @@ export const userService = {
       const cached = localDb.getUsers();
       return cached;
     }
+  },
+
+  /**
+   * POST /api/users/directory-sync — run one Employee Directory
+   * sheet sync (Mahadi 2026-12-06). Server-gated on
+   * `users.directory_sync` (ADMIN bypasses). Returns the run
+   * report; the roster cache is invalidated so the next read is
+   * fresh.
+   */
+  async runDirectorySync(): Promise<DirectorySyncReport> {
+    const report = await apiRequest<DirectorySyncReport>('/api/users/directory-sync', { method: 'POST' });
+    invalidateUsersReferenceCache();
+    return report;
+  },
+
+  /** GET /api/users/directory-sync/status — the latest sync run (or null). */
+  async getDirectorySyncStatus(): Promise<DirectorySyncRun | null> {
+    return apiRequest<DirectorySyncRun | null>('/api/users/directory-sync/status');
   },
 
   async getUserByEmail(email: string): Promise<User | null> {

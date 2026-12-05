@@ -37,6 +37,9 @@ import { metadataService } from '../../metadata/services/metadataService';
 import { formBuilderService } from '../../forms/services/formBuilderService';
 import { workflowService } from '../../workflow/services/workflowService';
 import { userService } from '../../users/services/userService';
+import { ApiError } from '../../shared/api/http';
+import { removeProfilePhoto, uploadProfilePhoto } from '../../shared/profilePhoto';
+import { UserAvatar } from '../../shared/components/UserAvatar';
 import { leadService } from '../../leads/services/leadService';
 import { databaseStatusService } from '../../../services/syncService';
 import { calendarService, type CalendarHoliday, type HolidayImportResult } from '../../calendar/services/calendarService';
@@ -744,6 +747,35 @@ export default function Settings({ variant = 'system' }: { variant?: SettingsVar
     if (!mg) { mg = { label: monthLabel, items: [] }; yg.months.push(mg); }
     mg.items.push(h);
   }
+
+  /**
+   * Unified profile photo (Mahadi, 2026-12-06): the picked image is
+   * downscaled to a ≤512px JPEG and uploaded to the shared photo
+   * store (LH Storage `<employee_id>/avatar.jpg`) via the LeadFlow
+   * backend, so the same photo shows in Agent Hub, Learning Hub and
+   * LeadFlow. When the store is not configured yet (503) the photo
+   * is kept as a local data URL — the previous behaviour — and the
+   * user is told plainly.
+   */
+  const handleProfilePhotoFile = async (file: File) => {
+    try {
+      const result = await uploadProfilePhoto(file);
+      setAvatarUrl(result.avatarUrl);
+      toast.success(
+        result.central
+          ? 'Profile photo updated — it now shows in every app'
+          : 'Photo saved on this device — the shared photo store is not configured yet'
+      );
+    } catch (err) {
+      toast.error(err instanceof ApiError || err instanceof Error ? err.message : 'Profile photo upload failed');
+    }
+  };
+
+  const handlePurgeProfilePhoto = async () => {
+    await removeProfilePhoto();
+    setAvatarUrl('');
+    toast.success('Avatar cleared. Defaulting to standard initial vector.');
+  };
 
   const handleUpdateName = async () => {
     if (!user || !newName.trim()) return;
@@ -1847,14 +1879,14 @@ export default function Settings({ variant = 'system' }: { variant?: SettingsVar
                       <label className="text-sm font-medium text-slate-600">Identity Avatar Profile</label>
                       
                       <div className="flex flex-col sm:flex-row items-center gap-8 p-6 bg-[#FBFAF8] rounded-sm border border-slate-100">
-                        {/* Avatar Preview */}
-                        <div className="w-20 h-20 rounded-sm bg-slate-900 flex items-center justify-center text-white text-2xl font-black border border-slate-800 shadow-md overflow-hidden shrink-0">
-                          {avatarUrl ? (
-                            <img src={avatarUrl} alt="Preview" className="w-full h-full object-cover" referrerPolicy="no-referrer" />
-                          ) : (
-                            newName.charAt(0) || 'U'
-                          )}
-                        </div>
+                        {/* Avatar Preview — unified photo (LH store) with initials fallback */}
+                        <UserAvatar
+                          name={newName || user?.name || 'U'}
+                          employeeId={user?.employeeId}
+                          avatarUrl={avatarUrl}
+                          className="w-20 h-20 rounded-sm bg-slate-900 flex items-center justify-center text-white text-2xl font-black border border-slate-800 shadow-md overflow-hidden shrink-0"
+                          imgClassName="w-full h-full object-cover"
+                        />
 
                         {/* Controls */}
                         <div className="flex-1 space-y-4 w-full text-left">
@@ -1878,14 +1910,11 @@ export default function Settings({ variant = 'system' }: { variant?: SettingsVar
                                       toast.error(`Asset limits exceeded: Maximum ${opsSettings.imageUploadMaxMb}MB allowed`);
                                       return;
                                     }
-                                    const reader = new FileReader();
-                                    reader.onload = () => {
-                                      if (typeof reader.result === 'string') {
-                                        setAvatarUrl(reader.result);
-                                        toast.success('Identity asset uploaded successfully');
-                                      }
-                                    };
-                                    reader.readAsDataURL(file);
+                                    // Unified photo (2026-12-06): downscale +
+                                    // upload to the shared LH store; falls
+                                    // back to a local data URL when the
+                                    // store is not configured yet.
+                                    void handleProfilePhotoFile(file);
                                   }
                                 }}
                               />
@@ -1894,10 +1923,7 @@ export default function Settings({ variant = 'system' }: { variant?: SettingsVar
                             {avatarUrl && (
                               <button 
                                 type="button"
-                                onClick={() => {
-                                  setAvatarUrl('');
-                                  toast.success('Avatar cleared. Defaulting to standard initial vector.');
-                                }}
+                                onClick={() => void handlePurgeProfilePhoto()}
                                 className="px-4 py-3 border border-red-200 hover:bg-red-50 text-red-600 text-[9px] font-black uppercase tracking-widest rounded-sm transition-all"
                               >
                                 Purge Avatar

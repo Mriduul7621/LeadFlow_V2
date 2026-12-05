@@ -6,6 +6,7 @@ import { useAuthStore } from '../../auth/store/authStore';
 import { Lead } from '../../shared/types';
 import { leadService } from '../../leads/services/leadService';
 import { toast } from 'sonner';
+import { UserAvatar } from '../../shared/components/UserAvatar';
 import { EnterprisePageHeader } from '../../workspace/components/EnterprisePrimitives';
 import { useEnterpriseDisplayRole } from '../../../layouts/enterpriseDisplayRole';
 import { AgentPerformance } from '../components/AgentPerformance';
@@ -41,16 +42,6 @@ import { money } from '../../workspace/utils/enterpriseData';
  * says so plainly. TL/Admin keep the Agent layout as-is; their
  * member breakdown lives on Team Members.
  */
-function initialsOf(name: string): string {
-  return String(name || '?')
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map(part => part[0])
-    .join('')
-    .toUpperCase() || '?';
-}
 
 export default function ExecutionIntelligence() {
   const { user } = useAuthStore();
@@ -206,7 +197,7 @@ export default function ExecutionIntelligence() {
                     className="ep-member-row"
                     aria-label={`Open ${group.tl.name}'s team`}
                   >
-                    <span className="ep-miniavatar" aria-hidden="true">{initialsOf(group.tl.name)}</span>
+                    <UserAvatar name={group.tl.name} employeeId={group.tl.employeeId} className="ep-miniavatar" />
                     <span className="ep-member-copy">
                       <strong>{group.tl.name}</strong>
                       <small>{group.kpis.assigned} leads • {group.kpis.converted} converted</small>

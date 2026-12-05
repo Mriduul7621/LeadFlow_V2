@@ -7,6 +7,10 @@ export const DEFAULT_ROLES: Array<{ code: string; name: string; level: number; d
     // CEO row at the moment the default access was applied — the role then
     // existed with no grants and 'Own' visibility (F3/F4 for one role).
     { code: "CEO", name: "Chief Executive Officer", level: 1, description: "Executive oversight across the organisation" },
+    // C_LEVEL (Mahadi, 2026-12-06): CEO-type designations needing a
+    // full-organisation data VIEW. Admin-granted only; the directory
+    // sync never derives it. Read scope only (EXECUTIVE grants).
+    { code: "C_LEVEL", name: "C Level", level: 1, description: "Executive oversight — full-organisation data view" },
     { code: "MANAGER", name: "Manager", level: 2, description: "Manages teams and team leads" },
     { code: "TEAM_LEAD", name: "Team Lead", level: 3, description: "Leads a team of employees" },
     { code: "EMPLOYEE", name: "Employee", level: 4, description: "Standard employee" },

@@ -13,6 +13,7 @@ import { useAuthStore } from '../../auth/store/authStore';
 import { useTranslation } from '../../shared/utils/translations';
 import { userService } from '../../users/services/userService';
 import { leadService } from '../../leads/services/leadService';
+import { UserAvatar } from '../../shared/components/UserAvatar';
 import { orgService } from '../services/orgService';
 import { User, Lead } from '../../shared/types';
 import { toast } from 'sonner';
@@ -84,12 +85,12 @@ export function OrganogramBoard(props: {
               className={cn('orgb-node', person.isCeo && 'orgb-node--ceo')}
               aria-label={`${person.name}, ${person.roleLabel}`}
             >
-              <span
+              <UserAvatar
+                name={person.name}
+                employeeId={person.employeeId}
+                avatarUrl={person.avatarUrl}
                 className={cn('orgb-av', person.isCeo ? 'orgb-av--blue' : 'orgb-av--olive')}
-                aria-hidden="true"
-              >
-                {person.initials}
-              </span>
+              />
               <span className="orgb-meta">
                 <span className="orgb-name">{person.name}</span>
                 <span
@@ -120,12 +121,12 @@ export function OrganogramBoard(props: {
                   className="orgb-bnode"
                   aria-label={`${person.name}, ${person.roleLabel}`}
                 >
-                  <span
+                  <UserAvatar
+                    name={person.name}
+                    employeeId={person.employeeId}
+                    avatarUrl={person.avatarUrl}
                     className={cn('orgb-av', person.hasReports ? 'orgb-av--blue' : 'orgb-av--grey')}
-                    aria-hidden="true"
-                  >
-                    {person.initials}
-                  </span>
+                  />
                   <span className="orgb-name">{person.name}</span>
                   <span
                     className={cn('orgb-role', person.hasReports ? 'orgb-role--blue' : 'orgb-role--grey')}
@@ -153,12 +154,12 @@ export function OrganogramBoard(props: {
                   className="orgb-fnode"
                   aria-label={`${person.name}, ${person.roleLabel}`}
                 >
-                  <span
+                  <UserAvatar
+                    name={person.name}
+                    employeeId={person.employeeId}
+                    avatarUrl={person.avatarUrl}
                     className={cn('orgb-av', person.hasReports ? 'orgb-av--blue' : 'orgb-av--grey')}
-                    aria-hidden="true"
-                  >
-                    {person.initials}
-                  </span>
+                  />
                   <span className="orgb-name">{person.name}</span>
                   <span
                     className={cn('orgb-role', person.hasReports ? 'orgb-role--blue' : 'orgb-role--grey')}

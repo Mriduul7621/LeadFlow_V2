@@ -79,6 +79,10 @@ const EXECUTIVE = [
  */
 export const DEFAULT_GRANTS: Record<string, string[]> = {
   CEO: EXECUTIVE,
+  // C_LEVEL (Mahadi 2026-12-06): CEO-type designations needing a
+  // full-organisation data VIEW. The EXECUTIVE set is read-only —
+  // org-wide visibility with no write widening.
+  C_LEVEL: EXECUTIVE,
   BH: EXECUTIVE,
   MANAGER: MANAGER,
   SM: MANAGER,
@@ -111,6 +115,7 @@ export const DEFAULT_GRANTS: Record<string, string[]> = {
  */
 export const DEFAULT_VISIBILITY: Record<string, string> = {
   CEO: 'Organization',
+  C_LEVEL: 'Organization',
   BH: 'Organization',
   MANAGER: 'FullTeam',
   SM: 'FullTeam',

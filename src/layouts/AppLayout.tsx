@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../modules/auth/store/authStore';
+import { applyHubEntryDom, isHubOwnedPath, readHubEntryClaims } from '../modules/auth/services/hubEntry';
 import { unregisterPush } from '../native/pushNotifications';
 import { SystemNotification, RolePermission } from '../modules/shared/types';
 import { cn } from '../lib/utils';
@@ -27,6 +28,7 @@ import {
 } from '../modules/shared/api/sessionCache';
 import { markShellStartupSettled, waitForShellStartup } from '../modules/shared/api/startupPriority';
 import { resolveFeatureRouteAccess } from './featureRouteAccess';
+import { UserAvatar } from '../modules/shared/components/UserAvatar';
 import { buildEnterpriseBottomNavTabs, buildEnterpriseNavGroups, enterpriseActivePath, enterpriseBottomNavActivePath, enterpriseLabelForPath } from './enterpriseNav';
 import EnterpriseBottomNav from './EnterpriseBottomNav';
 import { ENTERPRISE_ROLE_LABELS, type EnterpriseRole } from './enterpriseRole';
@@ -78,7 +80,17 @@ const ROLE_MENU_TTL_MS = 5 * 60 * 1000;
 const NOTIFICATION_REFRESH_MS = 60_000;
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
-  const { user, logout } = useAuthStore();
+  const { user, logout, token } = useAuthStore();
+  // Agent Hub entry (Phase 4): when the session was exchanged from
+  // the Hub, profile/settings/user-management belong to the Hub —
+  // hide them here and render in the Hub's theme (Addenda 1+3).
+  // Standalone entry is untouched.
+  const hubClaims = readHubEntryClaims(token);
+  const hubEntry = hubClaims.entry === 'hub';
+  useEffect(() => {
+    applyHubEntryDom(hubClaims);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [token]);
   const { canAccess, serverPermissionsSettled } = usePermissions();
   // Super-admin role preview (fix round, 2026-11-19): the role
   // chosen in the sidebar rolebox, or null for the caller's own
@@ -474,7 +486,11 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         canAccess,
         grantsSettled: serverPermissionsSettled,
         role: displayRole,
-      });
+      })
+        // Hub-entry mode: the Hub owns profile/settings/user
+        // management — those destinations leave the nav entirely.
+        .map(group => hubEntry ? { ...group, items: group.items.filter(item => !isHubOwnedPath(item.path)) } : group)
+        .filter(group => group.items.length > 0);
   const activePath = enterpriseActivePath(sidebarGroups, location.pathname);
   const crumbLabel = enterpriseLabelForPath(sidebarGroups, location.pathname);
   // Role Redesign Batch 1 (2026-12-05): the boards' mobile header
@@ -494,7 +510,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         canAccess,
         grantsSettled: serverPermissionsSettled,
         role: displayRole,
-      });
+      }).filter(tab => !hubEntry || !isHubOwnedPath(tab.path));
   const bottomNavActivePath = enterpriseBottomNavActivePath(bottomNavTabs, location.pathname);
 
   const handleLogout = () => {
@@ -599,32 +615,48 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
             entry, not a sidebar page. The ep-agent-profile class
             names are kept to avoid CSS churn. */}
           <div className="ep-agent-profile">
+            {hubEntry ? (
+              <span className="ep-agent-profile-who" title={user.name}>
+                <UserAvatar
+                  name={user.name}
+                  employeeId={user.employeeId}
+                  avatarUrl={user.avatarUrl}
+                  className="ep-avatar"
+                />
+                <span className="ep-agent-profile-copy">
+                  <strong>{user.name}</strong>
+                  <small>{user.employeeId || user.role}</small>
+                </span>
+              </span>
+            ) : (
             <Link
               to="/settings"
               className="ep-agent-profile-who"
               aria-label={`${user.name} · Profile`}
               title={user.name}
             >
-              <span className="ep-avatar" aria-hidden="true">
-                {user.avatarUrl ? (
-                  <img src={user.avatarUrl} alt="" className="w-full h-full object-cover rounded-full" referrerPolicy="no-referrer" />
-                ) : (
-                  user.name.split(' ').map(part => part[0]).join('').slice(0, 2).toUpperCase()
-                )}
-              </span>
+              <UserAvatar
+                name={user.name}
+                employeeId={user.employeeId}
+                avatarUrl={user.avatarUrl}
+                className="ep-avatar"
+              />
               <span className="ep-agent-profile-copy">
                 <strong>{user.name}</strong>
                 <small>{user.employeeId || user.role}</small>
               </span>
             </Link>
-            <Link
-              to="/settings"
-              className="ep-agent-profile-gear"
-              aria-label="Settings"
-              title="Settings"
-            >
-              <Settings className="h-[17px] w-[17px]" />
-            </Link>
+            )}
+            {!hubEntry && (
+              <Link
+                to="/settings"
+                className="ep-agent-profile-gear"
+                aria-label="Settings"
+                title="Settings"
+              >
+                <Settings className="h-[17px] w-[17px]" />
+              </Link>
+            )}
           </div>
       </aside>
       {isSidebarOpen && (
@@ -754,37 +786,39 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
               aria-controls="leadflow-sidebar"
               onClick={() => (isSidebarOpen ? closeSidebar() : openSidebar())}
             >
-              <span className="ep-avatar" aria-hidden="true">
-                {user.avatarUrl ? (
-                  <img src={user.avatarUrl} alt="" className="w-full h-full object-cover rounded-full" referrerPolicy="no-referrer" />
-                ) : (
-                  user.name.split(' ').map(part => part[0]).join('').slice(0, 2).toUpperCase()
-                )}
-              </span>
+              <UserAvatar
+                name={user.name}
+                employeeId={user.employeeId}
+                avatarUrl={user.avatarUrl}
+                className="ep-avatar"
+              />
             </button>
 
             <div className="flex items-center gap-1">
               {/* Profile chip — the sample's avatar + name + role, and
                   the chip itself leads to the Profile page
-                  (/settings). Sign-out stays in the menu beside it. */}
+                  (/settings). Sign-out stays in the menu beside it.
+                  Hub-entry mode: the chip is Hub-owned, so it leaves;
+                  the user menu (sign-out) stays. */}
+              {!hubEntry && (
               <Link
                 to="/settings"
                 className="ep-profile-chip"
                 aria-label={`${user.name} · Profile`}
                 title={user.name}
               >
-                <span className="ep-avatar" aria-hidden="true">
-                  {user.avatarUrl ? (
-                    <img src={user.avatarUrl} alt="" className="w-full h-full object-cover rounded-full" referrerPolicy="no-referrer" />
-                  ) : (
-                    user.name.split(' ').map(part => part[0]).join('').slice(0, 2).toUpperCase()
-                  )}
-                </span>
+                <UserAvatar
+                  name={user.name}
+                  employeeId={user.employeeId}
+                  avatarUrl={user.avatarUrl}
+                  className="ep-avatar"
+                />
                 <span className="ep-userlabel">
                   <span>{user.name}</span>
                   <small>{roleLoading ? '' : ENTERPRISE_ROLE_LABELS[displayRole]}</small>
                 </span>
               </Link>
+              )}
               <div className="relative group">
                 <button
                   onClick={() => setIsUserMenuOpen((open) => !open)}

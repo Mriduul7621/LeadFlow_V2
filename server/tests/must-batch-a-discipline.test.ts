@@ -289,8 +289,8 @@ describe('Must Batch A — migration 067 (stored rules)', () => {
 });
 
 describe('Must Batch A — migration registry', () => {
-  it('067 is the migration tail and is excluded from legacy adoption', () => {
-    assert.equal(MIGRATION_IDS[MIGRATION_IDS.length - 1], '068_lead_targets');
+  it('067 stays registered and is excluded from legacy adoption (069 is the tail)', () => {
+    assert.equal(MIGRATION_IDS[MIGRATION_IDS.length - 1], '069_directory_identity');
     const runner = read('server/database/runMigrations.ts');
     assert.ok(
       runner.includes('id !== "067_stage_rules_next_action"'),
