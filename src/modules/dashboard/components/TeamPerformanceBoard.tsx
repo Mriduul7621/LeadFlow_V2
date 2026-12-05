@@ -46,8 +46,15 @@ export function TeamPerformanceBoard(props: {
   people: TeamOverviewPerson[];
   leads: Lead[];
   loading: boolean;
+  /**
+   * Batch 4 (M10-3): the Manager board carries the same two
+   * summary tiles, but its per-person section is "Performance
+   * by team lead" (rendered by ExecutionIntelligence from the
+   * TL groups) — so the Manager renders tiles only.
+   */
+  showMemberRows?: boolean;
 }) {
-  const { people, leads, loading } = props;
+  const { people, leads, loading, showMemberRows = true } = props;
 
   const completions = useMemo(
     () => memberCompletions(people, leads),
@@ -107,6 +114,7 @@ export function TeamPerformanceBoard(props: {
       </div>
 
       {/* T10-10 (Batch 3): "Performance by member" rows. */}
+      {showMemberRows && (
       <div className="ep-card" style={{ marginBottom: 18 }}>
         <div className="ep-cardhead">
           <h3>Performance by member</h3>
@@ -135,6 +143,7 @@ export function TeamPerformanceBoard(props: {
           </div>
         )}
       </div>
+      )}
     </>
   );
 }

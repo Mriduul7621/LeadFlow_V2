@@ -114,10 +114,11 @@ interface RosterRowProps {
   /** Small text under the name (default: the employee ID). Group rows show the team size. */
   sub?: string;
   /**
-   * Board sub-line for phones (Batch 3, audit T8-5/T8-7):
-   * "{designation} • {N} assigned". Rendered only on the flat
-   * Team Lead roster; CSS swaps it in for the employee-ID line
-   * at ≤720px and collapses the row to avatar + name + %.
+   * Board sub-line for phones (Batch 3, audit T8-5/T8-7;
+   * extended to Manager rows in Batch 4, M8): "{designation} •
+   * {N} assigned" (group rows carry the subtree total). CSS
+   * swaps it in for the employee-ID line at ≤720px and
+   * collapses the row to avatar + name + %.
    */
   boardSub?: string;
   /** Accessible label override (group rows open a team, not a detail). */
@@ -648,8 +649,8 @@ export default function TeamOverview() {
                         followUpsDue={aggregate ? aggregate.followUpsDue : person.dueToday + person.overdue}
                         to={rowTo}
                         sub={aggregate ? `${person.employeeId} · ${aggregate.members.length} in team` : undefined}
-                        boardSub={!aggregate && !isDrillView
-                          ? `${person.designation || person.roleName || 'Team member'} • ${person.totalLeads} assigned`
+                        boardSub={!isAdminView
+                          ? `${person.designation || person.roleName || 'Team member'} • ${aggregate ? aggregate.totals.totalLeads : person.totalLeads} assigned`
                           : undefined}
                         ariaLabel={aggregate ? `Open ${person.name}'s team` : undefined}
                       />

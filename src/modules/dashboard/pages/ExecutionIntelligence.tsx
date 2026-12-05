@@ -41,6 +41,17 @@ import { money } from '../../workspace/utils/enterpriseData';
  * says so plainly. TL/Admin keep the Agent layout as-is; their
  * member breakdown lives on Team Members.
  */
+function initialsOf(name: string): string {
+  return String(name || '?')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map(part => part[0])
+    .join('')
+    .toUpperCase() || '?';
+}
+
 export default function ExecutionIntelligence() {
   const { user } = useAuthStore();
   const { role } = useEnterpriseDisplayRole();
@@ -110,6 +121,25 @@ export default function ExecutionIntelligence() {
     }));
   }, [role, scopedLeads, people, self]);
 
+  // M10-11 (Batch 4): the Manager board's "NCP by area" bars —
+  // collected NCP summed per lead area over the same scoped
+  // leads, best area first. Areas with no collected NCP (or no
+  // area recorded) never render a bar.
+  const ncpByArea = useMemo(() => {
+    if (role !== 'manager') return [];
+    const byArea = new Map<string, number>();
+    for (const lead of scopedLeads) {
+      const area = String(lead.area || '').trim();
+      const collected = Number(lead.collectedNCP || 0);
+      if (!area || !(collected > 0)) continue;
+      byArea.set(area, (byArea.get(area) || 0) + collected);
+    }
+    return [...byArea.entries()]
+      .map(([area, collected]) => ({ area, collected }))
+      .sort((a, b) => b.collected - a.collected || a.area.localeCompare(b.area))
+      .slice(0, 5);
+  }, [role, scopedLeads]);
+
   return (
     <div className="ep-page">
       {/* E12-1 (Batch 2): no BackButton — the board's My
@@ -131,12 +161,22 @@ export default function ExecutionIntelligence() {
 
       {/* Role Redesign Batch 3 (T10): the Team Lead board's
           tiles + Performance by member, above the shared
-          performance layout (board order). */}
+          performance layout (board order). Batch 4 (M10-3):
+          the Manager board carries the same two tiles; its
+          per-person section is the TL card below. */}
       {role === 'teamLead' && (
         <TeamPerformanceBoard
           people={roster}
           leads={scopedLeads}
           loading={loading || callerTeam.loading}
+        />
+      )}
+      {role === 'manager' && (
+        <TeamPerformanceBoard
+          people={roster}
+          leads={scopedLeads}
+          loading={loading || callerTeam.loading}
+          showMemberRows={false}
         />
       )}
 
@@ -150,7 +190,36 @@ export default function ExecutionIntelligence() {
               <div className="ep-muted">All time · all scoped leads · click a team lead to drill into their team</div>
             </div>
           </div>
-          <div className="ep-tablewrap">
+          {/* M10-10 (Batch 4): the board's rows on phones —
+              avatar, name, "{N} leads • {M} converted",
+              "{pct}% converted". Desktop keeps the table below
+              (Response + Collected Premium columns). */}
+          <div className="ep-tl-rows">
+            {tlGroups.length === 0 ? (
+              <p className="ep-empty">No team leads in scope yet</p>
+            ) : (
+              <div className="ep-member-list">
+                {tlGroups.map(group => (
+                  <Link
+                    key={group.tl.employeeId}
+                    to={`/team?node=${encodeURIComponent(group.tl.employeeId)}`}
+                    className="ep-member-row"
+                    aria-label={`Open ${group.tl.name}'s team`}
+                  >
+                    <span className="ep-miniavatar" aria-hidden="true">{initialsOf(group.tl.name)}</span>
+                    <span className="ep-member-copy">
+                      <strong>{group.tl.name}</strong>
+                      <small>{group.kpis.assigned} leads • {group.kpis.converted} converted</small>
+                    </span>
+                    <span className="ep-member-pct">
+                      {group.kpis.convertedRate}%<small>converted</small>
+                    </span>
+                  </Link>
+                ))}
+              </div>
+            )}
+          </div>
+          <div className="ep-tablewrap ep-tl-table">
             <table>
               <thead>
                 <tr>
@@ -184,6 +253,32 @@ export default function ExecutionIntelligence() {
                 )}
               </tbody>
             </table>
+          </div>
+        </div>
+      )}
+
+      {/* M10-11 (Batch 4): the board's "NCP by area" bars. */}
+      {role === 'manager' && ncpByArea.length > 0 && (
+        <div className="ep-card" style={{ marginTop: 18 }}>
+          <div className="ep-cardhead">
+            <h3>NCP by area</h3>
+          </div>
+          <div className="ep-ncpbar">
+            {ncpByArea.map((row, index) => (
+              <div key={row.area} className="ep-ncpbar-row">
+                <span className="ep-ncpbar-label">{row.area}</span>
+                <span className="ep-ncpbar-track">
+                  <span
+                    className="ep-ncpbar-fill"
+                    style={{
+                      width: `${Math.max(4, Math.round((row.collected / ncpByArea[0].collected) * 100))}%`,
+                      background: index === 0 ? '#978C21' : '#0359B3',
+                    }}
+                  />
+                </span>
+                <span className="ep-ncpbar-value">{money(row.collected)}</span>
+              </div>
+            ))}
           </div>
         </div>
       )}

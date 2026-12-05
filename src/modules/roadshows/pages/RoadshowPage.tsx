@@ -1,12 +1,11 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
-import { Check, ChevronDown, Clock3, MapPinned, Pencil, Plus, X } from 'lucide-react';
+import { Check, ChevronDown, Clock3, MapPinned, Pencil, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { usePermissions } from '../../shared/hooks/usePermissions';
 import { useAuthStore } from '../../auth/store/authStore';
 import { userService } from '../../users/services/userService';
 import type { User } from '../../shared/types';
 import { EnterprisePageHeader } from '../../workspace/components/EnterprisePrimitives';
-import BackButton from '../../shared/components/BackButton';
 import {
   roadshowService,
   type Roadshow,
@@ -15,8 +14,28 @@ import {
 } from '../services/roadshowService';
 import NoAccessYet from '../../shared/components/NoAccessYet';
 import { isForbiddenError } from '../../shared/api/forbidden';
+import { dhakaYmdParts } from '../../workspace/utils/enterpriseData';
 
-type TabKey = 'status' | 'add' | 'performance';
+/**
+ * RoadshowPage — Role Redesign Batch 4 (Manager board screen 11,
+ * audit M11). Board look, live behaviour:
+ *   - single list, no tab bar (M11-2): the add form opens from
+ *     the bottom "＋ Plan roadshow" button (M11-4); the old
+ *     Performance tab's stage breakdown lives in each executed
+ *     roadshow's expanded detail (M11-9), still report-gated.
+ *   - two stat tiles (M11-3) computed from the same list payload
+ *     (the list endpoint already carries totalLeads /
+ *     convertedLeads / stageBreakdown — no extra request).
+ *   - board status words on the pill (M11-5): Scheduled /
+ *     Completed / Rescheduled / Cancelled, with a pending
+ *     roadshow scheduled today (Dhaka) reading "Live now" —
+ *     display only; the stored workflow values are unchanged
+ *     and the Execute/Cancel actions keep their verbs (M11-8).
+ *   - inline card stats (M11-6/M11-7): "{N} leads so far" while
+ *     live, "Team of {N} assigned" while scheduled,
+ *     "{N} leads • {M} converted" once completed.
+ */
+
 interface RoadshowFormState {
   organization: string;
   location: string;
@@ -33,11 +52,13 @@ const EMPTY_FORM: RoadshowFormState = {
   status: 'pending',
 };
 
+// M11-5 (Batch 4): the board's status words. Display only — the
+// stored values stay pending/execute/reschedule/cancel.
 const STATUS_LABEL: Record<RoadshowStatus, string> = {
-  pending: 'Pending',
-  execute: 'Execute',
-  reschedule: 'Reschedule',
-  cancel: 'Cancel',
+  pending: 'Scheduled',
+  execute: 'Completed',
+  reschedule: 'Rescheduled',
+  cancel: 'Cancelled',
 };
 
 function dateInputValue(value: string): string {
@@ -66,6 +87,47 @@ function formatDate(value: string): string {
   }).format(date);
 }
 
+/** Board card date line pieces (M11): "Today • 4:00 PM" etc. */
+function dhakaDayLabel(value: string): string {
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return 'Date unavailable';
+  const { y, m, d } = dhakaYmdParts(date);
+  const today = dhakaYmdParts(new Date());
+  const diff = Math.round((Date.UTC(y, m - 1, d) - Date.UTC(today.y, today.m - 1, today.d)) / 86400000);
+  if (diff === 0) return 'Today';
+  if (diff === 1) return 'Tomorrow';
+  return new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Dhaka', day: 'numeric', month: 'short' }).format(date);
+}
+
+function dhakaTimeLabel(value: string): string {
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return '';
+  return new Intl.DateTimeFormat('en-US', {
+    timeZone: 'Asia/Dhaka',
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: true,
+  }).format(date);
+}
+
+function isScheduledToday(value: string): boolean {
+  return dhakaDayLabel(value) === 'Today';
+}
+
+/** The board's display status (M11-5). */
+function displayStatus(roadshow: Roadshow): { label: string; tone: string } {
+  if (roadshow.status === 'pending' && isScheduledToday(roadshow.scheduledAt)) {
+    return { label: 'Live now', tone: 'bg-emerald-50 text-emerald-800' };
+  }
+  const tone: Record<RoadshowStatus, string> = {
+    pending: 'bg-sky-50 text-sky-800',
+    execute: 'bg-stone-100 text-stone-600',
+    reschedule: 'bg-amber-50 text-amber-800',
+    cancel: 'bg-stone-100 text-stone-500',
+  };
+  return { label: STATUS_LABEL[roadshow.status], tone: tone[roadshow.status] };
+}
+
 function toInput(form: RoadshowFormState): RoadshowInput {
   return {
     organization: form.organization.trim(),
@@ -82,14 +144,24 @@ function dhakaLocalToIso(value: string): string {
   return new Date(Date.UTC(Number(year), Number(month) - 1, Number(day), Number(hour) - 6, Number(minute))).toISOString();
 }
 
-function StatusPill({ status }: { status: RoadshowStatus }) {
-  const tone: Record<RoadshowStatus, string> = {
-    pending: 'bg-amber-50 text-amber-800',
-    execute: 'bg-emerald-50 text-emerald-800',
-    reschedule: 'bg-sky-50 text-sky-800',
-    cancel: 'bg-stone-100 text-stone-600',
-  };
-  return <span className={`inline-flex rounded-full px-2.5 py-1 text-[11px] font-semibold ${tone[status]}`}>{STATUS_LABEL[status]}</span>;
+function StatusPill({ roadshow }: { roadshow: Roadshow }) {
+  const { label, tone } = displayStatus(roadshow);
+  return <span className={`inline-flex rounded-full px-2.5 py-1 text-[11px] font-semibold ${tone}`}>{label}</span>;
+}
+
+/** The board's inline card stat line (M11-6/M11-7). */
+function cardStatLine(roadshow: Roadshow): string | null {
+  if (roadshow.status === 'execute') {
+    return `${roadshow.totalLeads} leads • ${roadshow.convertedLeads} converted`;
+  }
+  if (roadshow.status === 'pending' && isScheduledToday(roadshow.scheduledAt)) {
+    return `${roadshow.totalLeads} leads so far`;
+  }
+  if (roadshow.status === 'pending' || roadshow.status === 'reschedule') {
+    const n = roadshow.assignedUsers.length;
+    return `Team of ${n} assigned`;
+  }
+  return null;
 }
 
 export default function RoadshowPage() {
@@ -102,17 +174,14 @@ export default function RoadshowPage() {
   const canReport = canAccess('roadshow_follow_up', 'report');
   const isAdmin = userRoleNormalized === 'ADMIN' || userRoleNormalized === 'SUPERADMIN';
 
-  const [activeTab, setActiveTab] = useState<TabKey>('status');
   const [roadshows, setRoadshows] = useState<Roadshow[]>([]);
-  const [performance, setPerformance] = useState<Roadshow[]>([]);
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
-  const [performanceLoading, setPerformanceLoading] = useState(false);
-  const [performanceError, setPerformanceError] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   // F3: a 403 from /api/roadshows is a missing grant, not a failed fetch.
   const [forbidden, setForbidden] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingCreatorId, setEditingCreatorId] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -122,6 +191,34 @@ export default function RoadshowPage() {
     () => users.filter(person => person.status === 'Active' || person.employmentStatus === 'Active'),
     [users],
   );
+
+  // M11-3 (Batch 4): the board's two stat tiles, from the list
+  // payload itself. "This month" is the Dhaka calendar month of
+  // the schedule; done = executed, upcoming = scheduled or
+  // rescheduled (cancelled counted in the total and named when
+  // present, so the figures always add up).
+  const stats = useMemo(() => {
+    const now = dhakaYmdParts(new Date());
+    let monthTotal = 0;
+    let done = 0;
+    let upcoming = 0;
+    let cancelled = 0;
+    let captured = 0;
+    let converted = 0;
+    for (const roadshow of roadshows) {
+      captured += roadshow.totalLeads;
+      converted += roadshow.convertedLeads;
+      const at = new Date(roadshow.scheduledAt);
+      if (!Number.isFinite(at.getTime())) continue;
+      const parts = dhakaYmdParts(at);
+      if (parts.y !== now.y || parts.m !== now.m) continue;
+      monthTotal += 1;
+      if (roadshow.status === 'execute') done += 1;
+      else if (roadshow.status === 'cancel') cancelled += 1;
+      else upcoming += 1;
+    }
+    return { monthTotal, done, upcoming, cancelled, captured, converted };
+  }, [roadshows]);
 
   const loadRoadshows = useCallback(async () => {
     setLoading(true);
@@ -141,18 +238,6 @@ export default function RoadshowPage() {
     }
   }, []);
 
-  const loadPerformance = useCallback(async () => {
-    setPerformanceLoading(true);
-    setPerformanceError(null);
-    try {
-      setPerformance(await roadshowService.performance());
-    } catch (error) {
-      setPerformanceError(error instanceof Error ? error.message : 'Roadshow performance could not be loaded.');
-    } finally {
-      setPerformanceLoading(false);
-    }
-  }, []);
-
   useEffect(() => { void loadRoadshows(); }, [loadRoadshows]);
 
   useEffect(() => {
@@ -162,14 +247,11 @@ export default function RoadshowPage() {
       .catch(error => toast.error(error instanceof Error ? error.message : 'Assignee list could not be loaded.'));
   }, [canCreate, canEdit]);
 
-  useEffect(() => {
-    if (activeTab === 'performance' && canReport) void loadPerformance();
-  }, [activeTab, canReport, loadPerformance]);
-
   const resetForm = () => {
     setEditingId(null);
     setEditingCreatorId(null);
     setForm(EMPTY_FORM);
+    setShowForm(false);
   };
 
   const beginEdit = (roadshow: Roadshow) => {
@@ -177,6 +259,7 @@ export default function RoadshowPage() {
     setSelectedId(roadshow.id);
     setEditingId(roadshow.id);
     setEditingCreatorId(roadshow.createdBy);
+    setShowForm(true);
     setForm({
       organization: roadshow.organization,
       location: roadshow.location,
@@ -215,15 +298,12 @@ export default function RoadshowPage() {
       if (editingId) {
         await roadshowService.update(editingId, { ...input, status: form.status });
         toast.success(form.status === 'execute' ? 'Roadshow executed. Its source code is now active.' : 'Roadshow updated.');
-        setActiveTab('status');
       } else {
         await roadshowService.create(input);
         toast.success('Roadshow added.');
-        setActiveTab('status');
       }
       resetForm();
       await loadRoadshows();
-      if (activeTab === 'performance') await loadPerformance();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Roadshow could not be saved.');
     } finally {
@@ -245,7 +325,6 @@ export default function RoadshowPage() {
       await roadshowService.update(roadshow.id, { status });
       toast.success(status === 'execute' ? 'Roadshow executed. Its source code is now active.' : `Roadshow marked ${STATUS_LABEL[status].toLowerCase()}.`);
       await loadRoadshows();
-      if (activeTab === 'performance') await loadPerformance();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Roadshow status could not be updated.');
     }
@@ -262,35 +341,41 @@ export default function RoadshowPage() {
     );
   }
 
+  const formOpen = showForm || Boolean(editingId);
+
   return (
     <div className="ep-page" style={{ maxWidth: 1024 }}>
-      <BackButton fallback="/" />
+      {/* M11-1 (Batch 4): no BackButton — the board's Roadshow
+          screen is top-level; navigation runs through the shell. */}
       <EnterprisePageHeader path="/roadshows" />
 
-      <nav className="flex gap-2 overflow-x-auto border-b border-stone-200" aria-label="Roadshow sections">
-        <button type="button" onClick={() => { setActiveTab('status'); resetForm(); }} className={`min-h-11 shrink-0 border-b-2 px-3 text-sm font-semibold ${activeTab === 'status' ? 'border-[#978C21] text-[#756c1b]' : 'border-transparent text-stone-500'}`}>
-          Roadshow Status
-        </button>
-        {canCreate && (
-          <button type="button" onClick={() => { setActiveTab('add'); resetForm(); }} className={`inline-flex min-h-11 shrink-0 items-center gap-1.5 border-b-2 px-3 text-sm font-semibold ${activeTab === 'add' ? 'border-[#978C21] text-[#756c1b]' : 'border-transparent text-stone-500'}`}>
-            <Plus className="h-4 w-4" /> Add Roadshow
-          </button>
-        )}
-        {canReport && (
-          <button type="button" onClick={() => { setActiveTab('performance'); resetForm(); }} className={`min-h-11 shrink-0 border-b-2 px-3 text-sm font-semibold ${activeTab === 'performance' ? 'border-[#978C21] text-[#756c1b]' : 'border-transparent text-stone-500'}`}>
-            Performance
-          </button>
-        )}
-      </nav>
+      {/* M11-3 (Batch 4): the board's stat tiles. */}
+      {!loading && !forbidden && !loadError && (
+        <div className="ep-stat-tiles ep-stat-tiles--two" style={{ marginBottom: 18 }}>
+          <div className="ep-stat-tile">
+            <div className="ep-stat-value">{stats.monthTotal}</div>
+            <div className="ep-stat-label">This month</div>
+            <div className="ep-stat-sub">
+              {stats.done} done • {stats.upcoming} upcoming
+              {stats.cancelled > 0 ? ` • ${stats.cancelled} cancelled` : ''}
+            </div>
+          </div>
+          <div className="ep-stat-tile">
+            <div className="ep-stat-value">{stats.captured}</div>
+            <div className="ep-stat-label">Leads captured</div>
+            <div className="ep-stat-sub">{stats.converted} converted so far</div>
+          </div>
+        </div>
+      )}
 
-      {(activeTab === 'add' || editingId) && (
+      {formOpen && (
         <form onSubmit={submit} className="ep-card space-y-5" style={{ marginBottom: 18 }}>
           <div className="ep-cardhead">
             <div>
-              <h3>{editingId ? 'Update Roadshow' : 'Add Roadshow'}</h3>
+              <h3>{editingId ? 'Update Roadshow' : 'Plan Roadshow'}</h3>
               <div className="ep-muted">Enter the host organization, venue, schedule and assigned team.</div>
             </div>
-            {editingId && <button type="button" onClick={resetForm} className="ep-btn" aria-label="Close edit form"><X className="h-4 w-4" /></button>}
+            <button type="button" onClick={resetForm} className="ep-btn" aria-label="Close roadshow form"><X className="h-4 w-4" /></button>
           </div>
           <div className="grid gap-4 md:grid-cols-2">
             <label className="space-y-1.5 text-xs font-medium text-stone-600">
@@ -355,7 +440,7 @@ export default function RoadshowPage() {
         </form>
       )}
 
-      {activeTab === 'status' && !editingId && (
+      {!editingId && (
         <section className="space-y-3">
           {forbidden ? (
             <NoAccessYet module="Roadshow Follow-up" hint="Roadshows are a separate grant from the leads module." />
@@ -373,106 +458,97 @@ export default function RoadshowPage() {
               <p className="mt-3 text-sm font-semibold text-stone-700">No Roadshows added</p>
               <p className="mt-1 text-xs text-stone-500">Roadshows created for your team will appear here.</p>
             </div>
-          ) : roadshows.map(roadshow => {
-            const isSelected = selectedId === roadshow.id;
-            const locked = roadshow.status === 'execute' || roadshow.status === 'cancel';
-            const canManage = canEdit && (!locked || isAdmin);
-            return (
-              <article key={roadshow.id} className="ep-card" style={{ padding: 0, overflow: 'hidden' }}>
-                <button type="button" onClick={() => setSelectedId(isSelected ? null : roadshow.id)} aria-expanded={isSelected} className="flex min-h-[76px] w-full items-center gap-3 px-4 py-3 text-left sm:px-5">
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#978C21]/10 text-[#756c1b]"><MapPinned className="h-[18px] w-[18px]" /></span>
-                  <span className="min-w-0 flex-1">
-                    <span className="flex flex-wrap items-center gap-2">
-                      <span className="truncate text-sm font-semibold text-stone-800">{roadshow.organization}</span>
-                      <StatusPill status={roadshow.status} />
-                    </span>
-                    <span className="mt-1 block truncate text-xs text-stone-500">{roadshow.location} · {formatDate(roadshow.scheduledAt)}</span>
-                  </span>
-                  <span className="hidden shrink-0 text-right sm:block">
-                    <span className="block text-sm font-semibold text-stone-700">{roadshow.totalLeads} leads</span>
-                    {roadshow.sourceCode && <span className="block text-[11px] font-medium text-[#756c1b]">{roadshow.sourceCode}</span>}
-                  </span>
-                  <ChevronDown className={`h-4 w-4 shrink-0 text-stone-400 transition-transform ${isSelected ? 'rotate-180' : ''}`} />
-                </button>
-                {isSelected && (
-                  <div className="space-y-4 border-t border-stone-100 px-4 py-4 sm:px-5">
-                    <div className="grid gap-3 text-sm sm:grid-cols-2">
-                      <p><span className="text-xs text-stone-500">Organization</span><span className="mt-0.5 block font-medium text-stone-800">{roadshow.organization}</span></p>
-                      <p><span className="text-xs text-stone-500">Location</span><span className="mt-0.5 block font-medium text-stone-800">{roadshow.location}</span></p>
-                      <p><span className="text-xs text-stone-500">Date & time</span><span className="mt-0.5 flex items-center gap-1.5 font-medium text-stone-800"><Clock3 className="h-3.5 w-3.5 text-stone-400" />{formatDate(roadshow.scheduledAt)}</span></p>
-                      <p><span className="text-xs text-stone-500">Assigned team</span><span className="mt-0.5 block font-medium text-stone-800">{roadshow.assignedUsers.map(person => person.name).join(', ') || 'No assignees'}</span></p>
-                    </div>
-                    {roadshow.sourceCode && (
-                      <div className="rounded-md bg-emerald-50 px-3 py-2 text-sm text-emerald-900">
-                        Lead source code <strong>{roadshow.sourceCode}</strong> · {roadshow.totalLeads} collected · {roadshow.convertedLeads} converted
+          ) : (
+            <>
+              {/* M11-10 (Batch 4): the board's list heading. */}
+              <h3 className="ep-section-title">All roadshows</h3>
+              {roadshows.map(roadshow => {
+                const isSelected = selectedId === roadshow.id;
+                const locked = roadshow.status === 'execute' || roadshow.status === 'cancel';
+                const canManage = canEdit && (!locked || isAdmin);
+                const statLine = cardStatLine(roadshow);
+                return (
+                  <article key={roadshow.id} className="ep-card" style={{ padding: 0, overflow: 'hidden' }}>
+                    <button type="button" onClick={() => setSelectedId(isSelected ? null : roadshow.id)} aria-expanded={isSelected} className="flex min-h-[76px] w-full items-center gap-3 px-4 py-3 text-left sm:px-5">
+                      <span className="min-w-0 flex-1">
+                        <span className="flex flex-wrap items-center gap-2">
+                          <span className="truncate text-sm font-semibold text-stone-800">{roadshow.organization}</span>
+                          <StatusPill roadshow={roadshow} />
+                        </span>
+                        <span className="mt-1 block truncate text-xs text-stone-500">
+                          {roadshow.status === 'execute'
+                            ? `${dhakaDayLabel(roadshow.scheduledAt)} • Completed`
+                            : `${dhakaDayLabel(roadshow.scheduledAt)} • ${dhakaTimeLabel(roadshow.scheduledAt)} • ${roadshow.location}`}
+                        </span>
+                        {statLine && (
+                          <span className="mt-0.5 block text-xs font-semibold text-stone-700">{statLine}</span>
+                        )}
+                      </span>
+                      <ChevronDown className={`h-4 w-4 shrink-0 text-stone-400 transition-transform ${isSelected ? 'rotate-180' : ''}`} />
+                    </button>
+                    {isSelected && (
+                      <div className="space-y-4 border-t border-stone-100 px-4 py-4 sm:px-5">
+                        <div className="grid gap-3 text-sm sm:grid-cols-2">
+                          <p><span className="text-xs text-stone-500">Organization</span><span className="mt-0.5 block font-medium text-stone-800">{roadshow.organization}</span></p>
+                          <p><span className="text-xs text-stone-500">Location</span><span className="mt-0.5 block font-medium text-stone-800">{roadshow.location}</span></p>
+                          <p><span className="text-xs text-stone-500">Date & time</span><span className="mt-0.5 flex items-center gap-1.5 font-medium text-stone-800"><Clock3 className="h-3.5 w-3.5 text-stone-400" />{formatDate(roadshow.scheduledAt)}</span></p>
+                          <p><span className="text-xs text-stone-500">Assigned team</span><span className="mt-0.5 block font-medium text-stone-800">{roadshow.assignedUsers.map(person => person.name).join(', ') || 'No assignees'}</span></p>
+                        </div>
+                        {roadshow.sourceCode && (
+                          <div className="rounded-md bg-emerald-50 px-3 py-2 text-sm text-emerald-900">
+                            Lead source code <strong>{roadshow.sourceCode}</strong> · {roadshow.totalLeads} collected · {roadshow.convertedLeads} converted
+                          </div>
+                        )}
+                        {/* M11-9 (Batch 4): the old Performance tab's
+                            stage breakdown, rehoused in the detail —
+                            still gated on the report permission. */}
+                        {canReport && roadshow.stageBreakdown.length > 0 && (
+                          <div className="flex flex-wrap gap-2">
+                            {roadshow.stageBreakdown.map(stage => (
+                              <span key={stage.status} className="ep-pill">{stage.status || 'Unassigned'} · {stage.count}</span>
+                            ))}
+                          </div>
+                        )}
+                        <div className="flex flex-wrap items-center gap-2">
+                          {canManage && (
+                            <button type="button" onClick={() => beginEdit(roadshow)} className="ep-btn">
+                              <Pencil className="h-3.5 w-3.5" /> Edit
+                            </button>
+                          )}
+                          {roadshow.status !== 'execute' && roadshow.status !== 'cancel' && canEdit && (
+                            <button type="button" onClick={() => void changeStatus(roadshow, 'execute')} className="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-emerald-700 px-4 text-sm font-semibold text-white hover:bg-emerald-800">
+                              <Check className="h-4 w-4" /> Execute
+                            </button>
+                          )}
+                          {roadshow.status !== 'execute' && roadshow.status !== 'cancel' && canCancel && (
+                            <button type="button" onClick={() => void changeStatus(roadshow, 'cancel')} className="ep-btn">
+                              <X className="h-4 w-4" /> Cancel
+                            </button>
+                          )}
+                          {roadshow.status === 'execute' && !isAdmin && <span className="text-xs text-stone-500">Executed roadshows are locked.</span>}
+                        </div>
                       </div>
                     )}
-                    <div className="flex flex-wrap items-center gap-2">
-                      {canManage && (
-                        <button type="button" onClick={() => beginEdit(roadshow)} className="ep-btn">
-                          <Pencil className="h-3.5 w-3.5" /> Edit
-                        </button>
-                      )}
-                      {roadshow.status !== 'execute' && roadshow.status !== 'cancel' && canEdit && (
-                        <button type="button" onClick={() => void changeStatus(roadshow, 'execute')} className="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-emerald-700 px-4 text-sm font-semibold text-white hover:bg-emerald-800">
-                          <Check className="h-4 w-4" /> Execute
-                        </button>
-                      )}
-                      {roadshow.status !== 'execute' && roadshow.status !== 'cancel' && canCancel && (
-                        <button type="button" onClick={() => void changeStatus(roadshow, 'cancel')} className="ep-btn">
-                          <X className="h-4 w-4" /> Cancel
-                        </button>
-                      )}
-                      {roadshow.status === 'execute' && !isAdmin && <span className="text-xs text-stone-500">Executed roadshows are locked.</span>}
-                    </div>
-                  </div>
-                )}
-              </article>
-            );
-          })}
+                  </article>
+                );
+              })}
+            </>
+          )}
         </section>
       )}
 
-      {activeTab === 'performance' && canReport && !editingId && (
-        <section className="space-y-4">
-          <div className="ep-card">
-            <div className="ep-cardhead" style={{ marginBottom: 0 }}>
-              <div>
-                <h3>Roadshow performance</h3>
-                <div className="ep-muted">Lead counts are calculated from active leads carrying each executed roadshow source code.</div>
-              </div>
-            </div>
-          </div>
-          {performanceLoading ? (
-            <div className="ep-card"><p className="ep-empty" style={{ textAlign: 'center' }}>Loading performance…</p></div>
-          ) : performanceError ? (
-            <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
-              <span>{performanceError}</span>
-              <button type="button" onClick={() => void loadPerformance()} className="font-semibold underline underline-offset-2">Retry</button>
-            </div>
-          ) : performance.length === 0 ? (
-            <div className="ep-card"><p className="ep-empty" style={{ textAlign: 'center' }}>No executed Roadshows have performance data yet.</p></div>
-          ) : performance.map(roadshow => (
-            <article key={roadshow.id} className="ep-card">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <h3 className="text-sm font-semibold text-stone-800">{roadshow.organization}</h3>
-                  <p className="mt-1 text-xs text-stone-500">{roadshow.location} · {formatDate(roadshow.scheduledAt)}</p>
-                  <p className="mt-1 text-xs font-semibold text-[#756c1b]">{roadshow.sourceCode}</p>
-                </div>
-                <div className="flex gap-6 text-right">
-                  <p><strong className="block text-lg text-stone-800">{roadshow.totalLeads}</strong><span className="text-[11px] text-stone-500">Collected</span></p>
-                  <p><strong className="block text-lg text-emerald-800">{roadshow.convertedLeads}</strong><span className="text-[11px] text-stone-500">Converted</span></p>
-                </div>
-              </div>
-              <div className="mt-4 flex flex-wrap gap-2">
-                {roadshow.stageBreakdown.map(stage => (
-                  <span key={stage.status} className="ep-pill">{stage.status || 'Unassigned'} · {stage.count}</span>
-                ))}
-              </div>
-            </article>
-          ))}
-        </section>
+      {/* M11-4 (Batch 4): the board's bottom "＋ Plan roadshow"
+          button opens the add form (the old Add tab). */}
+      {canCreate && !formOpen && (
+        <div className="ep-board-actions">
+          <button
+            type="button"
+            className="ep-board-btn ep-board-btn--olive"
+            onClick={() => { resetForm(); setShowForm(true); }}
+          >
+            ＋ Plan roadshow
+          </button>
+        </div>
       )}
     </div>
   );

@@ -43,7 +43,11 @@ describe('Team Performance — every role renders the performance layout on scop
     assert.ok(analytics.includes('title={title}'), 'the export title follows the role');
     assert.ok(analytics.includes('scopeNote={scopeNote}'), 'the scope line follows the role');
     // The Analytics layout is GONE — no chart/popup/table code survives.
-    for (const gone of ['<AreaChart', '<PieChart', '<BarChart', 'ncpByArea', 'stageBreakdown', 'trendPoints', 'setActivePopup', 'handleExportTeamStats']) {
+    // (Batch 4, M10-11: 'ncpByArea' left this list — the Manager
+    // board's "NCP by area" bars are an honest grouping of the
+    // scoped leads' collectedNCP by lead.area, not the old
+    // layout's hardcoded area table, whose demo names stay banned.)
+    for (const gone of ['<AreaChart', '<PieChart', '<BarChart', 'stageBreakdown', 'trendPoints', 'setActivePopup', 'handleExportTeamStats', 'Gulshan', 'Banani', 'Dhanmondi']) {
       assert.ok(!analytics.includes(gone), `${gone} is gone with the Analytics layout`);
     }
   });

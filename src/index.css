@@ -2608,10 +2608,11 @@ a.ep-atrisk-row:hover strong { color: var(--ep-deep); }
   .ep-roster-role { font-size: 11px; }
   .ep-roster-num { text-align: left; font-size: 11px; }
   .ep-roster-row .ep-pill { justify-self: start; }
-  /* Board roster rows (Batch 3, audit T8-5/T8-7): on phones the
-     flat Team Lead roster collapses to the board's simple row —
-     avatar + name + "{designation} • {N} assigned" + the
-     follow-up % on the right. Desktop keeps the 6-column row. */
+  /* Board roster rows (Batch 3, audit T8-5/T8-7; Manager rows
+     joined in Batch 4, M8): on phones the roster collapses to
+     the board's simple row — avatar + name + "{designation} •
+     {N} assigned" + the follow-up % on the right. Desktop
+     keeps the 6-column row. */
   .ep-roster-row--board { grid-template-columns: 1fr auto; }
   .ep-roster-row--board .ep-roster-member { grid-column: auto; }
   .ep-roster-row--board .ep-roster-sub { display: none; }
@@ -2805,6 +2806,14 @@ a.ep-atrisk-row:hover strong { color: var(--ep-deep); }
 }
 .ep-stat-tile .ep-stat-value { font-size: 20px; font-weight: 800; line-height: 1.1; color: var(--ep-ink, #3C3C3C); }
 .ep-stat-tile .ep-stat-label { font-size: 11px; color: var(--ep-muted, #78716C); margin-top: 3px; }
+/* Tile sub-line (Batch 4, audit M11-3): the board's roadshow
+   tiles carry a small line under the label ("2 done • 2
+   upcoming", "10 converted so far"). */
+.ep-stat-tile .ep-stat-sub { font-size: 11px; color: var(--ep-muted, #78716C); margin-top: 2px; }
+
+/* Board section heading (Batch 4, audit M11-10): "All
+   roadshows" above the list. */
+.ep-section-title { font-size: 14px; font-weight: 700; color: var(--ep-ink, #3C3C3C); margin: 2px 0 0; }
 
 /* Sales Pipeline stage bars (board screen 9): label, thin track,
    count + percent. Fill colour comes from getLeadStatusHex. */
@@ -2817,6 +2826,24 @@ a.ep-atrisk-row:hover strong { color: var(--ep-deep); }
 .ep-stagebar-value strong { color: var(--ep-ink, #3C3C3C); }
 .ep-pipeline-summary { font-size: 13px; color: var(--ep-muted, #78716C); margin: 0 0 14px; }
 .ep-pipeline-summary strong { color: var(--ep-ink, #3C3C3C); font-size: 15px; }
+
+/* Performance by team lead (Batch 4, audit M10-10): the board's
+   rows on phones, the full table (Response + Collected Premium)
+   on desktop — one visible at a time, same data. */
+.ep-tl-rows { display: none; }
+@media (max-width: 720px) {
+  .ep-tl-rows { display: block; }
+  .ep-tl-table { display: none; }
+}
+
+/* NCP by area bars (Batch 4, audit M10-11): area, bar, collected
+   NCP — the board's two-bar look (leader olive, rest blue). */
+.ep-ncpbar { display: flex; flex-direction: column; gap: 11px; }
+.ep-ncpbar-row { display: grid; grid-template-columns: 110px 1fr 92px; align-items: center; gap: 10px; }
+.ep-ncpbar-label { font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ep-ncpbar-track { height: 8px; border-radius: 4px; background: #EFEDE8; overflow: hidden; }
+.ep-ncpbar-fill { display: block; height: 100%; border-radius: 4px; min-width: 0; }
+.ep-ncpbar-value { font-size: 11px; font-weight: 700; color: var(--ep-ink, #3C3C3C); text-align: right; white-space: nowrap; }
 
 /* Bottleneck card (board screen 9): warm tint, plain words. */
 .ep-bottleneck {
