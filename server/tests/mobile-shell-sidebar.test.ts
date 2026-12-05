@@ -108,7 +108,9 @@ describe('Mobile shell — left sidebar drawer', () => {
       // and TeamUserManagement (T12-2) left this list the same
       // way — their board screens are top-level with no back
       // control.
-      'src/modules/roadshows/pages/RoadshowPage.tsx',
+      // Role Redesign Batch 4 (2026-12-05): RoadshowPage (M11-1)
+      // left this list the same way — the Manager board's
+      // Roadshow screen is top-level with no back control.
       'src/modules/auth/pages/TaskCalendar.tsx',
       // Team Lead / Manager / Admin workspace (2026-11-20): the
       // rebuilt Team Members page and the two new pages.

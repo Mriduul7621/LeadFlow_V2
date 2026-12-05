@@ -73,10 +73,11 @@ const getPriorityTone = (priority: string): string => {
 };
 
 /**
- * Manager TL-group cards (2026-11-20, Mahadi: the Manager FIRST
- * sees data grouped by Team Lead). One card per TL: their member
- * count, lead count, open/converted split. Clicking drills to
- * that TL's member-wise data (?tl=).
+ * Manager TL-group rows (2026-11-20, Mahadi: the Manager FIRST
+ * sees data grouped by Team Lead; board rows since Role
+ * Redesign Batch 4, audit M4-12). One row per TL: avatar, name,
+ * member count, lead count, open/converted split. Clicking
+ * drills to that TL's member-wise data (?tl=).
  */
 function ManagerTlGroups(props: { groups: TlLeadGroup[]; people: TeamOverviewPerson[] }) {
   const { groups, people } = props;
@@ -84,26 +85,34 @@ function ManagerTlGroups(props: { groups: TlLeadGroup[]; people: TeamOverviewPer
     return <p className="ep-empty">No team leads in scope yet.</p>;
   }
   return (
-    <div className="ep-grid">
-      {groups.map(group => {
-        const memberCount = 1 + downlineOf(people, group.tl.employeeId).length;
-        const open = group.leads.filter(l => !isTerminalStatus(l.currentStatus)).length;
-        const converted = group.leads.filter(l => l.currentStatus === 'Converted').length;
-        return (
-          <Link
-            key={group.tl.employeeId}
-            to={`/leads?tl=${encodeURIComponent(group.tl.employeeId)}`}
-            className="ep-card ep-kpi-link"
-            aria-label={`Open ${group.tl.name}'s team leads`}
-          >
-            <div className="ep-metric-label">{group.tl.name}</div>
-            <div className="ep-metric">{group.leads.length}</div>
-            <div className="ep-trend">
-              {memberCount} member{memberCount === 1 ? '' : 's'} · {open} open · {converted} converted
-            </div>
-          </Link>
-        );
-      })}
+    <div className="ep-card">
+      <div className="ep-member-list">
+        {groups.map(group => {
+          const memberCount = 1 + downlineOf(people, group.tl.employeeId).length;
+          const open = group.leads.filter(l => !isTerminalStatus(l.currentStatus)).length;
+          const converted = group.leads.filter(l => l.currentStatus === 'Converted').length;
+          return (
+            <Link
+              key={group.tl.employeeId}
+              to={`/leads?tl=${encodeURIComponent(group.tl.employeeId)}`}
+              className="ep-member-row"
+              aria-label={`Open ${group.tl.name}'s team leads`}
+            >
+              <span className="ep-miniavatar" aria-hidden="true">
+                {String(group.tl.name || '?').trim().split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0]).join('').toUpperCase() || '?'}
+              </span>
+              <span className="ep-member-copy">
+                <strong>{group.tl.name}</strong>
+                <small>
+                  {group.tl.designation || group.tl.roleName || 'Team Lead'}
+                  {` · ${memberCount} member${memberCount === 1 ? '' : 's'} · ${group.leads.length} lead${group.leads.length === 1 ? '' : 's'} · ${open} open · ${converted} converted`}
+                </small>
+              </span>
+              <span className="ep-member-pct">→</span>
+            </Link>
+          );
+        })}
+      </div>
     </div>
   );
 }

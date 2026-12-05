@@ -499,7 +499,13 @@ describe('Agent workspace — source guards (no demo data, real vocabulary)', ()
     assert.ok(page.includes('<AgentPerformance'));
     assert.ok(!page.includes('stageBreakdown'), 'the Analytics layout is gone');
     assert.ok(!page.includes('trendPoints'), 'the Analytics layout is gone');
-    assert.ok(!page.includes('ncpByArea'), 'the Analytics layout is gone');
+    // Batch 4 (M10-11): the Manager board's "NCP by area" bars
+    // group the scoped leads' collectedNCP by lead.area — an
+    // honest computation, not the old layout's hardcoded area
+    // table (whose demo names stay banned).
+    assert.ok(!page.includes('Gulshan'), 'no hardcoded demo areas');
+    assert.ok(!page.includes('Banani'), 'no hardcoded demo areas');
+    assert.ok(!page.includes('Dhanmondi'), 'no hardcoded demo areas');
     const perf = stripComments(readSrc('modules/dashboard/components/AgentPerformance.tsx'));
     assert.ok(perf.includes('label="Total Response"'));
     assert.ok(perf.includes('label="Pipeline Premium"'));

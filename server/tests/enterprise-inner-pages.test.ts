@@ -242,7 +242,9 @@ describe('inner pages — every link target is a real App.tsx route', () => {
     'src/modules/settings/pages/PerformanceDiagnostics.tsx': 1,
     // Team Lead / Manager / Admin workspace (2026-11-20): 1 — the
     // Manager breakdown table's TL link (/team?node=…).
-    'src/modules/dashboard/pages/ExecutionIntelligence.tsx': 1,
+    // Role Redesign Batch 4 (2026-12-05): 2 — the board's mobile
+    // TL rows link to the same /team?node=… drill-down.
+    'src/modules/dashboard/pages/ExecutionIntelligence.tsx': 2,
     // New pages (2026-11-20): 1 each — the page-gate redirect
     // (SelfPerformance -> /execution-intelligence,
     // TeamUserManagement -> /).

@@ -193,7 +193,7 @@ export function OrganogramBoard(props: {
             </>
           )}
         </div>
-        <div className="orgb-hint">Tap a person to see their team — Details opens their team view.</div>
+        <div className="orgb-hint">Tap a person to open their team view.</div>
         {view.viewer && (
           <button
             type="button"

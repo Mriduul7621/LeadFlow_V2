@@ -48,10 +48,6 @@ export const roadshowService = {
     return apiRequest<Roadshow[]>(`/api/roadshows${suffix}`);
   },
 
-  performance(): Promise<Roadshow[]> {
-    return apiRequest<Roadshow[]>('/api/roadshows/performance');
-  },
-
   create(input: RoadshowInput): Promise<Roadshow> {
     return apiRequest<Roadshow>('/api/roadshows', {
       method: 'POST',

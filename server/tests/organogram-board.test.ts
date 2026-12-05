@@ -395,8 +395,8 @@ describe('organogram board — page structure (source guards)', () => {
     assert.ok(page().includes('in your downline'), 'summary: downline');
     assert.ok(page().includes('1 reporting line each'), 'summary: one reporting line');
     assert.ok(
-      page().includes('Tap a person to see their team — Details opens their team view.'),
-      'summary: tap hint (drill-down wording)',
+      page().includes('Tap a person to open their team view.'),
+      'summary: tap hint (board wording, Batch 4 M12-8)',
     );
   });
 
