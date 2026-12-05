@@ -52,7 +52,6 @@ import {
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { EnterprisePageHeader } from '../../workspace/components/EnterprisePrimitives';
-import BackButton from '../../shared/components/BackButton';
 import { useCallerTeam } from '../../team/hooks/useCallerTeam';
 
 /**
@@ -971,7 +970,8 @@ export default function TaskCalendar({ embedded = false }: { embedded?: boolean 
 
   return (
     <div className="ep-page" style={{ maxWidth: 1440 }}>
-      <BackButton fallback="/" />
+      {/* E11-2/E11-6 (Batch 2): no BackButton (board screen 11);
+          the create button carries the board's "＋ Add task". */}
       <EnterprisePageHeader
         path="/task-calendar"
         actions={(
@@ -980,7 +980,7 @@ export default function TaskCalendar({ embedded = false }: { embedded?: boolean 
             onClick={() => openCreate()}
             className="ep-btn ep-btn-primary"
           >
-            <Plus className="w-4 h-4" /> New event
+            <Plus className="w-4 h-4" /> Add task
           </button>
         )}
       />
@@ -1057,6 +1057,16 @@ export default function TaskCalendar({ embedded = false }: { embedded?: boolean 
           ) : (
             <div className="min-h-[400px]">
               {viewMode === 'month' && renderMonthView()}
+              {/* E11-5 (Batch 2): on phones, today's agenda sits
+                  under the month grid (board screen 11) — the
+                  month cells show dots, the agenda carries the
+                  detail. */}
+              {viewMode === 'month' && (
+                <div className="md:hidden" style={{ marginTop: 12 }}>
+                  <p className="ep-cardhead" style={{ marginBottom: 8 }}>Today</p>
+                  {renderAgendaList(getEventsForDay(new Date()), 'No events today.')}
+                </div>
+              )}
               {viewMode === 'day' && renderDayView()}
               {(viewMode === 'week' || viewMode === 'workweek') && renderTimeGrid(weekDays)}
             </div>

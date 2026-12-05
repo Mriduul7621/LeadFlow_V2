@@ -67,9 +67,11 @@ describe('Team Performance — every role renders the performance layout on scop
     assert.ok(!analytics.includes('trendData'), 'no trendData anywhere on the page');
   });
 
-  it('keeps the sample heading and the Back button', () => {
+  it('keeps the sample heading; no Back button (board screen 12 is top-level)', () => {
     assert.ok(analytics.includes('path="/execution-intelligence"'), 'the sample heading via EnterprisePageHeader');
-    assert.ok(analytics.includes('<BackButton fallback="/" />'), 'the Back button stays');
+    // Redesign Batch 2 (E12): the board's My Performance screen has no
+    // back button — the apptop + bottom nav own navigation.
+    assert.ok(!analytics.includes('<BackButton'), 'no Back button — board top-level screen');
   });
 });
 

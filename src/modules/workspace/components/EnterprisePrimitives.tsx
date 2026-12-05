@@ -66,7 +66,11 @@ export function OverviewHeading(props: {
     <div className={`ep-heading${props.pageHeading ? ' ep-heading--page' : ''}`}>
       <div>
         <h1>{props.title}</h1>
-        <p>{props.sub}</p>
+        {/* Role Redesign Batch 2 (2026-12-05): pages whose board
+            screen carries no subtitle pass an empty sub — render
+            nothing instead of an empty paragraph (audit E4-1,
+            E10-1, E11-1). */}
+        {props.sub ? <p>{props.sub}</p> : null}
       </div>
       {props.actions && <div className="ep-actions">{props.actions}</div>}
     </div>

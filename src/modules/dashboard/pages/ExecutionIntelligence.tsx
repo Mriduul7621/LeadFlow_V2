@@ -9,7 +9,6 @@ import { toast } from 'sonner';
 import { EnterprisePageHeader } from '../../workspace/components/EnterprisePrimitives';
 import { useEnterpriseDisplayRole } from '../../../layouts/enterpriseDisplayRole';
 import { AgentPerformance } from '../components/AgentPerformance';
-import BackButton from '../../shared/components/BackButton';
 import { useCallerTeam } from '../../team/hooks/useCallerTeam';
 import { getSelfPerson } from '../../team/services/teamOverviewService';
 import { groupLeadsByTl, teamLeadsForRole } from '../../workspace/utils/teamWorkspaceData';
@@ -104,7 +103,8 @@ export default function ExecutionIntelligence() {
 
   return (
     <div className="ep-page">
-      <BackButton fallback="/" />
+      {/* E12-1 (Batch 2): no BackButton — the board's My
+          Performance screen has none. */}
       <EnterprisePageHeader
         path="/execution-intelligence"
         actions={(

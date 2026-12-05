@@ -96,6 +96,22 @@ function formatDhakaDue(iso: string): string {
     return iso || '—';
   }
 }
+
+/** Clock-only Dhaka time ("11:00 am") — board tile sub-lines (Batch 2, E8-4). */
+function formatDhakaClock(iso: string): string {
+  try {
+    const d = new Date(iso);
+    if (!Number.isFinite(d.getTime())) return '';
+    return d.toLocaleTimeString('en-GB', {
+      timeZone: 'Asia/Dhaka',
+      hour: 'numeric',
+      minute: '2-digit',
+      hour12: true,
+    });
+  } catch {
+    return '';
+  }
+}
 function parseTimeSort(iso: string | null | undefined): number {
   if (!iso) return Number.MAX_SAFE_INTEGER;
   const t = new Date(iso).getTime();
@@ -507,14 +523,27 @@ export default function DailyWorkbench() {
 
   const summary = useMemo(() => {
     const callsToday = scheduledToday.filter(a => (a.activityType || (a as any).activity_type) === 'call').length;
-    const meetingsToday = scheduledToday.filter(a => (a.activityType || (a as any).activity_type) === 'meeting').length;
+    const meetings = scheduledToday.filter(a => (a.activityType || (a as any).activity_type) === 'meeting');
+    const meetingsToday = meetings.length;
     const tasksToday = scheduledToday.filter(a => (a.activityType || (a as any).activity_type) === 'task').length;
     const followUpSchedToday = scheduledToday.filter(a => (a.activityType || (a as any).activity_type) === 'follow_up').length;
     const followUpsTodayCount = todayFollowUps.length + followUpSchedToday;
+    // Batch 2 (E8-4): the board's tile sub-lines — meeting times,
+    // and the first roadshow's venue + time.
+    const meetingTimes = meetings
+      .map(a => formatDhakaClock(a.scheduledAt))
+      .filter(Boolean)
+      .join(' • ');
+    const firstRoadshow = canViewRoadshows ? roadshowsToday[0] : undefined;
+    const firstRoadshowLabel = firstRoadshow
+      ? [firstRoadshow.location, formatDhakaClock(firstRoadshow.scheduledAt)].filter(Boolean).join(' • ')
+      : '';
     return {
       overdue: overdueFollowUps.length,
       callsToday,
       meetingsToday,
+      meetingTimes,
+      firstRoadshowLabel,
       followUpsToday: followUpsTodayCount,
       tasksToday,
       completedToday: completedToday.length,
@@ -766,20 +795,23 @@ export default function DailyWorkbench() {
         </div>
       ) : (
         <>
-          {/* Daily Summary */}
-          <section className="hidden md:block ep-card">
+          {/* Daily Summary — visible on phones too (Batch 2,
+              E8-3: the board's workbench opens with these tiles;
+              they were desktop-only). Two columns on phones like
+              the board; the tile set and labels are unchanged. */}
+          <section className="ep-card">
             <div className="flex items-center justify-between mb-4">
               <h2 className="ep-cardhead" style={{ marginBottom: 0 }}>Daily Summary</h2>
               <span className="text-[11px] font-semibold text-stone-400 bg-stone-50 px-2.5 py-1 rounded-full border border-stone-100">{todayYmd}</span>
             </div>
-            <div className={cn('grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3', canViewRoadshows ? 'lg:grid-cols-7' : 'lg:grid-cols-6')}>
+            <div className={cn('grid grid-cols-2 md:grid-cols-3 gap-3', canViewRoadshows ? 'lg:grid-cols-7' : 'lg:grid-cols-6')}>
               <SummaryCard label="Overdue Follow-ups" value={String(summary.overdue)} icon={AlertTriangle} variant="red" sub="Due before today" />
               <SummaryCard label="Calls Today" value={String(summary.callsToday)} icon={Phone} variant="blue" />
-              <SummaryCard label="Meetings Today" value={String(summary.meetingsToday)} icon={Video} variant="orange" />
+              <SummaryCard label="Meetings Today" value={String(summary.meetingsToday)} icon={Video} variant="orange" sub={summary.meetingTimes || undefined} />
               <SummaryCard label="Follow-ups Today" value={String(summary.followUpsToday)} icon={History} variant="emerald" />
               <SummaryCard label="Tasks Today" value={String(summary.tasksToday)} icon={ClipboardCheck} variant="olive" />
               {canViewRoadshows && (
-                <SummaryCard label="Roadshows Today" value={String(summary.roadshowsToday)} icon={MapPinned} variant="slate" sub="Open roadshows" />
+                <SummaryCard label="Roadshows Today" value={String(summary.roadshowsToday)} icon={MapPinned} variant="slate" sub={summary.firstRoadshowLabel || 'Open roadshows'} />
               )}
               <SummaryCard
                 label="Completed Today"
@@ -823,10 +855,12 @@ export default function DailyWorkbench() {
           <section className="ep-card">
             <div className="flex items-end justify-between gap-4 mb-4">
               <div>
-                <h2 className="ep-cardhead" style={{ marginBottom: 0 }}><span className="hidden md:inline">Execution Queue</span><span className="md:hidden">Today</span></h2>
+                {/* E8-6 (Batch 2): one heading on every width —
+                    the board's "Execution Queue". E8-7: the
+                    "{N} items" pill is gone. */}
+                <h2 className="ep-cardhead" style={{ marginBottom: 0 }}>Execution Queue</h2>
                 <p className="hidden md:block text-[12px] text-stone-500 mt-1.5 leading-relaxed">Overdue follow-ups first, then today's work by scheduled time. Tomorrow does not enter this queue.</p>
               </div>
-              <span className="ep-pill">{workItems.length} items</span>
             </div>
 
             {workItems.length === 0 ? (
@@ -869,7 +903,19 @@ export default function DailyWorkbench() {
                         </span>
                         <span className="lf-mobile-lead-copy">
                           <strong>{item.leadName}</strong>
-                          <small>{meta.label} · {formatDhakaDue(item.scheduledAt || '')}</small>
+                          {/* E8-8 (Batch 2): the board's sub-line is
+                              type — title/product, with the due
+                              time kept after it. */}
+                          <small>
+                            {meta.label}
+                            {(() => {
+                              const detail = item.source === 'follow_up'
+                                ? (item.raw as FollowUpQueueItem).product
+                                : item.title;
+                              return detail ? ` — ${detail}` : '';
+                            })()}
+                            {' · '}{formatDhakaDue(item.scheduledAt || '')}
+                          </small>
                           <span className="lf-mobile-lead-status">{itemStatus}</span>
                           <LeadSlaChip sla={item.sla} className="mt-1 self-start" />
                         </span>

@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
-  ArrowLeft, Phone, Mail, MapPin, Briefcase, User as UserIcon,
+  ArrowLeft, ChevronLeft, Phone, Mail, MapPin, Briefcase, User as UserIcon,
   Clock, UserCog, FileText, Bell, Plus, Edit2, ChevronRight, Target, Trash2
 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -400,26 +400,46 @@ export default function Lead360() {
     );
   }
 
+  // Role Redesign Batch 2 (2026-12-05, board screen 5): the three
+  // stat tiles' real values — server quality score, logged
+  // status-activity count from the timeline, and the next
+  // follow-up's Dhaka weekday. No invented numbers: missing data
+  // renders '—'.
+  const activitiesLogged = timeline.filter(e => e.type === 'status').length;
+  const nextFollowUpWeekday = lead.nextFollowUpDate
+    ? new Date(lead.nextFollowUpDate).toLocaleDateString('en-GB', { timeZone: 'Asia/Dhaka', weekday: 'short' })
+    : '—';
+  const leadInitials = String(lead.prospectName || '?').trim().split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0]).join('').toUpperCase() || '?';
+
   // Mobile: no horizontal padding of our own — the shell's 14px inset is the
   // only margin, same as the lead list (2026-11-21: p-6 here stacked on the
   // shell padding and squeezed the 360 card into a narrow centred column).
   // Desktop keeps its roomy p-10.
   return (
     <div className="px-0 py-6 md:p-10 max-w-5xl mx-auto space-y-8">
-      <button onClick={() => navigate(-1)} className="flex items-center gap-2 text-sm font-medium text-slate-500 hover:text-[#978C21] transition-colors">
+      {/* Batch 2 (E5-1): on phones the back chevron lives inside
+          the mobile identity header (board screen 5); this text
+          Back button is desktop-only so there is exactly one
+          visible back control per width. */}
+      <button onClick={() => navigate(-1)} className="hidden md:flex items-center gap-2 text-sm font-medium text-slate-500 hover:text-[#978C21] transition-colors">
         <ArrowLeft className="w-3.5 h-3.5" /> Back
       </button>
 
       {/* Header */}
       <div className="hidden md:block bg-white rounded-sm border border-slate-100 shadow-sm p-8">
         <div className="flex items-start justify-between flex-wrap gap-4">
-          <div>
-            <h1 className="text-xl font-bold text-slate-800">{lead.prospectName}</h1>
-            <div className="flex items-center gap-4 mt-2 flex-wrap text-[11px] text-slate-500 font-bold">
-              <span className="flex items-center gap-1"><Phone className="w-3.5 h-3.5" /> {lead.mobile}</span>
-              {lead.email && <span className="flex items-center gap-1"><Mail className="w-3.5 h-3.5" /> {lead.email}</span>}
-              {lead.profession && <span className="flex items-center gap-1"><Briefcase className="w-3.5 h-3.5" /> {lead.profession}</span>}
-              {(lead.district || lead.thana) && <span className="flex items-center gap-1"><MapPin className="w-3.5 h-3.5" /> {[lead.thana, lead.district].filter(Boolean).join(', ')}</span>}
+          <div className="flex items-start gap-4">
+            {/* E5-3 (Batch 2): the board's initials avatar, on the
+                desktop header too. */}
+            <span className="ep-row-avatar !w-12 !h-12 !text-base" aria-hidden="true">{leadInitials}</span>
+            <div>
+              <h1 className="text-xl font-bold text-slate-800">{lead.prospectName}</h1>
+              <div className="flex items-center gap-4 mt-2 flex-wrap text-[11px] text-slate-500 font-bold">
+                <span className="flex items-center gap-1"><Phone className="w-3.5 h-3.5" /> {lead.mobile}</span>
+                {lead.email && <span className="flex items-center gap-1"><Mail className="w-3.5 h-3.5" /> {lead.email}</span>}
+                {lead.profession && <span className="flex items-center gap-1"><Briefcase className="w-3.5 h-3.5" /> {lead.profession}</span>}
+                {(lead.district || lead.thana) && <span className="flex items-center gap-1"><MapPin className="w-3.5 h-3.5" /> {[lead.thana, lead.district].filter(Boolean).join(', ')}</span>}
+              </div>
             </div>
           </div>
           <div className="flex items-center gap-3">
@@ -510,10 +530,24 @@ export default function Lead360() {
 
       <section className="space-y-4 md:hidden">
         <div className="border-y border-stone-100 bg-white px-4 py-5">
-          <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0">
+          {/* E5-1/E5-2/E5-3 (Batch 2, board screen 5): back
+              chevron + initials avatar + name, with
+              "{product} • {source}" under the name. */}
+          <div className="flex items-start gap-2">
+            <button
+              type="button"
+              onClick={() => navigate(-1)}
+              className="-ml-1 mt-0.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-stone-600 hover:bg-stone-50"
+              aria-label="Back"
+            >
+              <ChevronLeft className="h-5 w-5" />
+            </button>
+            <span className="ep-row-avatar !w-11 !h-11 !text-sm" aria-hidden="true">{leadInitials}</span>
+            <div className="min-w-0 flex-1">
               <h1 className="truncate text-xl font-bold tracking-tight text-brand-text">{lead.prospectName}</h1>
-              <p className="mt-1 text-xs text-stone-500">{lead.area || lead.profession || 'Lead details'}</p>
+              <p className="mt-1 truncate text-xs text-stone-500">
+                {[lead.productName, lead.source].filter(Boolean).join(' • ') || lead.area || lead.profession || 'Lead details'}
+              </p>
             </div>
             <span className={cn("shrink-0 rounded-full border px-2.5 py-1 text-[10px] font-semibold", getLeadStatusColorClasses(lead.currentStatus))}>
               {lead.currentStatus}
@@ -533,9 +567,11 @@ export default function Lead360() {
                 </a>
               ) : null}
             </div>
-            {/* Icon-only actions. The icons keep their accessible names. */}
+            {/* Icon-only actions. The icons keep their accessible names.
+                Batch 2 (E5-13): WhatsApp is NOT here anymore — the
+                board's full-width WhatsApp button below is the one
+                mobile WhatsApp control. */}
             <div className="flex shrink-0 items-center gap-2">
-              <WhatsAppAction variant="icon" mobile={lead.mobile} name={lead.prospectName} />
               {canAccess('lead_tracking', 'edit') && (
                 <>
                   <button
@@ -602,6 +638,33 @@ export default function Lead360() {
                 <p className="mt-0.5 truncate text-xs font-semibold text-stone-800">{value}</p>
               </div>
             ))}
+          </div>
+          {/* E5-4/E5-5/E5-6 (Batch 2, board screen 5): the three
+              stat tiles — quality score, activities logged, next
+              follow-up weekday. */}
+          <div className="ep-stat-tiles mt-4">
+            <div className="ep-stat-tile">
+              <div className="ep-stat-value">{lead.leadQuality ? lead.leadQuality.score : '—'}</div>
+              <div className="ep-stat-label">Quality score</div>
+            </div>
+            <div className="ep-stat-tile">
+              <div className="ep-stat-value">{activitiesLogged}</div>
+              <div className="ep-stat-label">Activities logged</div>
+            </div>
+            <div className="ep-stat-tile">
+              <div className="ep-stat-value">{nextFollowUpWeekday}</div>
+              <div className="ep-stat-label">Next follow-up</div>
+            </div>
+          </div>
+          {/* E5-12/E5-13 (Batch 2): the board's full-width Call
+              (olive) and WhatsApp (orange) actions. */}
+          <div className="ep-board-actions">
+            {lead.mobile ? (
+              <a href={`tel:${lead.mobile}`} className="ep-board-btn ep-board-btn--olive">
+                <Phone className="h-4 w-4" /> Call
+              </a>
+            ) : null}
+            <WhatsAppAction variant="full" mobile={lead.mobile} name={lead.prospectName} />
           </div>
           <button
             type="button"
@@ -754,7 +817,7 @@ export default function Lead360() {
       {/* Timeline */}
       <div className={cn('bg-white rounded-sm border border-slate-100 shadow-sm overflow-hidden', mobileSection === 'history' ? 'block' : 'hidden md:block')}>
         <div className="px-6 py-4 border-b border-slate-50 bg-[#FBFAF8] flex items-center justify-between flex-wrap gap-3">
-          <h3 className="text-[12px] font-black text-brand-text uppercase tracking-[0.15em]">Lead Timeline</h3>
+          <h3 className="text-[12px] font-black text-brand-text uppercase tracking-[0.15em]">Timeline</h3>
           <div className="flex items-center gap-2 flex-wrap">
             {(['all', 'status', 'assignment', 'document', 'notification'] as const).map(f => (
               <button

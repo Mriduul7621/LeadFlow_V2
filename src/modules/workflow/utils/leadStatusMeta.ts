@@ -13,17 +13,28 @@ import { registerSessionCacheClearHandler } from '../../shared/api/sessionCache'
  * has loaded once, so existing pages never break during the transition.
  */
 
+/**
+ * Role Redesign Batch 2 (2026-12-05): the fallback colours now
+ * follow the Employee board's Lead Stages legend exactly —
+ * New blue #0359B3, Contacted teal #026A8B, Interested olive
+ * #978C21, Meeting Fixed orange #F3702B, Meeting Completed
+ * purple #7C3AED, Pipeline Locked rust #B45309, Converted green
+ * #2E7D46. The five statuses the board's 7-stage legend does not
+ * name keep distinct harmonious tones. Admin-configured colours
+ * from the Metadata Engine still win at runtime; these are only
+ * the pre-load / no-colour fallbacks.
+ */
 const DEFAULT_COLOR_MAP: Record<string, string> = {
-  'New': 'slate',
-  'Contacted': 'blue',
-  'No Response': 'amber',
-  'Busy': 'orange',
-  'Interested': 'teal',
+  'New': 'blue',
+  'Contacted': 'teal',
+  'No Response': 'slate',
+  'Busy': 'yellow',
+  'Interested': 'olive',
   'Follow-up Set': 'indigo',
-  'Meeting Fixed': 'purple',
+  'Meeting Fixed': 'orange',
   'Meeting Completed': 'violet',
   'Proposal Sent': 'cyan',
-  'Pipeline Locked': 'yellow',
+  'Pipeline Locked': 'amber',
   'Converted': 'green',
   'Not Interested': 'red',
 };
@@ -31,7 +42,7 @@ const DEFAULT_COLOR_MAP: Record<string, string> = {
 const COLOR_CLASS_MAP: Record<string, string> = {
   slate: 'bg-slate-100 text-slate-500 border-slate-200',
   blue: 'bg-blue-100 text-blue-600 border-blue-200',
-  amber: 'bg-amber-100 text-amber-600 border-amber-200',
+  amber: 'bg-amber-100 text-amber-700 border-amber-200',
   orange: 'bg-orange-100 text-orange-600 border-orange-200',
   teal: 'bg-teal-100 text-teal-600 border-teal-200',
   indigo: 'bg-indigo-100 text-indigo-600 border-indigo-200',
@@ -41,6 +52,26 @@ const COLOR_CLASS_MAP: Record<string, string> = {
   yellow: 'bg-yellow-100 text-yellow-700 border-yellow-200',
   green: 'bg-green-100 text-green-700 border-green-200',
   red: 'bg-red-100 text-red-600 border-red-200',
+  // Board olive tint (Interested): #F2F1DC wash, deep-olive text.
+  olive: 'bg-[#F2F1DC] text-[#7E771B] border-[#E3E1C0]',
+};
+
+/** Board hex per colour name — for bars/charts that need a solid
+    fill rather than badge classes (Sales Pipeline stage bars). */
+const COLOR_HEX_MAP: Record<string, string> = {
+  slate: '#64748B',
+  blue: '#0359B3',
+  amber: '#B45309',
+  orange: '#F3702B',
+  teal: '#026A8B',
+  indigo: '#4F46E5',
+  purple: '#7C3AED',
+  violet: '#7C3AED',
+  cyan: '#0891B2',
+  yellow: '#CA8A04',
+  green: '#2E7D46',
+  red: '#DC2626',
+  olive: '#978C21',
 };
 
 let cachedStatuses: DropdownOption[] | null = null;
@@ -110,6 +141,12 @@ export function getLeadStatusMeta(status: string): { color: string; isWon: boole
 export function getLeadStatusColorClasses(status: string): string {
   const { color } = getLeadStatusMeta(status);
   return COLOR_CLASS_MAP[color] || COLOR_CLASS_MAP.slate;
+}
+
+/** Solid board hex for a given status (stage bars / charts). */
+export function getLeadStatusHex(status: string): string {
+  const { color } = getLeadStatusMeta(status);
+  return COLOR_HEX_MAP[color] || COLOR_HEX_MAP.slate;
 }
 
 /** Numeric pipeline order for sorting (e.g. Kanban columns) - lower = earlier stage. */

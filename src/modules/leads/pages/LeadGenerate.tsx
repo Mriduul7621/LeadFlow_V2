@@ -40,10 +40,13 @@ const ALWAYS_VISIBLE_FIELDS = new Set(['prospectName', 'mobile']);
 // rebuild, 2026-11-20). A failed submit re-opens the section when an
 // error sits inside one of these, so a hidden mandatory field can
 // never silently block the save.
+// Role Redesign Batch 2 (2026-12-05, board screen 6): Product,
+// Campaign and Profession moved OUT into the main form (board
+// order), and Email moved IN behind the toggle.
 const MORE_DETAILS_FIELDS = [
-  'profession', 'occupation', 'maritalStatus', 'noOfChildren',
+  'email', 'occupation', 'maritalStatus', 'noOfChildren',
   'familyMember', 'division', 'district', 'thana',
-  'residenceAddress', 'officeAddress', 'productName', 'campaignName',
+  'residenceAddress', 'officeAddress',
   'customFields',
 ];
 
@@ -571,19 +574,9 @@ export default function LeadGenerate() {
               {errors.mobile && <p className="text-xs text-red-500">{errors.mobile.message}</p>}
             </div>
 
-            {isFieldVisible('email') && (
-              <div className="space-y-3">
-                <label className="text-sm font-medium text-slate-700">Email</label>
-                <input
-                  type="email"
-                  inputMode="email"
-                  {...register('email')}
-                  className="w-full px-5 py-4 bg-[#FBFAF8] border border-slate-100 rounded-sm text-sm font-black uppercase tracking-tight italic focus:ring-2 focus:ring-primary/5 focus:border-[#978C21] transition-all outline-none"
-                  placeholder="name@example.com"
-                />
-                {errors.email && <p className="text-xs text-red-500">{errors.email.message as string}</p>}
-              </div>
-            )}
+            {/* Batch 2 (E6-1): Email lives behind "More details"
+                now — the board's main form is Name, Mobile, Source,
+                Priority, Product, Campaign, Profession, Assign-to. */}
 
             {isFieldVisible('source') && (
               <div className="space-y-3">
@@ -639,6 +632,72 @@ export default function LeadGenerate() {
               </div>
             )}
 
+            {/* Batch 2 (E6-2/E6-3/E6-4): Product, Campaign and
+                Profession are main-form fields now, in the board's
+                order (screen 6). */}
+            {isFieldVisible('productName') && (
+              <div className="space-y-3">
+                <label className="text-sm font-medium text-slate-700">{t("product")}{fieldConfigMap.productName?.isMandatory !== false && ' *'}</label>
+                <Controller
+                  control={control}
+                  name="productName"
+                  render={({ field }) => (
+                    <CreatableSelect
+                      value={field.value || ''}
+                      onChange={field.onChange}
+                      options={options.Product || []}
+                      placeholder={t("selectProduct")}
+                      onCreateOption={raw => handleAddOption('Product', raw)}
+                      selectClassName="w-full px-5 py-4 bg-[#FBFAF8] border border-slate-100 rounded-sm text-xs font-black uppercase tracking-widest italic focus:ring-2 focus:ring-primary/5 focus:border-[#978C21] transition-all outline-none cursor-pointer"
+                    />
+                  )}
+                />
+                {errors.productName && <p className="text-xs text-red-500">{errors.productName.message as string}</p>}
+              </div>
+            )}
+
+            {isFieldVisible('campaignName') && (
+              <div className="space-y-3">
+                <label className="text-sm font-medium text-slate-700">{t("campaign")}{fieldConfigMap.campaignName?.isMandatory !== false && ' *'}</label>
+                <Controller
+                  control={control}
+                  name="campaignName"
+                  render={({ field }) => (
+                    <CreatableSelect
+                      value={field.value || ''}
+                      onChange={field.onChange}
+                      options={options.Campaign || []}
+                      placeholder={t("selectCampaign")}
+                      onCreateOption={raw => handleAddOption('Campaign', raw)}
+                      selectClassName="w-full px-5 py-4 bg-[#FBFAF8] border border-slate-100 rounded-sm text-xs font-black uppercase tracking-widest italic focus:ring-2 focus:ring-primary/5 focus:border-[#978C21] transition-all outline-none cursor-pointer"
+                    />
+                  )}
+                />
+                {errors.campaignName && <p className="text-xs text-red-500">{errors.campaignName.message as string}</p>}
+              </div>
+            )}
+
+            {isFieldVisible('profession') && (
+              <div className="space-y-3">
+                <label className="text-sm font-medium text-slate-700">{t("profession")}{fieldConfigMap.profession?.isMandatory !== false && ' *'}</label>
+                <Controller
+                  control={control}
+                  name="profession"
+                  render={({ field }) => (
+                    <CreatableSelect
+                      value={field.value || ''}
+                      onChange={field.onChange}
+                      options={options.Profession || []}
+                      placeholder={t("selectProfession")}
+                      onCreateOption={raw => handleAddOption('Profession', raw)}
+                      selectClassName="w-full px-5 py-4 bg-[#FBFAF8] border border-slate-100 rounded-sm text-xs font-black uppercase tracking-widest italic focus:ring-2 focus:ring-primary/5 focus:border-[#978C21] transition-all outline-none cursor-pointer"
+                    />
+                  )}
+                />
+                {errors.profession && <p className="text-xs text-red-500">{errors.profession.message as string}</p>}
+              </div>
+            )}
+
             {/* Assign to: the caller's downline (plus "Myself"). A
                 caller with no subordinates sees no dropdown at all —
                 the lead goes to them, and a one-option dropdown
@@ -670,30 +729,24 @@ export default function LeadGenerate() {
                 onClick={() => setShowMoreDetails(v => !v)}
                 aria-expanded={showMoreDetails}
               >
-                {showMoreDetails ? 'Hide details' : 'More details'}
+                {showMoreDetails ? 'Hide details' : '＋ More details'}
               </button>
             </div>
 
             {showMoreDetails && (
               <>
-            {isFieldVisible('profession') && (
+            {/* Batch 2 (E6-1): Email moved behind the toggle. */}
+            {isFieldVisible('email') && (
               <div className="space-y-3">
-                <label className="text-sm font-medium text-slate-700">{t("profession")}{fieldConfigMap.profession?.isMandatory !== false && ' *'}</label>
-                <Controller
-                  control={control}
-                  name="profession"
-                  render={({ field }) => (
-                    <CreatableSelect
-                      value={field.value || ''}
-                      onChange={field.onChange}
-                      options={options.Profession || []}
-                      placeholder={t("selectProfession")}
-                      onCreateOption={raw => handleAddOption('Profession', raw)}
-                      selectClassName="w-full px-5 py-4 bg-[#FBFAF8] border border-slate-100 rounded-sm text-xs font-black uppercase tracking-widest italic focus:ring-2 focus:ring-primary/5 focus:border-[#978C21] transition-all outline-none cursor-pointer"
-                    />
-                  )}
+                <label className="text-sm font-medium text-slate-700">Email</label>
+                <input
+                  type="email"
+                  inputMode="email"
+                  {...register('email')}
+                  className="w-full px-5 py-4 bg-[#FBFAF8] border border-slate-100 rounded-sm text-sm font-black uppercase tracking-tight italic focus:ring-2 focus:ring-primary/5 focus:border-[#978C21] transition-all outline-none"
+                  placeholder="name@example.com"
                 />
-                {errors.profession && <p className="text-xs text-red-500">{errors.profession.message as string}</p>}
+                {errors.email && <p className="text-xs text-red-500">{errors.email.message as string}</p>}
               </div>
             )}
 
@@ -829,48 +882,6 @@ export default function LeadGenerate() {
                   placeholder={t("officeAddressPh")}
                 />
                 {errors.officeAddress && <p className="text-xs text-red-500">{errors.officeAddress.message as string}</p>}
-              </div>
-            )}
-
-            {isFieldVisible('productName') && (
-              <div className="space-y-3">
-                <label className="text-sm font-medium text-slate-700">{t("product")}{fieldConfigMap.productName?.isMandatory !== false && ' *'}</label>
-                <Controller
-                  control={control}
-                  name="productName"
-                  render={({ field }) => (
-                    <CreatableSelect
-                      value={field.value || ''}
-                      onChange={field.onChange}
-                      options={options.Product || []}
-                      placeholder={t("selectProduct")}
-                      onCreateOption={raw => handleAddOption('Product', raw)}
-                      selectClassName="w-full px-5 py-4 bg-[#FBFAF8] border border-slate-100 rounded-sm text-xs font-black uppercase tracking-widest italic focus:ring-2 focus:ring-primary/5 focus:border-[#978C21] transition-all outline-none cursor-pointer"
-                    />
-                  )}
-                />
-                {errors.productName && <p className="text-xs text-red-500">{errors.productName.message as string}</p>}
-              </div>
-            )}
-
-            {isFieldVisible('campaignName') && (
-              <div className="space-y-3">
-                <label className="text-sm font-medium text-slate-700">{t("campaign")}{fieldConfigMap.campaignName?.isMandatory !== false && ' *'}</label>
-                <Controller
-                  control={control}
-                  name="campaignName"
-                  render={({ field }) => (
-                    <CreatableSelect
-                      value={field.value || ''}
-                      onChange={field.onChange}
-                      options={options.Campaign || []}
-                      placeholder={t("selectCampaign")}
-                      onCreateOption={raw => handleAddOption('Campaign', raw)}
-                      selectClassName="w-full px-5 py-4 bg-[#FBFAF8] border border-slate-100 rounded-sm text-xs font-black uppercase tracking-widest italic focus:ring-2 focus:ring-primary/5 focus:border-[#978C21] transition-all outline-none cursor-pointer"
-                    />
-                  )}
-                />
-                {errors.campaignName && <p className="text-xs text-red-500">{errors.campaignName.message as string}</p>}
               </div>
             )}
 

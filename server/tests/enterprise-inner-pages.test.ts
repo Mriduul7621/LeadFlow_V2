@@ -187,7 +187,10 @@ describe('inner pages — every link target is a real App.tsx route', () => {
   // instead of silently checking fewer links.
   const EXPECTED_SITES: Record<string, number> = {
     'src/modules/leads/pages/Activities.tsx': 1,
-    'src/modules/dashboard/pages/SalesPipelinePage.tsx': 3,
+    // Role Redesign Batch 2 (2026-12-05, audit E9-9): the
+    // "Where to go next" card is gone — the board screen ends at
+    // the bottleneck; navigation lives in the shell.
+    'src/modules/dashboard/pages/SalesPipelinePage.tsx': 0,
     // Agent workspace rebuild (2026-11-20): 3 — the row's Lead360
     // navigation, the row's Update link, and the outcome dialog's
     // "Open the full update page" link.
