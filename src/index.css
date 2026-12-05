@@ -714,12 +714,6 @@
   color: #26332D;
   font-family: "Open Sans", "Inter", ui-sans-serif, system-ui, sans-serif;
 }
-/* Role Redesign Batch 1 (2026-12-05): splash + login rebuilt to
-   the role boards — flat beige canvas (#FDFBF7), funnel app icon,
-   plain ink wordmark, CAPTURE • FOLLOW UP • CONVERT tagline,
-   orange rule, Shanta Life footer. Board tokens: olive #978C21,
-   olive-dark #7E771B, orange #F3702B, ink #3C3C3C, muted #78716C,
-   line #E7E5E4. */
 .leadflow-splash-screen {
   position: relative;
   display: flex;
@@ -730,7 +724,7 @@
   justify-content: center;
   overflow: hidden;
   isolation: isolate;
-  background: #FDFBF7;
+  background: linear-gradient(180deg, #FFFDF8 0%, #FBFAF1 64%, #F4F1E1 100%);
   cursor: pointer;
 }
 .leadflow-splash-brand {
@@ -744,54 +738,89 @@
   text-align: center;
   transform: translateY(-2vh);
 }
-.leadflow-splash-icon {
+.leadflow-splash-logo {
   display: block;
-  width: 88px;
-  height: 88px;
-  margin-bottom: 16px;
-  border-radius: 22px;
-  box-shadow: 0 6px 18px rgba(60, 60, 60, .18);
+  width: 124px;
+  height: 84px;
+  margin-bottom: 9px;
+  object-fit: contain;
+  object-position: center;
 }
 .leadflow-wordmark {
-  color: #3C3C3C;
-  font-size: 30px;
-  font-weight: 700;
-  line-height: 1.15;
+  color: #182B25;
+  font-size: clamp(44px, 12.5vw, 58px);
+  font-weight: 800;
+  line-height: 1.04;
+  letter-spacing: -2.2px;
+}
+.leadflow-wordmark strong {
+  color: #F3702B;
+  font-weight: 800;
 }
 .leadflow-tagline {
-  margin: 8px 0 0;
-  color: #78716C;
-  font-size: 11px;
+  margin: 5px 0 0;
+  color: #5D665D;
+  font-size: 12px;
   font-weight: 600;
-  letter-spacing: .14em;
+  letter-spacing: .02em;
 }
-.leadflow-splash-rule {
+.leadflow-splash-leaves {
+  position: absolute;
+  z-index: 0;
+  right: -9%;
+  bottom: 7%;
+  left: -9%;
+  height: 39%;
+  pointer-events: none;
+  opacity: .95;
+}
+.leadflow-splash-leaves .leaf {
+  position: absolute;
   display: block;
-  width: 44px;
-  height: 3px;
-  margin-top: 14px;
-  border-radius: 2px;
-  background: #F3702B;
+  border-radius: 100% 0 100% 0;
+  transform-origin: bottom center;
+}
+.leadflow-splash-leaves .leaf-one {
+  left: 8%;
+  bottom: -7%;
+  width: 57%;
+  height: 76%;
+  transform: rotate(-24deg);
+  background: linear-gradient(135deg, rgba(223, 229, 194, .28), rgba(192, 205, 151, .62));
+}
+.leadflow-splash-leaves .leaf-two {
+  left: 31%;
+  bottom: -15%;
+  width: 58%;
+  height: 92%;
+  transform: rotate(20deg);
+  background: linear-gradient(135deg, rgba(220, 228, 192, .75), rgba(242, 235, 204, .22));
+}
+.leadflow-splash-leaves .leaf-three {
+  right: -1%;
+  bottom: -22%;
+  width: 44%;
+  height: 79%;
+  transform: rotate(42deg);
+  background: linear-gradient(135deg, rgba(249, 218, 190, .18), rgba(243, 112, 43, .30));
 }
 .leadflow-splash-footer {
   position: absolute;
   z-index: 2;
-  bottom: max(24px, env(safe-area-inset-bottom));
+  bottom: max(28px, env(safe-area-inset-bottom));
   left: 0;
   right: 0;
   display: flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 7px;
-  padding: 0 16px;
-  color: #78716C;
-  font-size: 11px;
-  font-weight: 500;
-  text-align: center;
+  gap: 6px;
+  color: #29392D;
+  font-size: 12px;
+  font-weight: 700;
 }
-.leadflow-splash-footer-logo {
-  height: 30px;
+.leadflow-splash-footer img {
+  width: 17px;
+  height: 17px;
   object-fit: contain;
 }
 .leadflow-login-screen {
@@ -803,7 +832,11 @@
   justify-content: flex-start;
   overflow: hidden;
   padding: max(52px, calc(env(safe-area-inset-top) + 34px)) 24px max(22px, env(safe-area-inset-bottom));
-  background: #FDFBF7;
+  background-color: #FDFBF3;
+  background-image: linear-gradient(rgba(255, 255, 255, .16), rgba(255, 255, 255, .16)), url("/login-background.png");
+  background-position: center bottom;
+  background-repeat: no-repeat;
+  background-size: cover;
 }
 .leadflow-login-content {
   position: relative;
@@ -812,33 +845,20 @@
   max-width: 360px;
   margin: 0 auto;
 }
-.leadflow-login-brand {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  margin-bottom: 22px;
-  color: #3C3C3C;
-  font-size: 18px;
-  font-weight: 700;
-}
-.leadflow-login-brand-icon {
-  width: 38px;
-  height: 38px;
-  border-radius: 10px;
-}
 .leadflow-login-heading {
-  margin-bottom: 26px;
+  margin-bottom: 30px;
 }
 .leadflow-login-heading h1 {
   margin: 0 0 6px;
-  color: #3C3C3C;
-  font-size: 24px;
-  font-weight: 700;
+  color: #222D27;
+  font-size: 27px;
+  font-weight: 800;
   line-height: 1.2;
+  letter-spacing: -.65px;
 }
 .leadflow-login-heading p {
   margin: 0;
-  color: #78716C;
+  color: #74796F;
   font-size: 13px;
   font-weight: 500;
 }
@@ -848,68 +868,108 @@
 .leadflow-credentials-form {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 20px;
 }
-/* Board field: the label sits INSIDE the bordered box, above a
-   borderless input. */
 .leadflow-login-field {
   display: flex;
   min-width: 0;
   flex-direction: column;
-  padding: 9px 12px;
-  border: 1px solid #E7E5E4;
-  border-radius: 10px;
-  background: #FFFFFF;
-  transition: border-color .16s ease, box-shadow .16s ease;
-}
-.leadflow-login-field:focus-within {
-  border-color: #978C21;
-  box-shadow: 0 0 0 3px rgba(151, 140, 33, .12);
+  gap: 8px;
 }
 .leadflow-login-field > label {
-  margin-bottom: 2px;
-  color: #78716C;
-  font-size: 10px;
+  color: #333D35;
+  font-size: 12px;
   font-weight: 700;
 }
 .leadflow-login-field input {
   box-sizing: border-box;
   width: 100%;
-  padding: 0;
-  border: 0;
+  min-height: 45px;
+  padding: 0 12px;
+  border: 1px solid #E4E5DC;
+  border-radius: 7px;
   outline: none;
-  background: transparent;
-  color: #3C3C3C;
+  background: rgba(255,255,255,.88);
+  color: #26332D;
   font-family: inherit;
-  font-size: 14px;
+  font-size: 12px;
   font-weight: 500;
+  box-shadow: 0 1px 2px rgba(32, 44, 32, .025);
+  transition: border-color .16s ease, box-shadow .16s ease;
 }
 .leadflow-login-field input::placeholder {
-  color: #A8A29E;
+  color: #A1A49A;
   font-weight: 400;
+}
+.leadflow-login-field input:focus {
+  border-color: #978C21;
+  box-shadow: 0 0 0 3px rgba(151, 140, 33, .12);
+}
+.leadflow-password-wrap {
+  position: relative;
+}
+.leadflow-password-wrap input {
+  padding-right: 38px;
+}
+.leadflow-password-wrap > svg {
+  position: absolute;
+  top: 50%;
+  right: 13px;
+  color: #858A7F;
+  transform: translateY(-50%);
+}
+.leadflow-login-options {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: -4px;
+}
+.leadflow-remember {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: #596153;
+  font-size: 10px;
+  font-weight: 600;
+}
+.leadflow-remember input {
+  width: 13px;
+  height: 13px;
+  margin: 0;
+  accent-color: #817719;
+}
+.leadflow-forgot {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #817719;
+  font-size: 10px;
+  font-weight: 700;
+  cursor: pointer;
 }
 .leadflow-login-submit {
   display: inline-flex;
-  box-sizing: border-box;
   width: 100%;
-  min-height: 46px;
+  min-height: 44px;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  margin-top: 4px;
+  margin-top: 2px;
   padding: 11px 16px;
   border: 0;
-  border-radius: 10px;
-  background: #978C21;
+  border-radius: 7px;
+  background: #817719;
   color: #FFFFFF;
   font-family: inherit;
-  font-size: 14px;
+  font-size: 12px;
   font-weight: 700;
+  box-shadow: 0 4px 10px rgba(129, 119, 25, .15);
   cursor: pointer;
   transition: background .16s ease, transform .16s ease;
 }
 .leadflow-login-submit:hover {
-  background: #7E771B;
+  background: #716913;
 }
 .leadflow-login-submit:active {
   transform: scale(.99);
@@ -919,36 +979,26 @@
   cursor: wait;
 }
 .leadflow-field-error {
-  margin: 4px 0 0;
-  color: #DC2626;
-  font-size: 11px;
+  margin: -2px 0 0;
+  color: #C43C32;
+  font-size: 10px;
   font-weight: 600;
 }
 .leadflow-login-help {
-  margin: 14px 0 0;
-  color: #78716C;
+  margin: 17px 0 0;
+  color: #7E8277;
   text-align: center;
-  font-size: 12px;
+  font-size: 9px;
   font-weight: 500;
 }
 .leadflow-auth-footer {
   position: relative;
   z-index: 2;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
   margin-top: auto;
   padding-top: 28px;
-  color: #78716C;
+  color: #878A7D;
   text-align: center;
-  font-size: 11px;
-  font-weight: 500;
-}
-.leadflow-auth-footer-logo {
-  height: 26px;
-  object-fit: contain;
-  opacity: .85;
+  font-size: 10px;
 }
 .leadflow-spinner {
   width: 16px;
@@ -1882,11 +1932,9 @@
 .ep-topright { display: flex; align-items: center; gap: 13px; flex-shrink: 0; }
 .ep-crumb { color: var(--ep-muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ep-crumb b { color: var(--ep-ink); font-weight: 650; }
-/* Board avatar (Role Redesign Batch 1): olive #978C21 circle,
-   white initials. */
 .ep-avatar {
-  width: 35px; height: 35px; border-radius: 50%; background: #978C21;
-  color: white; display: grid; place-items: center; font-weight: 800; font-size: 12px;
+  width: 35px; height: 35px; border-radius: 50%; background: #e7eadb;
+  color: var(--ep-deep); display: grid; place-items: center; font-weight: 800; font-size: 12px;
   flex-shrink: 0; overflow: hidden;
 }
 .ep-userlabel { font-size: 12px; font-weight: 650; line-height: 1.3; }
@@ -1899,12 +1947,8 @@
   border-radius: 999px; background: #fef2f2; border: 1px solid #fecaca;
   font-size: 11px; font-weight: 700; color: #b91c1c; white-space: nowrap;
 }
-/* Board bell (Role Redesign Batch 1): a white circle with a
-   hairline border. The unread COUNT badge stays (live behaviour;
-   the board's plain dot is a mock simplification). */
 .ep-bell {
-  position: relative; width: 36px; height: 36px; padding: 0;
-  border: 1px solid var(--ep-line); border-radius: 50%;
+  position: relative; padding: 9px; border: 1px solid var(--ep-line); border-radius: 10px;
   color: var(--ep-muted); background: white; display: grid; place-items: center;
 }
 .ep-bell:hover { color: var(--ep-deep); background: #f6f6f0; }
@@ -1914,12 +1958,11 @@
   border-radius: 999px; display: flex; align-items: center; justify-content: center;
   border: 2px solid white;
 }
-/* Board mobile header pieces (Role Redesign Batch 1): the page
-   title and the avatar drawer trigger exist only on phones; the
-   720px block below turns them on and hides the breadcrumb +
-   profile chip in their place. */
-.ep-mobile-title { display: none; }
-.ep-mobile-avatar { display: none; }
+.ep-hamburger {
+  display: none;
+  border: 1px solid var(--ep-line); background: white; border-radius: 9px;
+  padding: 9px 11px; color: var(--ep-ink);
+}
 
 /* --- Content + overview composition --- */
 .ep-content { max-width: 1450px; margin: auto; padding: 30px 32px 50px; width: 100%; }
@@ -1928,7 +1971,11 @@
   display: flex; justify-content: space-between; align-items: flex-start;
   gap: 20px; margin-bottom: 24px;
 }
-.ep-heading h1 { margin: 0 0 4px; font-size: 27px; letter-spacing: -0.7px; line-height: 1.2; }
+.ep-eyebrow {
+  font-size: 10px; letter-spacing: 1.5px; text-transform: uppercase;
+  color: var(--ep-olive); font-weight: 800;
+}
+.ep-heading h1 { margin: 5px 0 4px; font-size: 27px; letter-spacing: -0.7px; line-height: 1.2; }
 .ep-heading p { margin: 0; color: var(--ep-muted); font-size: 13px; }
 .ep-actions { display: flex; gap: 9px; flex-wrap: wrap; flex-shrink: 0; }
 .ep-btn {
@@ -1963,11 +2010,6 @@
 .ep-metric { font-size: 27px; font-weight: 800; letter-spacing: -0.8px; margin: 7px 0 4px; line-height: 1.1; }
 .ep-trend { font-size: 11px; color: var(--ep-green); }
 .ep-trend.warn { color: var(--ep-orange); }
-/* Role Redesign Batch 6: board stat tiles are label + number only
-   on phones (audit E3-4 / T3-3) — the KPI foot line is desktop-only. */
-@media (max-width: 720px) {
-  .ep-kpi-foot { display: none; }
-}
 .ep-layout2 {
   display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(280px, 1fr);
   gap: 16px; margin-bottom: 16px;
@@ -2005,9 +2047,12 @@
 .ep-rowtitle { font-size: 12px; font-weight: 700; }
 .ep-rowsub { font-size: 10px; color: var(--ep-muted); margin-top: 3px; }
 .ep-pill {
-  font-size: 10px; padding: 4px 8px; border-radius: 20px;
+  display: inline-flex; align-items: center; gap: 4px; line-height: 1;
+  font-size: 10px; font-weight: 600; padding: 4px 8px; border-radius: 20px;
   background: #f0f1e8; color: var(--ep-deep); white-space: nowrap; text-decoration: none;
+  vertical-align: middle;
 }
+.ep-pill > svg { flex-shrink: 0; }
 .ep-pill.orange { background: #fff0e5; color: #c65d20; }
 .ep-pill.red { background: #fae9e7; color: var(--ep-red); }
 /* Status pill variants (Team Members roster, 2026-11-20). */
@@ -2039,13 +2084,7 @@ a.ep-person:hover strong { color: var(--ep-deep); }
 .ep-miniavatar {
   width: 28px; height: 28px; border-radius: 9px; background: #eceee4;
   color: var(--ep-deep); display: grid; place-items: center; font-size: 10px; font-weight: 800;
-  flex-shrink: 0; overflow: hidden;
-}
-/* Member Detail identity avatar (Batch 3, audit T9-3): the
-   board's larger olive circle. */
-.ep-miniavatar--lg {
-  width: 44px; height: 44px; border-radius: 50%; font-size: 15px;
-  background: #978C21; color: #fff;
+  flex-shrink: 0;
 }
 .ep-cellsub { display: block; color: var(--ep-muted); font-size: 10px; font-weight: 400; margin-top: 1px; }
 .ep-teamlink { color: var(--ep-ink); font-weight: 700; text-decoration: none; }
@@ -2169,25 +2208,22 @@ a.ep-person:hover strong { color: var(--ep-deep); }
   flex: 1;
   display: flex; flex-direction: column; align-items: center; gap: 2px;
   padding: 5px 2px 3px;
-  color: #8a8c80;
+  color: var(--ep-muted);
   text-decoration: none;
-  font-size: 10px; font-weight: 700; line-height: 1.2;
+  font-size: 10px; font-weight: 600; line-height: 1.2;
+  border-top: 2px solid transparent;
   min-width: 0;
-}
-/* Board tabbar (Role Redesign Batch 1): the icon sits in a small
-   rounded chip; the active tab's chip takes the olive tint
-   (#F2F1DC) and the tab turns board olive (#978C21). */
-.ep-bottomnav-chip {
-  width: 34px; height: 24px; border-radius: 8px;
-  display: grid; place-items: center;
 }
 .ep-bottomnav-ico { width: 20px; height: 20px; }
 .ep-bottomnav-label {
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   max-width: 100%;
 }
-.ep-bottomnav-tab.active { color: #978C21; }
-.ep-bottomnav-tab.active .ep-bottomnav-chip { background: #F2F1DC; }
+.ep-bottomnav-tab.active {
+  color: var(--ep-deep);
+  border-top-color: var(--ep-olive);
+}
+.ep-bottomnav-tab.active .ep-bottomnav-label { font-weight: 800; }
 
 /* --- Breakpoints (the sample's, exactly) --- */
 @media (max-width: 1050px) {
@@ -2204,25 +2240,8 @@ a.ep-person:hover strong { color: var(--ep-deep); }
   }
   .ep-sidebar.open { left: 0; }
   .ep-sidebar-scrim { display: block; }
-  /* Board mobile header (Role Redesign Batch 1): a plain row on
-     the canvas — page title left, bell + olive avatar right. No
-     white bar, no border, no breadcrumb, no hamburger. The
-     avatar opens the drawer; the chevron menu (Logout) stays. */
-  .ep-topbar { height: 58px; padding: 0 14px; background: var(--ep-bg); border-bottom: 0; }
-  .ep-mobile-title {
-    display: block; font-size: 17px; font-weight: 700; color: var(--ep-ink);
-    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-  }
-  .ep-crumb { display: none; }
-  .ep-mobile-avatar {
-    display: inline-flex; padding: 0; border: 0; background: none; cursor: pointer;
-  }
-  .ep-mobile-avatar .ep-avatar { width: 36px; height: 36px; }
-  .ep-profile-chip { display: none; }
-  /* Sidebar-page headings: the shell title above already carries
-     the page title on phones, so the duplicate H1 hides (the
-     subtitle + actions stay). Home greetings keep theirs. */
-  .ep-heading--page h1 { display: none; }
+  .ep-topbar { height: 60px; padding: 0 15px; }
+  .ep-hamburger { display: inline-flex; }
   /* The bottom nav is ~62px tall (+ the iPhone safe area): the
      content keeps that much clearance so the bar never covers it. */
   .ep-bottomnav { display: flex; }
@@ -2463,12 +2482,6 @@ button.ep-member-row {
 }
 .ep-member-copy small { font-size: 10px; color: var(--ep-muted); margin-top: 2px; }
 .ep-member-pct { font-size: 12px; font-weight: 800; color: var(--ep-ink); white-space: nowrap; }
-/* "Performance by member" (Batch 3, audit T10-10): the board's
-   right-side figure is "{pct}% / converted" stacked. */
-.ep-member-pct small {
-  display: block; font-size: 9px; font-weight: 600; color: var(--ep-muted);
-  text-align: right; margin-top: 1px;
-}
 
 /* Follow-up health bars (Team Overview home): label, bar, %.
    The overdue bar is red; the other two are olive. */
@@ -2613,36 +2626,10 @@ a.ep-atrisk-row:hover strong { color: var(--ep-deep); }
   .ep-roster-role { font-size: 11px; }
   .ep-roster-num { text-align: left; font-size: 11px; }
   .ep-roster-row .ep-pill { justify-self: start; }
-  /* Board roster rows (Batch 3, audit T8-5/T8-7; Manager rows
-     joined in Batch 4, M8): on phones the roster collapses to
-     the board's simple row — avatar + name + "{designation} •
-     {N} assigned" + the follow-up % on the right. Desktop
-     keeps the 6-column row. */
-  .ep-roster-row--board { grid-template-columns: 1fr auto; }
-  .ep-roster-row--board .ep-roster-member { grid-column: auto; }
-  .ep-roster-row--board .ep-roster-sub { display: none; }
-  .ep-roster-row--board .ep-roster-boardsub { display: block; }
-  .ep-roster-row--board .ep-roster-role,
-  .ep-roster-row--board .ep-roster-num:not(.ep-roster-pct),
-  .ep-roster-row--board .ep-pill { display: none; }
-  .ep-roster-row--board .ep-roster-pct { text-align: right; font-size: 12px; }
   .ep-form-grid { grid-template-columns: 1fr; }
   .ep-health-row { grid-template-columns: 64px 1fr 38px; }
   .ep-tlgroup-count { display: none; }
 }
-
-/* The board sub-line renders only on phones (Batch 3). */
-.ep-roster-boardsub { display: none; }
-
-/* Lead Intake validation metrics (Batch 3, audit T11-6): the
-   board's label-left / value-right rows. */
-.ep-validation-metrics { display: flex; flex-direction: column; }
-.ep-validation-row {
-  display: flex; align-items: center; justify-content: space-between;
-  padding: 9px 2px; border-bottom: 1px solid #f0f0eb; font-size: 13px;
-}
-.ep-validation-row:last-of-type { border-bottom: 0; }
-.ep-validation-row strong { font-size: 14px; font-weight: 800; }
 
 /* ------------------------------------------------------------------
    Organogram board (2026-11-21): /team/organogram restyled to the
@@ -2674,7 +2661,6 @@ a.ep-atrisk-row:hover strong { color: var(--ep-deep); }
 .orgb-av {
   width: 38px; height: 38px; border-radius: 50%; display: flex; align-items: center;
   justify-content: center; font-size: 13px; font-weight: 700; flex: 0 0 auto;
-  overflow: hidden;
 }
 .orgb-av--olive { background: #F2F1DC; color: #7E771B; }
 .orgb-av--blue { background: #E8F0FB; color: #0359B3; }
@@ -2730,233 +2716,3 @@ a.ep-atrisk-row:hover strong { color: var(--ep-deep); }
 .orgb-details:hover { background: #F2F1DC; }
 .orgb-details:focus-visible { outline: 2px solid #0359B3; outline-offset: 2px; }
 .orgb-empty { text-align: center; color: #78716C; font-size: 13px; padding: 48px 16px; }
-
-/* ================================================================
-   Role Redesign Batch 2 — Employee (2026-12-05)
-   Board component language for the Employee screens: status pill,
-   row avatar + due badge, small chips, full-width action buttons,
-   Lead360 stat tiles, Sales Pipeline stage bars, bottleneck card,
-   stage-conversion rows and calendar dots on phones. Colours come
-   from the board tokens (olive #978C21, orange #F3702B, blue
-   #0359B3, canvas #FDFBF7, line #E7E5E4).
-   ================================================================ */
-
-/* Mobile lead row status pill (My Leads, board screen 4): sits
-   top-right of the row; the per-stage colour comes from
-   getLeadStatusColorClasses (tailwinc classes), this is shape. */
-.lf-mobile-lead-pill {
-  display: inline-flex; flex: 0 0 auto; align-self: flex-start;
-  max-width: 40%; overflow: hidden; padding: 4px 8px;
-  border: 1px solid transparent; border-radius: 999px;
-  font-size: 10px; font-weight: 800; line-height: 1.2;
-  text-overflow: ellipsis; white-space: nowrap; text-transform: capitalize;
-}
-
-/* Priority / checklist rows (My Work, Follow-up Queue): the board
-   rows open with an initials avatar and close with a due badge. */
-.ep-row-avatar {
-  display: grid; place-items: center; flex-shrink: 0;
-  width: 34px; height: 34px; border-radius: 50%;
-  background: #F2F1DC; color: #7E771B;
-  font-size: 12px; font-weight: 800; letter-spacing: -.02em;
-}
-.ep-row-badge {
-  flex-shrink: 0; padding: 4px 8px; border-radius: 999px;
-  font-size: 10px; font-weight: 800; white-space: nowrap;
-}
-.ep-row-badge--overdue { background: #FDECEC; color: #B3261E; }
-.ep-row-badge--today { background: #FDEFE6; color: #C2541A; }
-.ep-row-badge--upcoming { background: #E8F2FD; color: #0359B3; }
-.ep-row-badge--noaction { background: #FEF3E2; color: #B45309; }
-
-/* Small board chips (queue buckets, activities categories):
-   white pill, line border; the active chip is solid olive. */
-.ep-board-chips { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 14px; }
-.ep-board-chip {
-  display: inline-flex; align-items: center; gap: 5px;
-  padding: 7px 12px; border: 1px solid var(--ep-line, #E7E5E4);
-  border-radius: 999px; background: #fff; color: var(--ep-muted, #78716C);
-  font: inherit; font-size: 12px; font-weight: 700; cursor: pointer;
-}
-.ep-board-chip:hover { border-color: #B6BA8A; }
-.ep-board-chip.active { background: #978C21; border-color: #978C21; color: #fff; }
-.ep-board-chip .ep-board-chip-count { font-weight: 800; }
-
-/* Full-width board action buttons (Add Lead, Call next, Log
-   outcome, Call / WhatsApp on Lead360): board radius + weights,
-   real touch height. */
-.ep-board-actions { display: flex; flex-direction: column; gap: 9px; margin-top: 14px; }
-.ep-board-btn {
-  display: flex; align-items: center; justify-content: center; gap: 7px;
-  width: 100%; min-height: 44px; padding: 10px 14px;
-  border: 1px solid transparent; border-radius: 9px;
-  font: inherit; font-size: 13px; font-weight: 700;
-  text-align: center; text-decoration: none; cursor: pointer;
-}
-.ep-board-btn--olive { background: #978C21; color: #fff; }
-.ep-board-btn--olive:hover { background: #7E771B; }
-.ep-board-btn--orange { background: #F3702B; color: #fff; }
-.ep-board-btn--orange:hover { background: #D95F20; }
-.ep-board-btn--outline { background: #fff; border-color: #978C21; color: #7E771B; }
-.ep-board-btn--outline:hover { background: #F2F1DC; }
-.ep-board-btn:disabled { opacity: .55; cursor: not-allowed; }
-
-/* Lead360 stat tiles (board screen 5): big number, small label. */
-.ep-stat-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
-/* Two-tile variant (Batch 3, audit T10-3): the Team Lead
-   board's Follow-up completion + Members need support tiles. */
-.ep-stat-tiles--two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.ep-stat-tile {
-  background: #fff; border: 1px solid var(--ep-line, #E7E5E4);
-  border-radius: 12px; padding: 12px 13px;
-}
-.ep-stat-tile .ep-stat-value { font-size: 20px; font-weight: 800; line-height: 1.1; color: var(--ep-ink, #3C3C3C); }
-.ep-stat-tile .ep-stat-label { font-size: 11px; color: var(--ep-muted, #78716C); margin-top: 3px; }
-/* Tile sub-line (Batch 4, audit M11-3): the board's roadshow
-   tiles carry a small line under the label ("2 done • 2
-   upcoming", "10 converted so far"). */
-.ep-stat-tile .ep-stat-sub { font-size: 11px; color: var(--ep-muted, #78716C); margin-top: 2px; }
-
-/* Board section heading (Batch 4, audit M11-10): "All
-   roadshows" above the list. */
-.ep-section-title { font-size: 14px; font-weight: 700; color: var(--ep-ink, #3C3C3C); margin: 2px 0 0; }
-
-/* Sales Pipeline stage bars (board screen 9): label, thin track,
-   count + percent. Fill colour comes from getLeadStatusHex. */
-.ep-stagebar { display: flex; flex-direction: column; gap: 11px; }
-.ep-stagebar-row { display: grid; grid-template-columns: 128px 1fr 86px; align-items: center; gap: 10px; }
-.ep-stagebar-label { font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ep-stagebar-track { height: 8px; border-radius: 4px; background: #EFEDE8; overflow: hidden; }
-.ep-stagebar-fill { height: 100%; border-radius: 4px; min-width: 0; }
-.ep-stagebar-value { font-size: 11px; color: var(--ep-muted, #78716C); text-align: right; white-space: nowrap; }
-.ep-stagebar-value strong { color: var(--ep-ink, #3C3C3C); }
-.ep-pipeline-summary { font-size: 13px; color: var(--ep-muted, #78716C); margin: 0 0 14px; }
-.ep-pipeline-summary strong { color: var(--ep-ink, #3C3C3C); font-size: 15px; }
-
-/* Performance by team lead (Batch 4, audit M10-10): the board's
-   rows on phones, the full table (Response + Collected Premium)
-   on desktop — one visible at a time, same data. */
-.ep-tl-rows { display: none; }
-@media (max-width: 720px) {
-  .ep-tl-rows { display: block; }
-  .ep-tl-table { display: none; }
-}
-
-/* NCP by area bars (Batch 4, audit M10-11): area, bar, collected
-   NCP — the board's two-bar look (leader olive, rest blue). */
-.ep-ncpbar { display: flex; flex-direction: column; gap: 11px; }
-.ep-ncpbar-row { display: grid; grid-template-columns: 110px 1fr 92px; align-items: center; gap: 10px; }
-.ep-ncpbar-label { font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ep-ncpbar-track { height: 8px; border-radius: 4px; background: #EFEDE8; overflow: hidden; }
-.ep-ncpbar-fill { display: block; height: 100%; border-radius: 4px; min-width: 0; }
-.ep-ncpbar-value { font-size: 11px; font-weight: 700; color: var(--ep-ink, #3C3C3C); text-align: right; white-space: nowrap; }
-
-/* Bottleneck card (board screen 9): warm tint, plain words. */
-.ep-bottleneck {
-  display: flex; gap: 10px; align-items: flex-start;
-  background: #FDF3E7; border: 1px solid #F5DFC4; border-radius: 12px;
-  padding: 13px 15px; font-size: 12.5px; color: #7A5A2E; margin-top: 16px;
-}
-.ep-bottleneck strong { color: #5C431E; }
-
-/* Stage-conversion rows (My Performance, board screen 12): the
-   funnel grid with a wider label column for "New → Contacted". */
-.ep-stageconv-row { grid-template-columns: 158px 1fr 46px; }
-
-/* Task Calendar (board screen 11): on phones the month cells show
-   dots, not event pills; the full event detail lives in the
-   agenda under the grid and in the tap-to-open modal. */
-@media (max-width: 767px) {
-  .lf-cal-events { flex-direction: row; flex-wrap: wrap; gap: 4px; }
-  .lf-cal-pill {
-    width: 7px; height: 7px; min-height: 0; padding: 0;
-    border-left: 0; border-radius: 50%;
-  }
-  .lf-cal-pill-time, .lf-cal-pill-title, .lf-cal-pill-team { display: none; }
-  .lf-cal-more { display: none; }
-  .lf-cal-cell-count { display: none; }
-  .ep-stagebar-row { grid-template-columns: 104px 1fr 74px; }
-  .ep-stageconv-row { grid-template-columns: 132px 1fr 40px; }
-}
-
-/* ================================================================
-   Role Redesign Batch 5 (Admin) — board classes for the Admin
-   screens: Lead Pool tiles + phone rows, Users phone rows, Audit
-   Log phone rows, Delete Request tiles, Status & Pipeline stage
-   list, System Settings Danger Zone card. Same 767px phone
-   breakpoint as the lead list (Batches 2–4).
-   ================================================================ */
-
-/* Lead Pool: 2 board stat tiles (A5-2). */
-.ep-pool-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
-.ep-pool-tile { padding: 18px; }
-
-/* Lead Pool phone rows (A5-3/A5-4): checkbox, name,
-   "Source • age", status pill. */
-.ep-pool-mobile { display: none; }
-.ep-pool-row { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-top: 1px solid #F0EFE8; }
-.ep-pool-row:first-child { border-top: none; }
-.ep-pool-row-open { display: flex; flex: 1; min-width: 0; align-items: center; gap: 10px; padding: 0; border: none; background: transparent; font: inherit; text-align: left; cursor: pointer; }
-.ep-pool-row-copy { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: 2px; }
-.ep-pool-row-copy strong { overflow: hidden; color: #29352E; font-size: 13px; font-weight: 800; text-overflow: ellipsis; white-space: nowrap; }
-.ep-pool-row-copy small { overflow: hidden; color: #898C82; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
-.ep-pool-row-pill { flex: 0 0 auto; max-width: 40%; overflow: hidden; padding: 4px 7px; border-radius: 6px; background: #F5F3E5; color: #77701E; font-size: 9px; font-weight: 800; text-overflow: ellipsis; white-space: nowrap; text-transform: capitalize; }
-.ep-pool-mobile-empty { padding: 28px 14px; color: #898C82; font-size: 12px; text-align: center; }
-
-/* Users & Roles phone rows (A7-5/A7-6/A7-8): avatar, name,
-   designation • department, role badge top-right. */
-.ep-users-mobile { display: none; }
-.ep-user-row { display: flex; width: 100%; align-items: center; gap: 12px; padding: 12px 14px; border: none; border-top: 1px solid #F0EFE8; background: transparent; font: inherit; text-align: left; cursor: pointer; }
-.ep-user-row:first-child { border-top: none; }
-.ep-user-row-avatar { display: inline-flex; flex: 0 0 auto; width: 38px; height: 38px; align-items: center; justify-content: center; border-radius: 50%; background: #978C21; color: #FFFFFF; font-size: 12px; font-weight: 800; }
-.ep-user-row-copy { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: 2px; }
-.ep-user-row-copy strong { overflow: hidden; color: #29352E; font-size: 13px; font-weight: 800; text-overflow: ellipsis; white-space: nowrap; }
-.ep-user-row-copy small { overflow: hidden; color: #898C82; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
-.ep-user-row-badge { flex: 0 0 auto; max-width: 38%; overflow: hidden; padding: 4px 8px; border-radius: 999px; background: #F5F3E5; color: #77701E; font-size: 9px; font-weight: 800; text-overflow: ellipsis; white-space: nowrap; }
-
-/* Audit Log phone rows (A9-1/A9-2/A9-7/A9-8/A9-9): actor name,
-   relative time, action pill, inline detail. */
-.ep-audit-mobile { display: none; }
-.ep-audit-row { display: flex; flex-direction: column; gap: 4px; padding: 12px 2px; border-top: 1px solid #F0EFE8; }
-.ep-audit-row:first-child { border-top: none; }
-.ep-audit-row-top { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
-.ep-audit-row-actor { min-width: 0; overflow: hidden; color: #29352E; font-size: 13px; font-weight: 800; text-overflow: ellipsis; white-space: nowrap; }
-.ep-audit-row-time { flex: 0 0 auto; color: #A2A398; font-size: 11px; }
-.ep-audit-row-action { align-self: flex-start; max-width: 100%; overflow: hidden; padding: 3px 8px; border-radius: 999px; background: #F5F3E5; color: #77701E; font-size: 10px; font-weight: 800; text-overflow: ellipsis; white-space: nowrap; }
-.ep-audit-row-detail { overflow: hidden; color: #898C82; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
-
-/* Delete Requests: 3 board stat tiles + All pill (A12-1). */
-.ep-delreq-tiles { display: flex; flex-wrap: wrap; align-items: stretch; gap: 10px; margin-bottom: 16px; }
-.ep-delreq-tile { display: flex; flex: 1 1 96px; flex-direction: column; align-items: flex-start; gap: 2px; padding: 12px 14px; border: 1px solid #EEECE2; border-radius: 14px; background: #FFFFFF; font: inherit; cursor: pointer; }
-.ep-delreq-tile.active { border-color: #978C21; background: #F5F3E5; }
-.ep-delreq-tile-count { color: #29352E; font-size: 22px; font-weight: 800; line-height: 1.1; }
-.ep-delreq-tile-label { color: #898C82; font-size: 10px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
-.ep-delreq-all { align-self: center; padding: 6px 12px; border: 1px solid #EEECE2; border-radius: 999px; background: #FFFFFF; color: #898C82; font: inherit; font-size: 11px; font-weight: 800; cursor: pointer; }
-.ep-delreq-all.active { border-color: #978C21; background: #978C21; color: #FFFFFF; }
-.ep-delreq-footnote { margin-top: 18px; color: #898C82; font-size: 12px; line-height: 1.6; }
-
-/* Status & Pipeline: the board's stage list (A10-1). */
-.ep-stage-list { overflow: hidden; border: 1px solid #EEECE2; border-radius: 14px; background: #FFFFFF; }
-.ep-stage-row { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-top: 1px solid #F0EFE8; }
-.ep-stage-row:first-child { border-top: none; }
-.ep-stage-grip { flex: 0 0 auto; width: 16px; height: 16px; color: #C9CBC0; }
-.ep-stage-dot { flex: 0 0 auto; width: 10px; height: 10px; border-radius: 50%; }
-.ep-stage-name { flex: 1; min-width: 0; overflow: hidden; color: #29352E; font-size: 13px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
-.ep-stage-edit { flex: 0 0 auto; padding: 6px; border: none; border-radius: 8px; background: transparent; color: #898C82; cursor: pointer; }
-.ep-stage-edit:hover { background: #F5F3E5; color: #77701E; }
-
-/* System Settings: the board's Danger Zone overview card (A11-4). */
-.ep-dz-card { padding: 18px; border: 1px solid #F3D9D3; border-radius: 14px; background: #FDF3F1; }
-.ep-dz-card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.ep-dz-card-title { display: inline-flex; align-items: center; gap: 6px; color: #9B2C1F; font-size: 14px; font-weight: 800; }
-.ep-dz-card-locked { display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 999px; background: #FFFFFF; color: #9B2C1F; font-size: 10px; font-weight: 800; }
-.ep-dz-card-note { margin-top: 8px; color: #7A4A42; font-size: 12px; line-height: 1.6; }
-.ep-dz-card-btn { margin-top: 12px; padding: 9px 16px; border: 1px solid #E5B7AD; border-radius: 10px; background: #FFFFFF; color: #9B2C1F; font: inherit; font-size: 12px; font-weight: 800; cursor: pointer; }
-.ep-dz-card-btn:hover { background: #FBE9E4; }
-
-/* Phone swap: board rows in, desktop tables out (A5-3/A7-5/A9-1). */
-@media (max-width: 767px) {
-  .ep-pool-desktop, .ep-users-desktop, .ep-audit-desktop { display: none; }
-  .ep-pool-mobile, .ep-users-mobile, .ep-audit-mobile { display: flex; flex-direction: column; }
-  .ep-pool-mobile, .ep-users-mobile { overflow: hidden; }
-}
