@@ -40,6 +40,19 @@ export interface User {
    * when present, and a login identifier alongside the Employee ID.
    */
   idraFaCode?: string;
+  /**
+   * 069: directory identity — field Code, Payroll Employee ID and
+   * official email. Any identifier signs the person in; ''/undefined
+   * when not recorded (or stripped for non-admin roster readers).
+   */
+  fieldCode?: string;
+  payrollId?: string;
+  officialEmail?: string;
+  /** Phase 4: how this session entered — 'hub' hides LeadFlow's own
+   *  profile/settings/user-management (the Hub controls them). */
+  entry?: 'standalone' | 'hub';
+  /** Phase 4: the Hub's theme carried in the hand-off (Addendum 3). */
+  theme?: 'dark' | 'light';
 
   // Legacy fields (Keep for existing code)
   name: string;

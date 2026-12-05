@@ -419,6 +419,37 @@ export default function UserManagement() {
   // ---- Bulk import ----
   const [showBulkImport, setShowBulkImport] = useState(false);
 
+  // ---- Employee Directory sync (Mahadi 2026-12-06) ----
+  const [syncingDirectory, setSyncingDirectory] = useState(false);
+  const [lastSyncRun, setLastSyncRun] = useState<any | null>(null);
+
+  useEffect(() => {
+    userService.getDirectorySyncStatus()
+      .then(run => setLastSyncRun(run))
+      .catch(() => undefined);
+  }, []);
+
+  const handleDirectorySync = async () => {
+    setSyncingDirectory(true);
+    try {
+      const report = await userService.runDirectorySync();
+      if (report.status === 'completed') {
+        toast.success(
+          `Directory synced: ${report.created} created, ${report.updated} updated, ${report.deactivated} deactivated, ${report.skipped} skipped.`
+        );
+      } else {
+        toast.error(report.error || 'Directory sync failed.');
+      }
+      const run = await userService.getDirectorySyncStatus().catch(() => null);
+      setLastSyncRun(run);
+      await loadData();
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : 'Directory sync failed.');
+    } finally {
+      setSyncingDirectory(false);
+    }
+  };
+
   /* ------------------------------------------------------------------ */
   /*  Load all data                                                      */
   /* ------------------------------------------------------------------ */
@@ -1211,6 +1242,27 @@ export default function UserManagement() {
       {/* ================================================================ */}
       {activeTab === 'employees' && (
         <div className="space-y-4">
+          {/* Employee Directory sync (Mahadi 2026-12-06): LeadFlow
+              follows the directory sheet for user creation. */}
+          <div className="ep-card flex flex-col md:flex-row md:items-center gap-3" style={{ padding: 12 }}>
+            <div className="flex-1">
+              <p className="text-sm font-semibold text-slate-800">Employee Directory</p>
+              <p className="text-xs text-slate-400">
+                {lastSyncRun
+                  ? `Last sync ${new Date(lastSyncRun.started_at).toLocaleString()} — ${lastSyncRun.created_count} created, ${lastSyncRun.updated_count} updated, ${lastSyncRun.deactivated_count} deactivated (${lastSyncRun.status}).`
+                  : 'Not synced yet. Sync creates/updates users from the directory sheet.'}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={handleDirectorySync}
+              disabled={syncingDirectory}
+              className="ep-btn ep-btn-primary"
+            >
+              {syncingDirectory ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
+              {syncingDirectory ? 'Syncing…' : 'Sync from Directory'}
+            </button>
+          </div>
           {/* Filters */}
           <div className="ep-card flex flex-col md:flex-row gap-3" style={{ padding: 12 }}>
             <div className="flex-1 flex items-center gap-2 bg-white border border-[#d9d9d2] rounded-[10px] px-3 py-2">
@@ -1275,6 +1327,14 @@ export default function UserManagement() {
                               <div>
                                 <p className="text-sm font-medium text-slate-800">{u.name}</p>
                                 <p className="text-xs text-slate-400">ID: {u.employeeId}</p>
+                                {/* 069: directory identifiers the person can sign in with. */}
+                                {(u.fieldCode || u.payrollId || u.officialEmail) && (
+                                  <p className="text-xs text-slate-400">
+                                    {[u.fieldCode && `Code ${u.fieldCode}`, u.payrollId && `Payroll ${u.payrollId}`, u.officialEmail]
+                                      .filter(Boolean)
+                                      .join(' · ')}
+                                  </p>
+                                )}
                               </div>
                             </div>
                           </td>

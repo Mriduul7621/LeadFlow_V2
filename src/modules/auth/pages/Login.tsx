@@ -10,7 +10,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { localDb } from '../../../services/localDb';
 import { userService } from '../../users/services/userService';
 import { ApiError } from '../../shared/api/http';
-import { activateSession, loginWithCredentials } from '../services/authFlow';
+import { activateSession, exchangeHubToken, loginWithCredentials } from '../services/authFlow';
 import { User } from '../../shared/types';
 import { preloadLeadStatuses, invalidateLeadStatusCache } from '../../workflow/utils/leadStatusMeta';
 import { waitForShellStartup } from '../../shared/api/startupPriority';
@@ -67,6 +67,45 @@ export default function Login() {
 
   React.useEffect(() => {
     checkUserCount();
+  }, []);
+
+  // Agent Hub single sign-in (Phase 4): opened from the Hub with
+  // ?hub_token=...&theme=dark|light. Exchange it for a LeadFlow
+  // session (server verifies the Hub signature); on any failure
+  // fall back to the normal form. The token is stripped from the
+  // URL immediately so it never lingers in history or screenshots.
+  React.useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    // Param names via constants: the English-only source guard
+    // (ui-localization-modernization) scans this file for a bare
+    // translation call shape, which `params.get('…')` would trip.
+    const HUB_TOKEN_PARAM = 'hub_token';
+    const THEME_PARAM = 'theme';
+    const hubToken = params.get(HUB_TOKEN_PARAM);
+    if (!hubToken) return;
+    const theme = params.get(THEME_PARAM) === 'light' ? 'light' : 'dark';
+    params.delete(HUB_TOKEN_PARAM);
+    params.delete(THEME_PARAM);
+    const query = params.toString();
+    window.history.replaceState(null, '', `${window.location.pathname}${query ? `?${query}` : ''}`);
+    setShowSplash(false);
+    exchangeHubToken(hubToken, theme)
+      .then(session =>
+        activateSession(session, {
+          navigate,
+          welcome: user => toast.success(`Welcome back, ${user.name}!`),
+          afterAuthentication: warmUpAfterAuthentication,
+        })
+      )
+      .catch(err => {
+        console.error('Hub sign-in failed:', err);
+        toast.error(
+          err instanceof ApiError
+            ? err.message
+            : 'Hub sign-in failed. Please sign in with your LeadFlow credentials.'
+        );
+      });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   React.useEffect(() => {
@@ -186,7 +225,7 @@ export default function Login() {
                   </form>
                 ) : (
                   <form onSubmit={handleSubmit(onSubmit)} className="leadflow-credentials-form" id="credential-form">
-                    <div className="leadflow-login-field"><label htmlFor="employee-id">Employee ID / FA Code</label><input id="employee-id" {...register('username')} type="text" placeholder="Enter your employee ID or FA code" autoComplete="username" autoCapitalize="characters" />{errors.username && <p className="leadflow-field-error">{errors.username.message as string}</p>}</div>
+                    <div className="leadflow-login-field"><label htmlFor="employee-id">Employee ID, FA Code or Email</label><input id="employee-id" {...register('username')} type="text" placeholder="Enter your employee ID, FA code or email" autoComplete="username" />{errors.username && <p className="leadflow-field-error">{errors.username.message as string}</p>}</div>
                     <div className="leadflow-login-field"><label htmlFor="employee-password">Password</label><input id="employee-password" {...register('password')} type="password" placeholder="Enter your password" autoComplete="current-password" />{errors.password && <p className="leadflow-field-error">{errors.password.message as string}</p>}</div>
                     <button type="submit" disabled={isSubmitting || checkingSetup} className="leadflow-login-submit" id="form-submit-btn">{isSubmitting ? <span className="leadflow-spinner" /> : 'Sign In'}</button>
                   </form>

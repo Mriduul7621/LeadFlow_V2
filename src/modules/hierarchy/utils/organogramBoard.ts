@@ -57,6 +57,8 @@ export interface BoardPerson {
   employeeId: string;
   name: string;
   initials: string;
+  /** Unified profile photo (Mahadi, 2026-12-06); '' = initials. */
+  avatarUrl: string;
   /** Uppercase board label, e.g. 'CHIEF EXECUTIVE OFFICER', 'BE • RBM'. */
   roleLabel: string;
   level: number;
@@ -240,6 +242,7 @@ function toBoardPerson(
     employeeId: node.employeeId,
     name: node.name,
     initials: personInitials(node.name),
+    avatarUrl: String((node as any).avatarUrl || ''),
     roleLabel,
     level: node.level,
     isCeo: roleLabel === 'CHIEF EXECUTIVE OFFICER',

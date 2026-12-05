@@ -513,14 +513,14 @@ describe('Targets — endpoints (HTTP, PGlite)', () => {
     );
   }
 
-  it('migration 068 up() runs twice cleanly and is the migration tail', async () => {
+  it('migration 068 up() runs twice cleanly (069 is now the migration tail)', async () => {
     await migration068Up();
     await migration068Up();
     const cols = (await pool.query(
       `SELECT column_name FROM information_schema.columns WHERE table_name = 'lead_targets' ORDER BY column_name`,
     )).rows.map((r: any) => r.column_name);
     assert.deepEqual(cols, ['created_at', 'id', 'period', 'set_by', 'target_amount', 'updated_at', 'user_id']);
-    assert.equal(MIGRATION_IDS[MIGRATION_IDS.length - 1], '068_lead_targets');
+    assert.equal(MIGRATION_IDS[MIGRATION_IDS.length - 1], '069_directory_identity');
     assert.ok(MIGRATION_IDS.indexOf('068_lead_targets') > MIGRATION_IDS.indexOf('067_stage_rules_next_action'));
   });
 

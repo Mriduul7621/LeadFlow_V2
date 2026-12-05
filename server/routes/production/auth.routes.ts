@@ -13,6 +13,7 @@
  */
 import { Router } from 'express';
 import bcrypt from 'bcryptjs';
+import jwt from 'jsonwebtoken';
 import { getPool } from '../../database/connection.js';
 import { revokeDangerZoneUnlocks } from '../../services/DangerZoneService.js';
 import {
@@ -51,6 +52,77 @@ import {
 } from './shared.js';
 
 const router = Router();
+
+/* ====================================================================
+   DIRECTORY IDENTITY (069) — any-identifier login
+==================================================================== */
+
+/**
+ * The 069 identity columns (field_code / payroll_id /
+ * official_email) exist on every migrated database, but minimal
+ * test schemas predate them. Detect once per process (the
+ * roleAccessDefaults hasTouchColumn pattern) so login keeps
+ * working on a pre-069 schema instead of 500ing on a missing
+ * column.
+ */
+let identityColumnsCache: boolean | null = null;
+async function hasIdentityColumns(pool: { query: Function }): Promise<boolean> {
+  if (identityColumnsCache !== null) return identityColumnsCache;
+  try {
+    const result = await pool.query(
+      `SELECT COUNT(*)::int AS count FROM information_schema.columns
+        WHERE table_name = 'users'
+          AND column_name IN ('field_code', 'payroll_id', 'official_email')`
+    );
+    identityColumnsCache = (result.rows[0]?.count ?? 0) === 3;
+  } catch {
+    identityColumnsCache = false;
+  }
+  return identityColumnsCache;
+}
+
+/** Test seam: forget the cached 069-column probe. */
+export function _resetIdentityColumnsCacheForTest(): void {
+  identityColumnsCache = null;
+}
+
+/** The login identifier WHERE clause (one bind param, $1). */
+function loginIdentifierWhere(withIdentityColumns: boolean): string {
+  const base = `UPPER(u.employee_id) = UPPER($1) OR UPPER(u.email) = UPPER($1) OR UPPER(u.idra_fa_code) = UPPER($1)`;
+  return withIdentityColumns
+    ? `${base} OR UPPER(u.field_code) = UPPER($1) OR UPPER(u.payroll_id) = UPPER($1) OR LOWER(u.official_email) = LOWER($1)`
+    : base;
+}
+
+/* ====================================================================
+   AGENT HUB TOKEN EXCHANGE (Phase 4, Mahadi 2026-12-06)
+==================================================================== */
+
+/**
+ * The Hub's RS256 issuer identity (api/_lib/signJwt.js in the
+ * Agent Hub repo): iss 'shanta-life-agent-hub', claims
+ * sub/name/role/iat/exp. LeadFlow verifies with the Hub PUBLIC key
+ * from the HUB_PUBLIC_KEY_PEM env var (PEM text; \n-escaped values
+ * are unescaped). HUB_KID, when set, must match the token header.
+ * NO key material lives in code — unset env = 503, fail closed.
+ */
+const HUB_ISSUER = 'shanta-life-agent-hub';
+
+function hubPublicKeyPem(): string | null {
+  const raw = (process.env.HUB_PUBLIC_KEY_PEM || '').trim();
+  if (!raw) return null;
+  const pem = raw.replace(/\\n/g, '\n').trim();
+  return pem.includes('-----BEGIN PUBLIC KEY-----') ? pem : null;
+}
+
+function hubTokenKid(token: string): string | null {
+  try {
+    const header = JSON.parse(Buffer.from(String(token).split('.')[0] || '', 'base64url').toString('utf8'));
+    return typeof header?.kid === 'string' ? header.kid : null;
+  } catch {
+    return null;
+  }
+}
 
 /* ====================================================================
    FIRST-ADMIN BOOTSTRAP (secure, unauthenticated, guarded)
@@ -127,7 +199,7 @@ router.post('/auth/bootstrap-admin', async (req, res) => {
     // A5 (DZ-4): newly issued tokens carry the policy lifetime.
     const token = signToken({ id: adminUser.id, employeeId, role: 'ADMIN', email, name: fullName }, { expiresInDays: await getTokenLifetimeDays() });
     const { password: _pw, ...safeUser } = adminUser;
-    return sendJson(res, 201, { success: true, token, user: safeUser });
+    return sendJson(res, 201, { success: true, token, user: { ...safeUser, entry: 'standalone', theme: 'dark' } });
   }
 
   const pool = getPool();
@@ -207,7 +279,11 @@ router.post('/auth/login', async (req, res) => {
         String(item.employeeId || '').toUpperCase() === loginId.toUpperCase() ||
         String(item.email || '').toLowerCase() === loginId.toLowerCase() ||
         // 064: the IDRA FA Code is a third login identifier.
-        String((item as any).idraFaCode || '').toUpperCase() === loginId.toUpperCase()
+        String((item as any).idraFaCode || '').toUpperCase() === loginId.toUpperCase() ||
+        // 069: directory identifiers — field Code, Payroll ID, official email.
+        String((item as any).fieldCode || '').toUpperCase() === loginId.toUpperCase() ||
+        String((item as any).payrollId || '').toUpperCase() === loginId.toUpperCase() ||
+        String((item as any).officialEmail || '').toLowerCase() === loginId.toLowerCase()
     );
     if (!user || !user.password) {
       logAuthLoginFailed({ reason: 'invalid_credentials' });
@@ -251,7 +327,7 @@ router.post('/auth/login', async (req, res) => {
     const token = signToken({ id: user.id, employeeId: user.employeeId, role: normalizeRole(user.role), email: user.email, name: user.fullName || user.name }, { expiresInDays: await getTokenLifetimeDays() });
     logAuthLoginSuccess({ userId: user.id, role: normalizeRole(user.role) });
     const { password: _pw, ...safeUser } = user;
-    return res.status(200).json({ token, user: { ...safeUser, name: user.fullName || user.name } });
+    return res.status(200).json({ token, user: { ...safeUser, name: user.fullName || user.name, entry: 'standalone', theme: 'dark' } });
   }
 
   const perf = createPerf('auth.login');
@@ -264,9 +340,13 @@ router.post('/auth/login', async (req, res) => {
     // re-fetch roles/notifications/dashboard data).
     // 064: the login identifier is the Employee ID, the email, or
     // the IDRA FA Code — one account, three ways to name it.
+    // 069: the directory identifiers (field Code, Payroll ID,
+    // official email) name the same account too — any identifier
+    // the person has works (unified identity, Mahadi 2026-12-06).
+    const withIdentity = await hasIdentityColumns(pool);
     const result = await pool.query(
       `${USER_SELECT}
-       WHERE UPPER(u.employee_id) = UPPER($1) OR UPPER(u.email) = UPPER($1) OR UPPER(u.idra_fa_code) = UPPER($1)
+       WHERE ${loginIdentifierWhere(withIdentity)}
        LIMIT 1`,
       [loginId]
     );
@@ -348,6 +428,106 @@ router.post('/auth/login', async (req, res) => {
 });
 
 /**
+ * POST /auth/hub-exchange — Agent Hub single sign-in (Phase 4).
+ * ------------------------------------------------------------------
+ * The Hub mints an RS256 token at Hub login (iss
+ * 'shanta-life-agent-hub', sub = the person's Employee ID). When a
+ * user opens LeadFlow FROM the Hub, the client posts that token
+ * here; LeadFlow verifies it against HUB_PUBLIC_KEY_PEM, resolves
+ * the person by ANY identifier (069), and mints its own session
+ * token carrying `entry: 'hub'` + the Hub's current `theme`
+ * (Addendum 3 — one theme across apps). In Hub-entry mode the
+ * client hides LeadFlow's own profile/settings/user-management
+ * (Addendum — Hub controls them); standalone login is unchanged.
+ *
+ * Fail closed everywhere: unset key env -> 503; bad signature /
+ * wrong issuer / kid mismatch / unknown or inactive person -> one
+ * generic 401 (no enumeration). The Hub token is never logged.
+ * No account is created here — the directory sync provisions.
+ */
+router.post('/auth/hub-exchange', async (req, res) => {
+  const hubToken = clean(req.body?.hubToken || req.body?.token);
+  const theme = clean(req.body?.theme).toLowerCase() === 'light' ? 'light' : 'dark';
+  if (!hubToken) {
+    return sendJson(res, 400, { success: false, message: 'Hub token is required' });
+  }
+  const publicKey = hubPublicKeyPem();
+  if (!publicKey) {
+    return sendJson(res, 503, { success: false, message: 'Hub sign-in is not configured on this server.' });
+  }
+  const expectedKid = clean(process.env.HUB_KID);
+  if (expectedKid && hubTokenKid(hubToken) !== expectedKid) {
+    logAuthLoginFailed({ reason: 'invalid_credentials' });
+    return sendJson(res, 401, { success: false, message: 'Invalid credentials' });
+  }
+  let claims: any;
+  try {
+    claims = jwt.verify(hubToken, publicKey, { algorithms: ['RS256'], issuer: HUB_ISSUER });
+  } catch {
+    logAuthLoginFailed({ reason: 'invalid_credentials' });
+    return sendJson(res, 401, { success: false, message: 'Invalid credentials' });
+  }
+  const sub = clean(claims?.sub);
+  if (!sub) {
+    logAuthLoginFailed({ reason: 'invalid_credentials' });
+    return sendJson(res, 401, { success: false, message: 'Invalid credentials' });
+  }
+
+  if (!useDb()) {
+    if (!demoModeAllowed()) {
+      return sendJson(res, 503, { success: false, message: 'Database is not configured. Cannot authenticate in production.' });
+    }
+    const user = fallbackStore.users.find(
+      item =>
+        String(item.employeeId || '').toUpperCase() === sub.toUpperCase() ||
+        String(item.email || '').toLowerCase() === sub.toLowerCase() ||
+        String((item as any).idraFaCode || '').toUpperCase() === sub.toUpperCase() ||
+        String((item as any).fieldCode || '').toUpperCase() === sub.toUpperCase() ||
+        String((item as any).payrollId || '').toUpperCase() === sub.toUpperCase() ||
+        String((item as any).officialEmail || '').toLowerCase() === sub.toLowerCase()
+    );
+    if (!user || user.status === 'Inactive' || user.isActive === false) {
+      logAuthLoginFailed({ reason: 'invalid_credentials' });
+      return sendJson(res, 401, { success: false, message: 'Invalid credentials' });
+    }
+    const token = signToken(
+      { id: user.id, employeeId: user.employeeId, role: normalizeRole(user.role), email: user.email, name: user.fullName || user.name, entry: 'hub', theme },
+      { expiresInDays: await getTokenLifetimeDays() }
+    );
+    logAuthLoginSuccess({ userId: user.id, role: normalizeRole(user.role) });
+    const { password: _pw, ...safeUser } = user;
+    return sendJson(res, 200, { token, user: { ...safeUser, name: user.fullName || user.name, entry: 'hub', theme }, entry: 'hub', theme });
+  }
+
+  try {
+    const pool = getPool();
+    const withIdentity = await hasIdentityColumns(pool);
+    const result = await pool.query(
+      `${USER_SELECT}
+       WHERE ${loginIdentifierWhere(withIdentity)}
+       LIMIT 1`,
+      [sub]
+    );
+    const user = result.rows[0];
+    if (!user || user.is_active === false || String(user.account_status || '').toUpperCase() === 'INACTIVE') {
+      logAuthLoginFailed({ reason: 'invalid_credentials' });
+      return sendJson(res, 401, { success: false, message: 'Invalid credentials' });
+    }
+    const role = user.role_code || 'EMPLOYEE';
+    const token = signToken(
+      { id: user.id, employeeId: user.employee_id, role, email: user.email, name: user.full_name, entry: 'hub', theme },
+      { expiresInDays: await getTokenLifetimeDays() }
+    );
+    logAuthLoginSuccess({ userId: user.id, role });
+    void pool.query('UPDATE users SET last_login = NOW() WHERE id = $1', [user.id]).catch(() => undefined);
+    const sessionRow = await withMembershipDepartments(pool, user);
+    return sendJson(res, 200, { token, user: { ...mapUserRow(sessionRow, sessionRow.manager_employee_id), entry: 'hub', theme }, entry: 'hub', theme });
+  } catch (error: any) {
+    return sendJson(res, dbErrorStatus(error), { success: false, message: error?.message || 'Hub sign-in failed' });
+  }
+});
+
+/**
  * GET /auth/session — authoritative session validation for app startup.
  * ------------------------------------------------------------------
  * The browser must never treat its cached auth state (Zustand persist /
@@ -405,7 +585,11 @@ router.get('/auth/session', requireAuth, async (req: any, res) => {
       }
       perf.finish(res);
       const sessionRow = await withMembershipDepartments(getPool(), row);
-      return sendJson(res, 200, { success: true, data: mapUserRow(sessionRow, sessionRow.manager_employee_id) });
+      // Hub-entry mode survives cold starts: the entry + theme
+      // claims minted at exchange time ride along (Phase 4).
+      const entry = (claim as any)?.entry === 'hub' ? 'hub' : 'standalone';
+      const theme = (claim as any)?.theme === 'light' ? 'light' : 'dark';
+      return sendJson(res, 200, { success: true, data: { ...mapUserRow(sessionRow, sessionRow.manager_employee_id), entry, theme } });
     } catch (error: any) {
       perf.finish(res);
       return sendJson(res, dbErrorStatus(error), {
@@ -441,7 +625,9 @@ router.get('/auth/session', requireAuth, async (req: any, res) => {
     return sendJson(res, 401, { success: false, message: 'Your account is inactive. Please contact an administrator.' });
   }
   const { password: _pw, ...safeSessionUser } = demoUser;
-  return sendJson(res, 200, { success: true, data: safeSessionUser });
+  const entry = (claim as any)?.entry === 'hub' ? 'hub' : 'standalone';
+  const theme = (claim as any)?.theme === 'light' ? 'light' : 'dark';
+  return sendJson(res, 200, { success: true, data: { ...safeSessionUser, entry, theme } });
 });
 
 router.put('/auth/profile', requireAuth, async (req, res) => {
@@ -520,6 +706,143 @@ router.put('/auth/profile', requireAuth, async (req, res) => {
     }
     return sendJson(res, dbErrorStatus(error), { success: false, message: error?.message || 'Profile update failed.' });
   }
+});
+
+/* ------------------------------------------------------------------ */
+/* Unified profile photo (Mahadi, 2026-12-06)                          */
+/*                                                                     */
+/* ONE photo across all apps: the central store is the Learning Hub    */
+/* Supabase Storage bucket `avatars`, key `<employee_id>/avatar.jpg`   */
+/* (LH 0033 system; public URL …/object/public/avatars/<id>/avatar.jpg). */
+/* Uploads go server-side with the LH service key (env                  */
+/* LEARNINGHUB_SUPABASE_URL + LEARNINGHUB_SERVICE_ROLE_KEY — set by     */
+/* Mahadi on the LeadFlow project; never hardcoded). When the env is   */
+/* not set the endpoint answers an honest 503 and the client keeps     */
+/* the legacy local-only avatar. On success the LeadFlow               */
+/* `profile_photo` column is pointed at the LH public URL so every     */
+/* existing display path shows the same photo.                         */
+/* ------------------------------------------------------------------ */
+const LH_AVATAR_BUCKET = 'avatars';
+const PROFILE_PHOTO_MAX_BYTES = 2 * 1024 * 1024;
+const PROFILE_PHOTO_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
+
+let profilePhotoFetch: typeof fetch = (...args: Parameters<typeof fetch>) => fetch(...args);
+/** Test seam: stub the LH Storage HTTP call. Pass null to restore. */
+export function _setProfilePhotoFetchForTest(fn: typeof fetch | null): void {
+  profilePhotoFetch = fn || ((...args: Parameters<typeof fetch>) => fetch(...args));
+}
+
+function lhStorageConfig(): { url: string; key: string } | null {
+  const url = String(process.env.LEARNINGHUB_SUPABASE_URL || '').replace(/\/+$/, '');
+  const key = String(process.env.LEARNINGHUB_SERVICE_ROLE_KEY || '');
+  return url && key ? { url, key } : null;
+}
+
+export function lhAvatarPublicUrl(employeeId: string): string {
+  const cfg = lhStorageConfig();
+  if (!cfg || !employeeId) return '';
+  return `${cfg.url}/storage/v1/object/public/${LH_AVATAR_BUCKET}/${encodeURIComponent(employeeId)}/avatar.jpg`;
+}
+
+function profilePhotoClaim(req: any): { id: string; employeeId: string } | null {
+  const claim = req.currentUser as { id?: string; employeeId?: string } | undefined;
+  const id = String(claim?.id || '').trim();
+  const employeeId = String(claim?.employeeId || '').trim();
+  return employeeId ? { id, employeeId } : null;
+}
+
+router.post('/auth/profile-photo', requireAuth, async (req, res) => {
+  const claim = profilePhotoClaim(req);
+  if (!claim) {
+    return sendJson(res, 401, { success: false, message: 'Your session does not identify a user.' });
+  }
+  const body = req.body || {};
+  const contentType = String(body.contentType || '').toLowerCase();
+  if (!PROFILE_PHOTO_TYPES.has(contentType)) {
+    return sendJson(res, 400, { success: false, message: 'Profile photo must be a JPEG, PNG or WebP image.' });
+  }
+  const rawBase64 = String(body.imageBase64 || '').replace(/^data:[^;]+;base64,/, '');
+  let bytes: Buffer;
+  try {
+    bytes = Buffer.from(rawBase64, 'base64');
+  } catch {
+    return sendJson(res, 400, { success: false, message: 'Profile photo data is not valid base64.' });
+  }
+  if (!bytes.length) {
+    return sendJson(res, 400, { success: false, message: 'Profile photo data is empty.' });
+  }
+  if (bytes.length > PROFILE_PHOTO_MAX_BYTES) {
+    return sendJson(res, 400, { success: false, message: 'Profile photo must be 2MB or smaller.' });
+  }
+
+  const cfg = lhStorageConfig();
+  if (!cfg) {
+    return sendJson(res, 503, {
+      success: false,
+      code: 'lh_storage_unconfigured',
+      message: 'The shared photo store is not configured yet (LEARNINGHUB_SUPABASE_URL / LEARNINGHUB_SERVICE_ROLE_KEY). The photo can still be saved on this device.',
+    });
+  }
+
+  const objectPath = `${LH_AVATAR_BUCKET}/${encodeURIComponent(claim.employeeId)}/avatar.jpg`;
+  let upload: Response;
+  try {
+    upload = await profilePhotoFetch(`${cfg.url}/storage/v1/object/${objectPath}`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${cfg.key}`,
+        apikey: cfg.key,
+        'Content-Type': contentType,
+        'x-upsert': 'true',
+      },
+      body: bytes as any,
+    });
+  } catch {
+    return sendJson(res, 502, { success: false, message: 'Could not reach the shared photo store. Try again.' });
+  }
+  if (!upload.ok) {
+    return sendJson(res, 502, { success: false, message: `Shared photo store refused the upload (${upload.status}).` });
+  }
+
+  const avatarUrl = lhAvatarPublicUrl(claim.employeeId);
+  if (useDb() && claim.id) {
+    try {
+      const pool = getPool();
+      await pool.query(`UPDATE users SET profile_photo = $1, updated_at = NOW() WHERE id = $2`, [avatarUrl, claim.id]);
+    } catch {
+      // The photo is stored centrally; the local pointer is a
+      // convenience for existing display paths — never fail the
+      // upload over it.
+    }
+  }
+  return sendJson(res, 200, { success: true, data: { avatarUrl } });
+});
+
+router.delete('/auth/profile-photo', requireAuth, async (req, res) => {
+  const claim = profilePhotoClaim(req);
+  if (!claim) {
+    return sendJson(res, 401, { success: false, message: 'Your session does not identify a user.' });
+  }
+  const cfg = lhStorageConfig();
+  if (cfg) {
+    try {
+      await profilePhotoFetch(
+        `${cfg.url}/storage/v1/object/${LH_AVATAR_BUCKET}/${encodeURIComponent(claim.employeeId)}/avatar.jpg`,
+        { method: 'DELETE', headers: { Authorization: `Bearer ${cfg.key}`, apikey: cfg.key } },
+      );
+    } catch {
+      // Best-effort: clearing the local pointer below still applies.
+    }
+  }
+  if (useDb() && claim.id) {
+    try {
+      const pool = getPool();
+      await pool.query(`UPDATE users SET profile_photo = NULL, updated_at = NOW() WHERE id = $1`, [claim.id]);
+    } catch {
+      return sendJson(res, 500, { success: false, message: 'Could not clear the profile photo.' });
+    }
+  }
+  return sendJson(res, 200, { success: true, data: { avatarUrl: '' } });
 });
 
 router.post('/auth/change-password', requireAuth, async (req, res) => {

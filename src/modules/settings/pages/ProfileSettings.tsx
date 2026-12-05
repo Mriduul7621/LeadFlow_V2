@@ -10,6 +10,9 @@ import {
 } from '../../notifications/services/pushService';
 import { toast } from 'sonner';
 import { EnterprisePageHeader } from '../../workspace/components/EnterprisePrimitives';
+import { UserAvatar } from '../../shared/components/UserAvatar';
+import { removeProfilePhoto, uploadProfilePhoto } from '../../shared/profilePhoto';
+import { ApiError } from '../../shared/api/http';
 
 export default function ProfileSettings() {
   const { user, login, isOfflineMode } = useAuthStore();
@@ -23,6 +26,54 @@ export default function ProfileSettings() {
   const [savingPassword, setSavingPassword] = useState(false);
   const [pushState, setPushState] = useState<PushReminderState | 'loading'>('loading');
   const [pushBusy, setPushBusy] = useState(false);
+  const [photoBusy, setPhotoBusy] = useState(false);
+
+  /**
+   * Unified profile photo (Mahadi, 2026-12-06): one photo across
+   * Agent Hub, Learning Hub and LeadFlow — uploaded to the shared
+   * LH store; device-local fallback until the store is configured.
+   */
+  const handlePhotoFile = async (file: File) => {
+    if (!user) return;
+    setPhotoBusy(true);
+    try {
+      const result = await uploadProfilePhoto(file);
+      login(
+        { ...user, avatarUrl: result.avatarUrl },
+        useAuthStore.getState().token || undefined,
+        isOfflineMode,
+      );
+      toast.success(
+        result.central
+          ? 'Profile photo updated — it now shows in every app.'
+          : 'Photo saved on this device — the shared photo store is not configured yet.',
+      );
+    } catch (error) {
+      toast.error(
+        error instanceof ApiError || error instanceof Error
+          ? error.message
+          : 'Profile photo upload failed.',
+      );
+    } finally {
+      setPhotoBusy(false);
+    }
+  };
+
+  const handleRemovePhoto = async () => {
+    if (!user) return;
+    setPhotoBusy(true);
+    try {
+      await removeProfilePhoto();
+      login(
+        { ...user, avatarUrl: '' },
+        useAuthStore.getState().token || undefined,
+        isOfflineMode,
+      );
+      toast.success('Profile photo removed.');
+    } finally {
+      setPhotoBusy(false);
+    }
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -130,6 +181,46 @@ export default function ProfileSettings() {
   return (
     <div className="ep-page" style={{ maxWidth: 720 }}>
       <EnterprisePageHeader path="/settings" />
+
+      <section className="ep-card" style={{ marginBottom: 16 }}>
+        <div className="ep-cardhead">
+          <h3>Profile photo</h3>
+        </div>
+        <div className="flex items-center gap-4">
+          <UserAvatar
+            name={user?.name || 'U'}
+            employeeId={user?.employeeId}
+            avatarUrl={user?.avatarUrl}
+            className="ep-avatar"
+            style={{ width: 64, height: 64, fontSize: 20 }}
+            imgClassName="w-full h-full object-cover rounded-full"
+          />
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="ep-btn ep-btn-primary" style={{ cursor: photoBusy ? 'wait' : 'pointer' }}>
+              {photoBusy ? 'Uploading…' : user?.avatarUrl ? 'Change photo' : 'Upload photo'}
+              <input
+                type="file"
+                accept="image/*"
+                className="hidden"
+                disabled={photoBusy}
+                onChange={event => {
+                  const file = event.target.files?.[0];
+                  if (file) void handlePhotoFile(file);
+                  event.target.value = '';
+                }}
+              />
+            </label>
+            {user?.avatarUrl ? (
+              <button type="button" className="ep-btn" disabled={photoBusy} onClick={() => void handleRemovePhoto()}>
+                Remove
+              </button>
+            ) : null}
+          </div>
+        </div>
+        <p className="mt-3 text-sm text-stone-500">
+          One photo for every app — it shows in LeadFlow, Learning Hub and Agent Hub.
+        </p>
+      </section>
 
       <section className="ep-card" style={{ marginBottom: 16 }}>
         <div className="ep-cardhead">

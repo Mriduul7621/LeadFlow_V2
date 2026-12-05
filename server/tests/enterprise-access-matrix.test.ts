@@ -67,8 +67,10 @@ describe('access matrix — the default grant table (2026-11-19 change)', () => 
   });
 
   it('rolesWithDefaultGrant(reports.view) is exactly the standard role set', () => {
+    // C_LEVEL joined the set with migration 069 (Mahadi, 2026-12-06):
+    // the read-only EXECUTIVE grant set includes reports.view.
     assert.deepEqual(rolesWithDefaultGrant('reports.view').sort(), [
-      'ASM', 'BDM', 'BE', 'BH', 'CEO', 'EMPLOYEE', 'MANAGER', 'RM', 'RO', 'SBE', 'SM', 'TEAM_LEAD',
+      'ASM', 'BDM', 'BE', 'BH', 'CEO', 'C_LEVEL', 'EMPLOYEE', 'MANAGER', 'RM', 'RO', 'SBE', 'SM', 'TEAM_LEAD',
     ]);
   });
 

@@ -9,6 +9,7 @@ import calendarRouter from './production/calendar.routes.js';
 import dangerZoneRouter from './production/dangerZone.routes.js';
 import roadshowsRouter from './production/roadshows.routes.js';
 import usersRouter from './production/users.routes.js';
+import directorySyncRouter from './production/directorySync.routes.js';
 import targetsRouter from './production/targets.routes.js';
 import leadsRouter from './production/leads.routes.js';
 import dashboardRouter from './production/dashboard.routes.js';
@@ -106,6 +107,16 @@ router.use(authRouter);
 ==================================================================== */
 
 router.use(usersRouter);
+
+/* ====================================================================
+   DIRECTORY SYNC — ./production/directorySync.routes.ts (Mahadi
+   2026-12-06): Employee Directory sheet -> LeadFlow users. New
+   paths (/users/directory-sync) — mounted after the users domain;
+   no overlap with /users/:id (registered inside usersRouter, which
+   Express matches first for its own paths).
+==================================================================== */
+
+router.use(directorySyncRouter);
 
 /* ====================================================================
    TARGETS — ./production/targets.routes.ts (Phase 3 Targets,

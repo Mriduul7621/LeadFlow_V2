@@ -24,6 +24,7 @@ import { User } from '../../shared/types';
 
 export const LOGIN_ENDPOINT = '/api/auth/login';
 export const SESSION_ENDPOINT = '/api/auth/session';
+export const HUB_EXCHANGE_ENDPOINT = '/api/auth/hub-exchange';
 
 export interface EstablishedSession {
   token: string;
@@ -54,6 +55,21 @@ export async function loginWithCredentials(employeeId: string, password: string)
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ employeeId, password }),
+  });
+  return extractLoginPayload(body);
+}
+
+/**
+ * POST /api/auth/hub-exchange — Agent Hub single sign-in (Phase 4).
+ * The Hub token is verified server-side; the returned LeadFlow
+ * session carries entry='hub' + the Hub theme, which the shell
+ * reads back off the token (hubEntry.ts).
+ */
+export async function exchangeHubToken(hubToken: string, theme: 'dark' | 'light'): Promise<EstablishedSession> {
+  const body = await apiRequest<unknown>(HUB_EXCHANGE_ENDPOINT, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ hubToken, theme }),
   });
   return extractLoginPayload(body);
 }

@@ -4,6 +4,7 @@ import type { Lead } from '../../shared/types';
 import type { TeamOverviewPerson } from '../../team/services/teamOverviewService';
 import { memberCompletions } from '../../workspace/utils/teamWorkspaceData';
 import { agentPerformanceKpis } from '../../workspace/utils/agentWorkspaceData';
+import { UserAvatar } from '../../shared/components/UserAvatar';
 
 /**
  * TeamPerformanceBoard — the Team Lead board's Team Performance
@@ -31,16 +32,6 @@ import { agentPerformanceKpis } from '../../workspace/utils/agentWorkspaceData';
  * an honest weekly rate from.
  */
 
-function initialsOf(name: string): string {
-  return String(name || '?')
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map(part => part[0])
-    .join('')
-    .toUpperCase() || '?';
-}
 
 export function TeamPerformanceBoard(props: {
   people: TeamOverviewPerson[];
@@ -130,7 +121,7 @@ export function TeamPerformanceBoard(props: {
                 className="ep-member-row"
                 aria-label={`Open ${row.person.name}'s detail`}
               >
-                <span className="ep-miniavatar" aria-hidden="true">{initialsOf(row.person.name)}</span>
+                <UserAvatar name={row.person.name} employeeId={row.person.employeeId} className="ep-miniavatar" />
                 <span className="ep-member-copy">
                   <strong>{row.person.name}</strong>
                   <small>{row.assigned} leads • {row.converted} converted</small>

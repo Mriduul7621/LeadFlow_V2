@@ -311,6 +311,7 @@ export const jsonbOr = (value: any, fallback: any = null): any => {
 export const DEFAULT_ROLES: Array<{ code: string; name: string; level: number }> = [
   { code: 'ADMIN', name: 'Administrator', level: 1 },
   { code: 'CEO', name: 'Chief Executive Officer', level: 1 },
+  { code: 'C_LEVEL', name: 'C Level', level: 1 },
   { code: 'MANAGER', name: 'Manager', level: 2 },
   { code: 'TEAM_LEAD', name: 'Team Lead', level: 3 },
   { code: 'EMPLOYEE', name: 'Employee', level: 4 },
@@ -387,6 +388,24 @@ export function mapUserRow(row: any, managerEmployeeId?: string | null) {
      * when present, and a login identifier alongside the Employee ID.
      */
     idraFaCode: row.idra_fa_code || '',
+    /**
+     * 069: directory identity — field Code, Payroll Employee ID and
+     * official email ('' when not recorded). Any of them signs the
+     * person in; the admin panel shows them so Mahadi can see which
+     * identifiers a synced user carries.
+     */
+    fieldCode: row.field_code || '',
+    payrollId: row.payroll_id || '',
+    officialEmail: row.official_email || '',
+    /**
+     * Phase 4 (unified identity): how this session entered the app.
+     * 'standalone' is the default for every direct sign-in; the
+     * session validator and the Hub exchange override both fields
+     * from the token claims, so the login response and the session
+     * response always describe the same entry mode + theme.
+     */
+    entry: 'standalone',
+    theme: 'dark',
     fullName: row.full_name,
     name: row.full_name,
     email: row.email || '',
@@ -465,6 +484,9 @@ export function stripUserPiiForCaller(mappedUser: any, caller: CallerDbInfo | nu
     email: '',
     phone: '',
     idraFaCode: '',
+    // 069: payroll/official-email identifiers are contact PII too.
+    payrollId: '',
+    officialEmail: '',
     lastLogin: null,
     failedLoginAttempts: 0,
     lockedUntil: null,
