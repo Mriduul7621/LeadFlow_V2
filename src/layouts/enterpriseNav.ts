@@ -197,6 +197,7 @@ export const ENTERPRISE_PAGE_DESCRIPTIONS: Record<string, string> = {
   'Sales Pipeline': 'Understand stage volume and conversion bottlenecks.',
   Performance: 'Review target pacing and activity performance.',
   'NCP Progress': 'Track NCP progress against target.',
+  'Targets': 'Set monthly premium targets and track progress.',
   'Roadshow Follow-up': 'Track roadshow activity and follow-up actions.',
   Roadshow: 'Track roadshow activity and follow-up actions.',
   // Role Redesign Batch 2 (2026-12-05): the Employee board shows
@@ -298,6 +299,9 @@ function navItemsFor(role: EnterpriseRole): Array<{ title: string; items: NavIte
           { label: 'Follow-up Queue', path: '/follow-up', icon: FileText },
           { label: 'Team Members', path: '/team', icon: Users },
           { label: 'Team Performance', path: '/execution-intelligence', icon: BarChart3, permission: 'execution_intelligence' },
+          // Targets (Phase 3, 2026-12-06): the Manager/Admin
+          // set-target screen, beside the performance items.
+          { label: 'Targets', path: '/targets', icon: Target },
           // Audit Batch 5 (2026-12-04): Sales Pipeline + NCP Progress
           // re-linked — both routes stayed live by URL since the
           // 2026-11-20 rebuild; they sit with the analytics items.
@@ -341,6 +345,9 @@ function navItemsFor(role: EnterpriseRole): Array<{ title: string; items: NavIte
           { label: 'Follow-up Queue', path: '/follow-up', icon: FileText },
           { label: 'Team Members', path: '/team', icon: Users },
           { label: 'Team Performance', path: '/execution-intelligence', icon: BarChart3, permission: 'execution_intelligence' },
+          // Targets (Phase 3, 2026-12-06): the Manager/Admin
+          // set-target screen, beside the performance items.
+          { label: 'Targets', path: '/targets', icon: Target },
           { label: 'My Performance', path: '/performance/self', icon: TrendingUp },
           // Audit Batch 5 (2026-12-04): Sales Pipeline + NCP Progress
           // re-linked beside the performance items.
@@ -582,6 +589,7 @@ const FALLBACK_LABELS: Record<string, string> = {
   '/sales-pipeline': 'Sales Pipeline',
   '/execution-intelligence': 'Analytics',
   '/ncp-progress': 'NCP Progress',
+  '/targets': 'Targets',
   '/notifications': 'Notifications',
 };
 

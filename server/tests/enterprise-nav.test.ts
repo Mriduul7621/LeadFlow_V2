@@ -68,7 +68,7 @@ describe('buildEnterpriseNavGroups — Admin', () => {
     ]);
   });
 
-  it('WORKSPACE carries the fourteen items in Mahadi\'s exact order', () => {
+  it('WORKSPACE carries the fifteen items in Mahadi\'s exact order', () => {
     const work = groupsFor('admin').find(g => g.title === 'WORKSPACE')!;
     assert.deepEqual(
       work.items.map(i => [i.label, i.path]),
@@ -82,6 +82,8 @@ describe('buildEnterpriseNavGroups — Admin', () => {
         ['Follow-up Queue', '/follow-up'],
         ['Team Members', '/team'],
         ['Team Performance', '/execution-intelligence'],
+        // Targets (Phase 3, 2026-12-06): beside Team Performance.
+        ['Targets', '/targets'],
         // Audit Batch 5 (2026-12-04): Sales Pipeline + NCP Progress
         // re-linked beside Team Performance.
         ['Sales Pipeline', '/sales-pipeline'],
@@ -153,7 +155,7 @@ describe('buildEnterpriseNavGroups — Manager', () => {
     assert.deepEqual(titles(groupsFor('manager')), ['WORKSPACE']);
   });
 
-  it('WORKSPACE carries the thirteen items in Mahadi\'s exact order (User Management is grant-gated)', () => {
+  it('WORKSPACE carries the fourteen items in Mahadi\'s exact order (User Management is grant-gated)', () => {
     const work = groupsFor('manager').find(g => g.title === 'WORKSPACE')!;
     assert.deepEqual(
       work.items.map(i => [i.label, i.path]),
@@ -166,6 +168,8 @@ describe('buildEnterpriseNavGroups — Manager', () => {
         ['Follow-up Queue', '/follow-up'],
         ['Team Members', '/team'],
         ['Team Performance', '/execution-intelligence'],
+        // Targets (Phase 3, 2026-12-06): beside Team Performance.
+        ['Targets', '/targets'],
         ['My Performance', '/performance/self'],
         // Audit Batch 5 (2026-12-04): Sales Pipeline + NCP Progress
         // re-linked beside the performance items.

@@ -508,7 +508,7 @@ process.env.JWT_SECRET = JWT_SECRET;
     assert.equal(res.rows[0].n, 1, 'ran twice in before() — the seed must be idempotent');
   });
 
-  it('migration 065 is registered after 064 in runMigrations.ts (067 is now the tail)', () => {
+  it('migration 065 is registered after 064 in runMigrations.ts (068 is now the tail)', () => {
     const runner = read('server/database/runMigrations.ts');
     assert.ok(runner.includes('065_leads_corporate_client'), '065 must be registered');
     const idx065 = runner.indexOf('065_leads_corporate_client');
@@ -516,11 +516,14 @@ process.env.JWT_SECRET = JWT_SECRET;
     assert.ok(idx064 !== -1 && idx065 > idx064, '065 must come after 064');
     const idx066 = runner.indexOf('066_drop_fine_permissions');
     assert.ok(idx066 > idx065, '066 must come after 065');
-    // 067 (Must Batch A, stage-rule next-action) is the tail now.
+    // 067 (Must Batch A, stage-rule next-action) follows 066.
     const idx067 = runner.indexOf('067_stage_rules_next_action');
     assert.ok(idx067 > idx066, '067 must come after 066');
-    const tail = runner.slice(idx067);
-    assert.ok(!/0(6[8-9]|[7-9]\d\d)_/.test(tail), 'no migration after 067');
+    // 068 (Targets, lead_targets) is the tail now.
+    const idx068 = runner.indexOf('068_lead_targets');
+    assert.ok(idx068 > idx067, '068 must come after 067');
+    const tail = runner.slice(idx068);
+    assert.ok(!/0(69|[7-9]\d\d)_/.test(tail), 'no migration after 068');
   });
 
   /* ---- Autocomplete: service + endpoint ---- */

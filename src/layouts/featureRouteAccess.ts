@@ -165,6 +165,11 @@ export const FEATURE_ROUTES: Record<string, FeatureRouteEntry> = {
   // decides only when the tree/role facts are unavailable, and an
   // explicit menuAccess entry still wins.
   '/leads/upload': { route: '/leads/upload', path: '/leads/upload', roles: ADMIN_ONLY, teamLeadAllowed: true, managerAllowed: true },
+  // Targets (Phase 3, 2026-12-06): the set-target screen is
+  // Manager + Admin ONLY (Mahadi's decision — Team Leads and
+  // Employees cannot set targets), so managerAllowed WITHOUT
+  // teamLeadAllowed. The server enforces the same gate.
+  '/targets': { route: '/targets', path: '/targets', roles: ADMIN_ONLY, managerAllowed: true },
   '/leads/all': { route: '/leads/all', path: '/leads/all', roles: ADMIN_ONLY },
   '/leads/:id/update': { route: '/leads/:id/update', path: '/leads', roles: EVERYONE },
   // Lead details edit (2026-11-20): same as /leads/:id/update —

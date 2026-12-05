@@ -73,6 +73,17 @@ export interface FallbackNotification {
   date: string;
 }
 
+/** Demo-mode mirror of the lead_targets table (migration 068). */
+export interface FallbackTarget {
+  id: string;
+  userId: string;
+  period: string;
+  targetAmount: number;
+  setBy: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
 /** Demo-mode mirror of the push_subscriptions table (migration 048). */
 /** Demo-mode mirror of processed_followup_mutations (migration 050). */
 export interface FallbackProcessedFollowupMutation {
@@ -197,6 +208,7 @@ export const fallbackStore = {
   users: [] as FallbackUser[],
   leads: [] as FallbackLead[],
   notifications: [] as FallbackNotification[],
+  targets: [] as FallbackTarget[],
   metadataTypes: [
     { key: 'lead_status', label: 'Lead Status', description: 'Standard lifecycle states', isSystem: true, sortOrder: 1 },
     { key: 'occupation', label: 'Occupation', description: 'Customer occupation list', isSystem: true, sortOrder: 2 },

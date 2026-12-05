@@ -39,6 +39,7 @@ const LeadGenerate = lazy(() => import('./modules/leads/pages/LeadGenerate'));
 const LeadList = lazy(() => import('./modules/leads/pages/LeadList'));
 const LeadUpload = lazy(() => import('./modules/leads/pages/LeadUpload'));
 const CorporateGroupLead = lazy(() => import('./modules/leads/pages/CorporateGroupLead'));
+const TargetsPage = lazy(() => import('./modules/targets/pages/TargetsPage'));
 const AllLeads = lazy(() => import('./modules/leads/pages/AllLeads'));
 const FollowUpStrategy = lazy(() => import('./modules/leads/pages/FollowUpStrategy'));
 const TaskCalendar = lazy(() => import('./modules/auth/pages/TaskCalendar'));
@@ -166,6 +167,12 @@ const router = createBrowserRouter([
     // before /leads/:id like the other static /leads/* routes.
     path: '/leads/corporate',
     element: <ProtectedRoute><FeatureGate route="/leads/corporate"><LazyPage page={<CorporateGroupLead />} /></FeatureGate></ProtectedRoute>,  },
+  {
+    // Targets (Phase 3, 2026-12-06): the Manager/Admin set-target
+    // screen. The FeatureGate admits Manager + Admin (featureRoute
+    // Access); the server re-checks the same gate on every call.
+    path: '/targets',
+    element: <ProtectedRoute><FeatureGate route="/targets"><LazyPage page={<TargetsPage />} /></FeatureGate></ProtectedRoute>,  },
   {
     path: '/leads/upload',
     element: <ProtectedRoute><FeatureGate route="/leads/upload"><LazyPage page={<LeadUpload />} /></FeatureGate></ProtectedRoute>,  },

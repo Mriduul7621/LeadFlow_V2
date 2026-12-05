@@ -21,6 +21,7 @@ import {
 } from '../utils/agentWorkspaceData';
 import { getLeadStatusColorClasses } from '../../workflow/utils/leadStatusMeta';
 import { HomeSkeleton, KpiCard, OverviewHeading } from '../components/EnterprisePrimitives';
+import { TargetProgressCard } from '../../targets/components/TargetProgressCard';
 import type { FollowUpQueueItem } from '../../leads/services/leadService';
 
 /**
@@ -217,6 +218,11 @@ export function AgentHome() {
           to={kpiDrilldownUrl('converted', 'self')}
         />
       </div>
+
+      {/* Phase 3 Targets (2026-12-06): the monthly target card
+          sits under the KPI grid — progress is computed
+          server-side from this month's conversions. */}
+      <TargetProgressCard />
 
       <div className="ep-layout2">
         <div className="ep-card">
