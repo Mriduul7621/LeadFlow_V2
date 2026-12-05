@@ -192,7 +192,12 @@ describe('WhatsApp placement + zero-cost source guards', () => {
     const src = read('src/modules/leads/pages/Lead360.tsx');
     assert.ok(src.includes("from '../components/WhatsAppAction'"));
     assert.ok(src.includes('<WhatsAppAction mobile={lead.mobile} name={lead.prospectName} />'));
-    assert.ok(src.includes('<WhatsAppAction variant="icon" mobile={lead.mobile} name={lead.prospectName} />'));
+    // Role Redesign Batch 2 (2026-12-05, audit E5-13): the mobile
+    // placement is the board's full-width WhatsApp button — the
+    // icon variant in the mobile action row is retired (one
+    // WhatsApp control per width).
+    assert.ok(src.includes('<WhatsAppAction variant="full" mobile={lead.mobile} name={lead.prospectName} />'));
+    assert.ok(!src.includes('variant="icon"'), 'no icon WhatsApp left on Lead360');
     assert.ok(src.includes('href={`tel:${lead.mobile}`}'), 'existing call link must remain');
   });
 

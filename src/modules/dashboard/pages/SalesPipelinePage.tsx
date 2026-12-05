@@ -1,12 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { AlertTriangle, ChevronRight, RefreshCw, TrendingUp } from 'lucide-react';
+import { AlertTriangle, RefreshCw, TrendingUp } from 'lucide-react';
 import { cn } from '../../../lib/utils';
 import { dashboardService, type DashboardMetrics } from '../services/dashboardService';
 import LeadQualitySnapshot from '../components/LeadQualitySnapshot';
 import NoAccessYet from '../../shared/components/NoAccessYet';
 import { EnterprisePageHeader } from '../../workspace/components/EnterprisePrimitives';
-import BackButton from '../../shared/components/BackButton';
+import { getLeadStatusHex } from '../../workflow/utils/leadStatusMeta';
 import { isForbiddenError } from '../../shared/api/forbidden';
 
 /**
@@ -52,6 +51,22 @@ const PIPELINE_STAGES = [
 
 const formatCount = (n: number) => Number(n || 0).toLocaleString('en-US');
 
+/**
+ * The board's seven-stage funnel (screen 9), in order — the
+ * bottleneck is read across these consecutive stages only. The
+ * other five statuses are side-states (No Response, Busy,
+ * Follow-up Set, Proposal Sent, Not Interested), not funnel steps.
+ */
+const BOARD_FUNNEL_STAGES = [
+  'New',
+  'Contacted',
+  'Interested',
+  'Meeting Fixed',
+  'Meeting Completed',
+  'Pipeline Locked',
+  'Converted',
+] as const;
+
 export default function SalesPipelinePage() {
   const [metrics, setMetrics] = useState<DashboardMetrics | null>(null);
   const [loading, setLoading] = useState(true);
@@ -91,26 +106,45 @@ export default function SalesPipelinePage() {
     return { stage, count, pct };
   }), [statusCounts, totalLeads]);
 
+  // E9-10 (Batch 2): the board's summary line.
+  const convertedCount = Number((statusCounts as Record<string, number>)['Converted'] || 0);
+  const convertedPct = totalLeads > 0 ? Math.round((convertedCount / totalLeads) * 100) : 0;
+  const maxStageCount = Math.max(0, ...stages.map(s => s.count));
+
+  // E9-11 (Batch 2): the bottleneck — the largest consecutive
+  // drop across the board's funnel stages. Honest numbers only;
+  // shown only when a real drop exists.
+  const bottleneck = useMemo(() => {
+    let best: { from: string; to: string; fromCount: number; toCount: number; drop: number } | null = null;
+    for (let i = 0; i < BOARD_FUNNEL_STAGES.length - 1; i += 1) {
+      const from = BOARD_FUNNEL_STAGES[i];
+      const to = BOARD_FUNNEL_STAGES[i + 1];
+      const fromCount = Number((statusCounts as Record<string, number>)[from] || 0);
+      const toCount = Number((statusCounts as Record<string, number>)[to] || 0);
+      const drop = fromCount - toCount;
+      if (fromCount > 0 && drop > 0 && (!best || drop > best.drop)) {
+        best = { from, to, fromCount, toCount, drop };
+      }
+    }
+    return best;
+  }, [statusCounts]);
+
   return (
     <div className="ep-page">
-      <BackButton fallback="/" />
+      {/* E9-1/E9-2 (Batch 2): no BackButton, no total-leads pill
+          — the board screen carries neither. */}
       <EnterprisePageHeader
         path="/sales-pipeline"
         actions={(
-          <>
-            <span className="ep-pill">
-              {forbidden ? '—' : `${formatCount(totalLeads)} total leads`}
-            </span>
-            <button
-              type="button"
-              onClick={() => void load()}
-              disabled={loading}
-              className="ep-btn"
-            >
-              <RefreshCw className={cn('h-3.5 w-3.5', loading && 'animate-spin')} />
-              Refresh
-            </button>
-          </>
+          <button
+            type="button"
+            onClick={() => void load()}
+            disabled={loading}
+            className="ep-btn"
+          >
+            <RefreshCw className={cn('h-3.5 w-3.5', loading && 'animate-spin')} />
+            Refresh
+          </button>
         )}
       />
 
@@ -136,59 +170,65 @@ export default function SalesPipelinePage() {
       )}
 
       {forbidden ? null : loading && !metrics ? (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-6">
-          {Array.from({ length: 12 }).map((_, i) => (
-            <div key={i} className="ep-card min-h-[118px] animate-pulse" />
-          ))}
+        <div className="ep-card" style={{ marginBottom: 16 }}>
+          <div className="ep-stagebar">
+            {Array.from({ length: 12 }).map((_, i) => (
+              <div key={i} className="ep-stagebar-row">
+                <span className="h-3 animate-pulse rounded bg-stone-100" />
+                <span className="ep-stagebar-track animate-pulse" />
+                <span className="h-3 animate-pulse rounded bg-stone-100" />
+              </div>
+            ))}
+          </div>
         </div>
       ) : (
         <section className="ep-card" style={{ marginBottom: 16 }}>
           <div className="ep-cardhead">
-            <div>
-              <h3>Stage board</h3>
-              <div className="ep-muted">New → Contacted → No Response → Busy → Interested → Follow-up Set → Meeting Fixed → Meeting Completed → Proposal Sent → Pipeline Locked → Converted → Not Interested</div>
-            </div>
+            <h3>Stage board</h3>
             <TrendingUp className="hidden h-5 w-5 shrink-0 text-[#978C21] md:block" />
           </div>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-6">
-            {stages.map((s, i) => (
-              <div key={s.stage} className="relative rounded-[12px] border border-stone-100 bg-[#FFFCF8] p-3 transition-all duration-150 hover:bg-white hover:shadow-sm">
-                <div className="flex items-center justify-between">
-                  <span className="truncate text-[10px] font-black uppercase tracking-wider text-stone-500">{s.stage}</span>
-                  {i < stages.length - 1 && <ChevronRight className="hidden h-3.5 w-3.5 shrink-0 text-stone-300 lg:block" />}
-                </div>
-                <p className="mt-2 text-2xl font-black leading-none text-brand-text">{formatCount(s.count)}</p>
-                <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-stone-200">
-                  <div className="h-full rounded-full bg-[#978C21] transition-all duration-500" style={{ width: `${s.pct}%` }} />
-                </div>
-                <p className="mt-2 text-[10px] font-semibold text-stone-400">{s.pct}% of leads</p>
+          {/* E9-10 (Batch 2): the board's summary line. */}
+          <p className="ep-pipeline-summary">
+            <strong>{formatCount(totalLeads)}</strong> leads in pipeline · {convertedPct}% converted
+          </p>
+          {/* E9-4/E9-5/E9-6/E9-7 (Batch 2): horizontal bars for
+              all twelve stages, filled with the board's stage
+              colours; no "% of leads" line, no stage-flow text. */}
+          <div className="ep-stagebar">
+            {stages.map(s => (
+              <div key={s.stage} className="ep-stagebar-row">
+                <span className="ep-stagebar-label">{s.stage}</span>
+                <span className="ep-stagebar-track">
+                  <span
+                    className="ep-stagebar-fill"
+                    style={{
+                      display: 'block',
+                      width: maxStageCount > 0 ? `${(s.count / maxStageCount) * 100}%` : '0%',
+                      background: getLeadStatusHex(s.stage),
+                    }}
+                  />
+                </span>
+                <span className="ep-stagebar-value">
+                  <strong>{formatCount(s.count)}</strong> · {s.pct}%
+                </span>
               </div>
             ))}
           </div>
+          {/* E9-11 (Batch 2): the bottleneck, in plain words. */}
+          {bottleneck && (
+            <div className="ep-bottleneck">
+              <AlertTriangle className="h-4 w-4 shrink-0" style={{ marginTop: 1 }} />
+              <span>
+                <strong>Bottleneck:</strong> {formatCount(bottleneck.fromCount)} in {bottleneck.from}, only{' '}
+                {formatCount(bottleneck.toCount)} in {bottleneck.to} — {formatCount(bottleneck.drop)} leads are
+                waiting at {bottleneck.from}.
+              </span>
+            </div>
+          )}
         </section>
       )}
 
       {!loading && <LeadQualitySnapshot quality={metrics?.quality} />}
-
-      <section className="ep-card" style={{ marginTop: 16 }}>
-        <div className="ep-cardhead">
-          <h3>Where to go next</h3>
-        </div>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <Link to="/leads" className="ep-card flex items-center justify-between" style={{ padding: '12px 14px' }}>
-            <span className="text-xs font-semibold text-stone-700">Lead workspace</span>
-            <ChevronRight className="h-4 w-4 text-stone-400" />
-          </Link>
-          <Link to="/follow-up" className="ep-card flex items-center justify-between" style={{ padding: '12px 14px' }}>
-            <span className="text-xs font-semibold text-stone-700">Follow-up queue</span>
-            <ChevronRight className="h-4 w-4 text-stone-400" />
-          </Link>
-          <Link to="/workbench" className="ep-card flex items-center justify-between" style={{ padding: '12px 14px' }}>
-            <span className="text-xs font-semibold text-stone-700">My Work</span>
-            <ChevronRight className="h-4 w-4 text-stone-400" />
-          </Link>
-        </div>
-      </section>
     </div>
   );
 }

@@ -286,7 +286,10 @@ describe('Mobile shell — Home, My Work and Lead 360', () => {
     const mobile = l.slice(l.indexOf('lf-mobile-lead-list'), l.indexOf('lf-desktop-lead-table'));
     assert.ok(mobile.includes('lf-mobile-lead-avatar'), 'the row keeps the avatar');
     assert.ok(mobile.includes('lf-mobile-lead-copy'), 'the row keeps the name + mobile copy');
-    assert.ok(mobile.includes('lf-mobile-lead-status'), 'the row keeps the status badge');
+    // Role Redesign Batch 2 (2026-12-05, audit E4-9/E4-10): the
+    // status badge is now the board's top-right pill, coloured
+    // per stage — same information, board placement.
+    assert.ok(mobile.includes('lf-mobile-lead-pill'), 'the row keeps the status badge (board pill)');
     assert.ok(mobile.includes('ChevronRight'), 'the row keeps the arrow into Lead 360');
     assert.ok(mobile.includes("navigate('/leads/' + lead.id)"), 'the row still opens Lead 360');
     assert.ok(!mobile.includes('<Target'), 'no Update button on the mobile row');

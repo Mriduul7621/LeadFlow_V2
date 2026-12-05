@@ -2686,3 +2686,122 @@ a.ep-atrisk-row:hover strong { color: var(--ep-deep); }
 .orgb-details:hover { background: #F2F1DC; }
 .orgb-details:focus-visible { outline: 2px solid #0359B3; outline-offset: 2px; }
 .orgb-empty { text-align: center; color: #78716C; font-size: 13px; padding: 48px 16px; }
+
+/* ================================================================
+   Role Redesign Batch 2 — Employee (2026-12-05)
+   Board component language for the Employee screens: status pill,
+   row avatar + due badge, small chips, full-width action buttons,
+   Lead360 stat tiles, Sales Pipeline stage bars, bottleneck card,
+   stage-conversion rows and calendar dots on phones. Colours come
+   from the board tokens (olive #978C21, orange #F3702B, blue
+   #0359B3, canvas #FDFBF7, line #E7E5E4).
+   ================================================================ */
+
+/* Mobile lead row status pill (My Leads, board screen 4): sits
+   top-right of the row; the per-stage colour comes from
+   getLeadStatusColorClasses (tailwinc classes), this is shape. */
+.lf-mobile-lead-pill {
+  display: inline-flex; flex: 0 0 auto; align-self: flex-start;
+  max-width: 40%; overflow: hidden; padding: 4px 8px;
+  border: 1px solid transparent; border-radius: 999px;
+  font-size: 10px; font-weight: 800; line-height: 1.2;
+  text-overflow: ellipsis; white-space: nowrap; text-transform: capitalize;
+}
+
+/* Priority / checklist rows (My Work, Follow-up Queue): the board
+   rows open with an initials avatar and close with a due badge. */
+.ep-row-avatar {
+  display: grid; place-items: center; flex-shrink: 0;
+  width: 34px; height: 34px; border-radius: 50%;
+  background: #F2F1DC; color: #7E771B;
+  font-size: 12px; font-weight: 800; letter-spacing: -.02em;
+}
+.ep-row-badge {
+  flex-shrink: 0; padding: 4px 8px; border-radius: 999px;
+  font-size: 10px; font-weight: 800; white-space: nowrap;
+}
+.ep-row-badge--overdue { background: #FDECEC; color: #B3261E; }
+.ep-row-badge--today { background: #FDEFE6; color: #C2541A; }
+.ep-row-badge--upcoming { background: #E8F2FD; color: #0359B3; }
+.ep-row-badge--noaction { background: #FEF3E2; color: #B45309; }
+
+/* Small board chips (queue buckets, activities categories):
+   white pill, line border; the active chip is solid olive. */
+.ep-board-chips { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 14px; }
+.ep-board-chip {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 7px 12px; border: 1px solid var(--ep-line, #E7E5E4);
+  border-radius: 999px; background: #fff; color: var(--ep-muted, #78716C);
+  font: inherit; font-size: 12px; font-weight: 700; cursor: pointer;
+}
+.ep-board-chip:hover { border-color: #B6BA8A; }
+.ep-board-chip.active { background: #978C21; border-color: #978C21; color: #fff; }
+.ep-board-chip .ep-board-chip-count { font-weight: 800; }
+
+/* Full-width board action buttons (Add Lead, Call next, Log
+   outcome, Call / WhatsApp on Lead360): board radius + weights,
+   real touch height. */
+.ep-board-actions { display: flex; flex-direction: column; gap: 9px; margin-top: 14px; }
+.ep-board-btn {
+  display: flex; align-items: center; justify-content: center; gap: 7px;
+  width: 100%; min-height: 44px; padding: 10px 14px;
+  border: 1px solid transparent; border-radius: 9px;
+  font: inherit; font-size: 13px; font-weight: 700;
+  text-align: center; text-decoration: none; cursor: pointer;
+}
+.ep-board-btn--olive { background: #978C21; color: #fff; }
+.ep-board-btn--olive:hover { background: #7E771B; }
+.ep-board-btn--orange { background: #F3702B; color: #fff; }
+.ep-board-btn--orange:hover { background: #D95F20; }
+.ep-board-btn--outline { background: #fff; border-color: #978C21; color: #7E771B; }
+.ep-board-btn--outline:hover { background: #F2F1DC; }
+.ep-board-btn:disabled { opacity: .55; cursor: not-allowed; }
+
+/* Lead360 stat tiles (board screen 5): big number, small label. */
+.ep-stat-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.ep-stat-tile {
+  background: #fff; border: 1px solid var(--ep-line, #E7E5E4);
+  border-radius: 12px; padding: 12px 13px;
+}
+.ep-stat-tile .ep-stat-value { font-size: 20px; font-weight: 800; line-height: 1.1; color: var(--ep-ink, #3C3C3C); }
+.ep-stat-tile .ep-stat-label { font-size: 11px; color: var(--ep-muted, #78716C); margin-top: 3px; }
+
+/* Sales Pipeline stage bars (board screen 9): label, thin track,
+   count + percent. Fill colour comes from getLeadStatusHex. */
+.ep-stagebar { display: flex; flex-direction: column; gap: 11px; }
+.ep-stagebar-row { display: grid; grid-template-columns: 128px 1fr 86px; align-items: center; gap: 10px; }
+.ep-stagebar-label { font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ep-stagebar-track { height: 8px; border-radius: 4px; background: #EFEDE8; overflow: hidden; }
+.ep-stagebar-fill { height: 100%; border-radius: 4px; min-width: 0; }
+.ep-stagebar-value { font-size: 11px; color: var(--ep-muted, #78716C); text-align: right; white-space: nowrap; }
+.ep-stagebar-value strong { color: var(--ep-ink, #3C3C3C); }
+.ep-pipeline-summary { font-size: 13px; color: var(--ep-muted, #78716C); margin: 0 0 14px; }
+.ep-pipeline-summary strong { color: var(--ep-ink, #3C3C3C); font-size: 15px; }
+
+/* Bottleneck card (board screen 9): warm tint, plain words. */
+.ep-bottleneck {
+  display: flex; gap: 10px; align-items: flex-start;
+  background: #FDF3E7; border: 1px solid #F5DFC4; border-radius: 12px;
+  padding: 13px 15px; font-size: 12.5px; color: #7A5A2E; margin-top: 16px;
+}
+.ep-bottleneck strong { color: #5C431E; }
+
+/* Stage-conversion rows (My Performance, board screen 12): the
+   funnel grid with a wider label column for "New → Contacted". */
+.ep-stageconv-row { grid-template-columns: 158px 1fr 46px; }
+
+/* Task Calendar (board screen 11): on phones the month cells show
+   dots, not event pills; the full event detail lives in the
+   agenda under the grid and in the tap-to-open modal. */
+@media (max-width: 767px) {
+  .lf-cal-events { flex-direction: row; flex-wrap: wrap; gap: 4px; }
+  .lf-cal-pill {
+    width: 7px; height: 7px; min-height: 0; padding: 0;
+    border-left: 0; border-radius: 50%;
+  }
+  .lf-cal-pill-time, .lf-cal-pill-title, .lf-cal-pill-team { display: none; }
+  .lf-cal-more { display: none; }
+  .lf-cal-cell-count { display: none; }
+  .ep-stagebar-row { grid-template-columns: 104px 1fr 74px; }
+  .ep-stageconv-row { grid-template-columns: 132px 1fr 40px; }
+}

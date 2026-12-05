@@ -151,7 +151,10 @@ describe('UI English-only & Design Modernization — source guards', () => {
     // Role Redesign Batch 1 (2026-12-05): the boards carry no
     // eyebrow anywhere — the Personal workspace eyebrow is gone.
     assert.ok(!agent.includes('Personal workspace'), 'Agent home must not carry the retired eyebrow');
-    assert.ok(agent.includes("Here's your personal performance and what needs your attention today."), 'Agent home greeting subline must be English');
+    // Role Redesign Batch 2 (2026-12-05, audit E3-1): the board's
+    // My Work screen carries NO greeting subline — the old English
+    // subline is retired; the greeting stands alone.
+    assert.ok(!agent.includes("Here's your personal performance and what needs your attention today."), 'Agent home greeting subline retired by the board');
     assert.ok(agent.includes('Priority follow-ups'), 'Agent home must have Priority follow-ups');
     assert.ok(agent.includes('My pipeline'), 'Agent home must have My pipeline');
     assert.ok(agent.includes('Weekly activity'), 'Agent home must have Weekly activity');

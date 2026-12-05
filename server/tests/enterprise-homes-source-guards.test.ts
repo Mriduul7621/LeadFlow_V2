@@ -258,7 +258,11 @@ describe('enterprise homes — every link target is a real App.tsx route', () =>
     // Lead, 3 KPI drill-downs, the priority-row update link, the
     // pipeline / activity / recent "View all" links, the recent
     // lead row, and the dialog's queue link.
-    'src/modules/workspace/pages/AgentHome.tsx': 11,
+    // Role Redesign Batch 2 (2026-12-05): 9 — the board removed
+    // View tasks, the pipeline "View all" and the dialog (with its
+    // queue link); the priority "View all" is now a link to the
+    // queue's Today bucket.
+    'src/modules/workspace/pages/AgentHome.tsx': 9,
     // Team Overview (2026-11-20): 11 — Add Lead, Add user, 3 KPI
     // drill-downs, the member row (template, /team?member=…), the
     // at-risk row (template, /leads/:id), the member / health /
@@ -273,7 +277,9 @@ describe('enterprise homes — every link target is a real App.tsx route', () =>
       for (const site of sites) {
         if (site.kind === 'static') {
           assert.ok(site.value.startsWith('/'), `${file}: link target ${site.value} starts with /`);
-          assert.ok(isRealRoute(site.value), `${file}: ${site.value} is not a registered App.tsx route`);
+          // A query string (e.g. /follow-up?bucket=today) resolves
+          // to its base route, same as the template branch below.
+          assert.ok(isRealRoute(site.value.split('?')[0]), `${file}: ${site.value} is not a registered App.tsx route`);
         } else if (site.kind === 'template') {
           // `/leads/${item.id}` -> /leads/:param, matched
           // segment-wise. A query string (e.g. /team?member=…)

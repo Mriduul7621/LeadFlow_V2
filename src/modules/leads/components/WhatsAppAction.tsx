@@ -139,7 +139,11 @@ export default function WhatsAppAction({
 }: {
   mobile: unknown;
   name?: string | null;
-  variant?: 'labeled' | 'icon';
+  // 'full' (Role Redesign Batch 2, 2026-12-05): the board's
+  // full-width orange WhatsApp button on Lead360 — the template
+  // panel opens ABOVE it because the button sits at the card's
+  // bottom edge.
+  variant?: 'labeled' | 'icon' | 'full';
   className?: string;
 }) {
   const [open, setOpen] = useState(false);
@@ -149,7 +153,7 @@ export default function WhatsAppAction({
   if (!normalizeBdMobileIntl(mobile)) return null;
 
   return (
-    <div className={cn('relative', className)}>
+    <div className={cn('relative', variant === 'full' && 'w-full', className)}>
       {variant === 'icon' ? (
         <button
           type="button"
@@ -161,6 +165,17 @@ export default function WhatsAppAction({
           className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-white hover:bg-emerald-700"
         >
           <MessageCircle className="h-[18px] w-[18px]" />
+        </button>
+      ) : variant === 'full' ? (
+        <button
+          type="button"
+          onClick={() => setOpen((v) => !v)}
+          aria-expanded={open}
+          aria-haspopup="menu"
+          className="ep-board-btn ep-board-btn--orange"
+        >
+          <MessageCircle className="h-4 w-4" /> WhatsApp
+          <ChevronDown className="h-4 w-4" />
         </button>
       ) : (
         <button
@@ -183,7 +198,10 @@ export default function WhatsAppAction({
             onClick={() => setOpen(false)}
           />
           <div
-            className="absolute right-0 top-[110%] z-50 w-72 max-w-[92vw] overflow-hidden rounded-[12px] border border-stone-100 bg-white py-2 shadow-xl"
+            className={cn(
+              'absolute right-0 z-50 w-72 max-w-[92vw] overflow-hidden rounded-[12px] border border-stone-100 bg-white py-2 shadow-xl',
+              variant === 'full' ? 'bottom-[110%]' : 'top-[110%]',
+            )}
             role="menu"
             aria-label="WhatsApp message templates"
           >

@@ -1,15 +1,14 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Calendar, Phone, Users as MeetingIcon, Clock, AlertTriangle, CheckCircle2, ChevronRight } from 'lucide-react';
+import { Calendar, Phone, Users as MeetingIcon, Clock, AlertTriangle, CheckCircle2 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { cn } from '../../../lib/utils';
 import { useAuthStore } from '../../auth/store/authStore';
 import { leadService } from '../services/leadService';
 import { Lead } from '../../shared/types';
 import { buildActivities, groupByCategory, ActivityCategory, Activity } from '../utils/activityEngine';
-import { getLeadStatusColorClasses } from '../../workflow/utils/leadStatusMeta';
 import { EnterprisePageHeader } from '../../workspace/components/EnterprisePrimitives';
-import BackButton from '../../shared/components/BackButton';
+import { formatDhakaShort, formatDhakaTime } from '../../workspace/utils/enterpriseData';
 
 const CATEGORY_CONFIG: Record<ActivityCategory, { label: string; icon: any; color: string }> = {
   Today: { label: 'Today', icon: Calendar, color: 'text-[#978C21] bg-[#978C21]/10' },
@@ -31,7 +30,9 @@ export default function Activities() {
   const navigate = useNavigate();
   const [leads, setLeads] = useState<Lead[]>([]);
   const [loading, setLoading] = useState(true);
-  const [activeCategory, setActiveCategory] = useState<ActivityCategory>('Today');
+  // Batch 2 (E10-5): the board's first chip is "All" — every
+  // category in one list; the six time categories stay as chips.
+  const [activeCategory, setActiveCategory] = useState<ActivityCategory | 'All'>('All');
 
   useEffect(() => {
     const load = async () => {
@@ -49,52 +50,63 @@ export default function Activities() {
 
   const activities = useMemo(() => buildActivities(leads), [leads]);
   const grouped = useMemo(() => groupByCategory(activities), [activities]);
+  const visibleActivities = activeCategory === 'All' ? activities : grouped[activeCategory];
+  // E10-8 (Batch 2): the row sub-line carries the lead's product —
+  // looked up from the already-loaded leads, no extra fetch.
+  const productByLeadId = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const lead of leads) {
+      if (lead.productName) map.set(String(lead.id), lead.productName);
+    }
+    return map;
+  }, [leads]);
 
   return (
     <div className="ep-page">
-      <BackButton fallback="/" />
+      {/* E10-2 (Batch 2): no BackButton — the board screen has
+          none; the shell carries navigation. */}
       <EnterprisePageHeader path="/activities" />
 
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3" style={{ marginBottom: 18 }}>
-        {(Object.keys(CATEGORY_CONFIG) as ActivityCategory[]).map(cat => {
-          const config = CATEGORY_CONFIG[cat];
-          const Icon = config.icon;
-          const count = grouped[cat].length;
-          return (
-            <button
-              key={cat}
-              onClick={() => setActiveCategory(cat)}
-              className={cn(
-                "ep-card ep-kpi-btn",
-                activeCategory === cat && "active"
-              )}
-              aria-pressed={activeCategory === cat}
-            >
-              <div className={cn("w-8 h-8 rounded-sm flex items-center justify-center mb-3", config.color)}>
-                <Icon className="w-4 h-4" />
-              </div>
-              <p className="text-xs font-medium text-slate-500">{config.label}</p>
-              <p className="text-[22px] font-black text-brand-text">{count}</p>
-            </button>
-          );
-        })}
+      {/* E10-3/E10-5 (Batch 2): the category cards become the
+          board's small chips, "All" first. */}
+      <div className="ep-board-chips" role="group" aria-label="Activity categories">
+        <button
+          type="button"
+          onClick={() => setActiveCategory('All')}
+          className={cn('ep-board-chip', activeCategory === 'All' && 'active')}
+          aria-pressed={activeCategory === 'All'}
+        >
+          All <span className="ep-board-chip-count">{activities.length}</span>
+        </button>
+        {(Object.keys(CATEGORY_CONFIG) as ActivityCategory[]).map(cat => (
+          <button
+            key={cat}
+            type="button"
+            onClick={() => setActiveCategory(cat)}
+            className={cn('ep-board-chip', activeCategory === cat && 'active')}
+            aria-pressed={activeCategory === cat}
+          >
+            {CATEGORY_CONFIG[cat].label} <span className="ep-board-chip-count">{grouped[cat].length}</span>
+          </button>
+        ))}
       </div>
 
       <div className="ep-card ep-tablecard">
-        <div className="ep-tablehead">
-          <div>
-            <h3>{CATEGORY_CONFIG[activeCategory].label} ({grouped[activeCategory].length})</h3>
-            <div className="ep-muted">Tap an activity to open its lead</div>
-          </div>
-        </div>
+        {/* E10-6 (Batch 2): no list card head — chips, then rows. */}
         <div className="divide-y divide-slate-50">
           {loading ? (
             <p className="ep-empty" style={{ padding: '24px 17px', textAlign: 'center' }}>Loading activities…</p>
-          ) : grouped[activeCategory].length === 0 ? (
+          ) : visibleActivities.length === 0 ? (
             <p className="ep-empty" style={{ padding: '24px 17px', textAlign: 'center' }}>Nothing here</p>
           ) : (
-            grouped[activeCategory].map(activity => {
+            visibleActivities.map(activity => {
               const TypeIcon = TYPE_ICON[activity.type];
+              // E10-7 (Batch 2): the board's row title —
+              // "Call with {name}", "Meeting — {name}".
+              const title = activity.type === 'Meeting'
+                ? `Meeting — ${activity.prospectName}`
+                : `${activity.type} with ${activity.prospectName}`;
+              const product = productByLeadId.get(String(activity.leadId));
               return (
                 <motion.div
                   key={activity.id}
@@ -108,16 +120,18 @@ export default function Activities() {
                       <TypeIcon className="w-4 h-4 text-slate-400" />
                     </div>
                     <div className="min-w-0">
-                      <p className="text-sm font-semibold text-slate-800 truncate">{activity.prospectName}</p>
-                      <p className="text-[10px] text-slate-400 uppercase tracking-widest">{activity.type} &middot; {new Date(activity.dueDate).toLocaleDateString()}</p>
+                      <p className="text-sm font-semibold text-slate-800 truncate">{title}</p>
+                      {/* E10-8 (Batch 2): product • date. */}
+                      <p className="text-[11px] text-slate-400">
+                        {[product, formatDhakaShort(activity.dueDate)].filter(Boolean).join(' • ')}
+                      </p>
                     </div>
                   </div>
-                  <div className="flex items-center gap-3 shrink-0">
-                    <span className={cn("px-2 py-1 rounded-sm text-[9px] font-black uppercase tracking-widest border", getLeadStatusColorClasses(activity.status))}>
-                      {activity.status}
-                    </span>
-                    <ChevronRight className="w-4 h-4 text-slate-300 group-hover:text-[#978C21] transition-all" />
-                  </div>
+                  {/* E10-9 (Batch 2): the time on the right — no
+                      status pill, no chevron. */}
+                  <span className="shrink-0 text-[11px] font-semibold text-slate-500">
+                    {formatDhakaTime(activity.dueDate)}
+                  </span>
                 </motion.div>
               );
             })

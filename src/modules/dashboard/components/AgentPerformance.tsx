@@ -144,6 +144,26 @@ export function AgentPerformance(props: {
   const funnel = useMemo(() => conversionFunnel(periodLeads), [periodLeads]);
   const insights = useMemo(() => performanceInsights(periodLeads), [periodLeads]);
 
+  // Stage conversion (Role Redesign Batch 2, E12-7; board screen
+  // 12): stage-to-stage rates from the SAME cumulative funnel
+  // counts — Assigned → Contacted, Contacted → Interested,
+  // Meeting → Converted. A pair renders only when its starting
+  // stage has leads, so no rate is ever invented from nothing.
+  const stageConversion = useMemo(() => {
+    const byLabel = new Map<string, number>(funnel.map(stage => [stage.label, stage.count]));
+    const pairs: Array<[string, string]> = [
+      ['Assigned', 'Contacted'],
+      ['Contacted', 'Interested'],
+      ['Meeting', 'Converted'],
+    ];
+    return pairs.flatMap(([from, to]) => {
+      const fromCount = byLabel.get(from) ?? 0;
+      const toCount = byLabel.get(to) ?? 0;
+      if (fromCount <= 0) return [];
+      return [{ label: `${from} → ${to}`, rate: Math.round((toCount / fromCount) * 100) }];
+    });
+  }, [funnel]);
+
   // The trend is an activity series: outcomes logged per day in
   // the range, across all visible leads (not just the period's
   // leads — a lead updated in the period may carry older entries,
@@ -305,6 +325,35 @@ export function AgentPerformance(props: {
               )}
             </div>
           </div>
+
+          {/* Stage conversion (Batch 2, E12-7): the board's
+              stage-to-stage rates, from the funnel counts above. */}
+          {stageConversion.length > 0 && (
+            <div className="ep-card" style={{ marginBottom: 18 }}>
+              <div className="ep-cardhead">
+                <div>
+                  <h3>Stage conversion</h3>
+                  <div className="ep-muted">How many leads move from one stage to the next</div>
+                </div>
+              </div>
+              <div className="ep-funnel">
+                {stageConversion.map(pair => (
+                  <div className="ep-funnel-row ep-stageconv-row" key={pair.label}>
+                    <span className="ep-funnel-label">{pair.label}</span>
+                    <span className="ep-funnel-track">
+                      <span
+                        className="ep-funnel-fill"
+                        style={{ width: `${Math.max(pair.rate > 0 ? 2 : 0, pair.rate)}%`, display: 'block' }}
+                      />
+                    </span>
+                    <span className="ep-funnel-value">
+                      <strong>{pair.rate}%</strong>
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
 
           <div className="ep-card">
             <div className="ep-cardhead">

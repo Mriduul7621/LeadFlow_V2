@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Search,
@@ -332,7 +332,9 @@ export default function LeadList(props: { scope?: 'default' | 'my' }) {
   // Lead Quality band filter — compares the SERVER-computed band only.
   const [qualityBand, setQualityBand] = useState<string>('All');
   const [search, setSearch] = useState('');
-  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
+  // Role Redesign Batch 2 (2026-12-05, audit E4-2): the board's
+  // My Leads search bar is always visible on phones — the
+  // open/close toggle is gone.
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const [activeStatus, setActiveStatus] = useState('All');
   // Priority filter (Agent workspace rebuild, 2026-11-20): the
@@ -343,7 +345,6 @@ export default function LeadList(props: { scope?: 'default' | 'my' }) {
   // The quick-view modal (demo screenshot 3): read-only, with a
   // path to the full Lead360 workspace and the update flow.
   const [quickViewLead, setQuickViewLead] = useState<Lead | null>(null);
-  const mobileSearchRef = useRef<HTMLInputElement>(null);
   const [loading, setLoading] = useState(true);
   const [statusOptions, setStatusOptions] = useState<string[]>([]);
   // FIX-2 scoped export dialog (server-built Excel workbook, leads.export).
@@ -378,10 +379,6 @@ export default function LeadList(props: { scope?: 'default' | 'my' }) {
     loadLeads();
     loadStatusOptions();
   }, [user]);
-
-  useEffect(() => {
-    if (mobileSearchOpen) mobileSearchRef.current?.focus();
-  }, [mobileSearchOpen]);
 
   // The open column-filter panel closes on Escape, on any scroll
   // (the anchor rect would go stale) and on resize; an outside
@@ -785,16 +782,10 @@ export default function LeadList(props: { scope?: 'default' | 'my' }) {
           <>
             {managerGroupView === null && (
             <div className="lf-mobile-lead-tools" aria-label="Lead search and filters">
-              <button
-                type="button"
-                onClick={() => setMobileSearchOpen((open) => !open)}
-                className={cn('lf-mobile-lead-tool', mobileSearchOpen && 'is-active')}
-                aria-label={mobileSearchOpen ? 'Close lead search' : 'Search leads'}
-                aria-expanded={mobileSearchOpen}
-                aria-controls="mobile-lead-search"
-              >
-                <Search size={19} />
-              </button>
+              {/* E4-2 (Batch 2): no search toggle — the search bar
+                  below is always visible on phones (board screen 4).
+                  The filter toggle stays: it carries quality,
+                  priority and sort (E4-3, behaviour). */}
               <button
                 type="button"
                 onClick={() => setMobileFiltersOpen((open) => !open)}
@@ -869,19 +860,18 @@ export default function LeadList(props: { scope?: 'default' | 'my' }) {
 
       {managerGroupView === null && (
       <>
-      {mobileSearchOpen && (
-        <div className="lf-mobile-lead-search" id="mobile-lead-search">
-          <Search className="lf-mobile-lead-search-icon" size={18} aria-hidden="true" />
-          <input
-            ref={mobileSearchRef}
-            type="search"
-            placeholder="Search name, phone or lead ID…"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            aria-label="Search leads by name, phone, or lead ID"
-          />
-        </div>
-      )}
+      {/* E4-2 (Batch 2): always visible on phones (CSS hides it
+          on desktop, where the desktop controls carry search). */}
+      <div className="lf-mobile-lead-search" id="mobile-lead-search">
+        <Search className="lf-mobile-lead-search-icon" size={18} aria-hidden="true" />
+        <input
+          type="search"
+          placeholder="Search name, phone or lead ID…"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          aria-label="Search leads by name, phone, or lead ID"
+        />
+      </div>
 
       {mobileFiltersOpen && (
         <div className="lf-mobile-lead-filters" id="mobile-lead-filters">
@@ -1090,11 +1080,20 @@ export default function LeadList(props: { scope?: 'default' | 'my' }) {
         </span>
         <span className="lf-mobile-lead-copy">
           <strong>{lead.prospectName || 'Unknown Prospect'}</strong>
-          <small>{lead.mobile || 'No mobile'}{lead.area ? ' · ' + lead.area : ''}{mobileNextText(lead)}</small>
-          <span className="lf-mobile-lead-status">{lead.currentStatus || 'New'}</span>
+          {/* E4-8 (Batch 2): the board's sub-line is product •
+              next action. The next-action half keeps Must Batch
+              A's dark-lead signal ("No next date"); a lead with
+              no product falls back to its mobile so the line is
+              never empty. */}
+          <small>{lead.productName || lead.mobile || 'No mobile'}{mobileNextText(lead)}</small>
           {lead.deleteRequested && (
             <span className="text-[9px] font-black uppercase tracking-wider text-amber-700 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded-sm self-start">Delete requested</span>
           )}
+        </span>
+        {/* E4-9/E4-10 (Batch 2): the status pill sits top-right,
+            coloured per stage (board screen 4 + stage legend). */}
+        <span className={cn('lf-mobile-lead-pill', getLeadStatusColorClasses(lead.currentStatus || 'New'))}>
+          {lead.currentStatus || 'New'}
         </span>
       </button>
       {/* Mobile row: client info + arrow only (2026-11-21). The Update,

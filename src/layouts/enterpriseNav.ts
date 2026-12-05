@@ -184,17 +184,21 @@ export const ENTERPRISE_PAGE_DESCRIPTIONS: Record<string, string> = {
   Teams: 'Compare managed teams and workload.',
   Leads: 'Search and inspect leads within your authorized scope.',
   'Follow-up Queue': 'Prioritize overdue and upcoming follow-ups.',
-  'Daily Workbench': 'Your day at a glance — numbers, follow-ups due, roadshows and tomorrow.',
+  // Role Redesign Batch 2 (2026-12-05): the Employee board's
+  // Daily Workbench subtitle is exactly "Your day at a glance." —
+  // the longer live wording is retired.
+  'Daily Workbench': 'Your day at a glance.',
   'Sales Pipeline': 'Understand stage volume and conversion bottlenecks.',
   Performance: 'Review target pacing and activity performance.',
   'NCP Progress': 'Track NCP progress against target.',
   'Roadshow Follow-up': 'Track roadshow activity and follow-up actions.',
   Roadshow: 'Track roadshow activity and follow-up actions.',
-  'Task Calendar': 'Review tasks and scheduled work.',
+  // Role Redesign Batch 2 (2026-12-05): the Employee board shows
+  // NO subtitle on Task Calendar, Activities or My Leads — their
+  // descriptions are removed so the headings render title-only,
+  // exactly like the board (audit E11-1, E10-1, E4-1).
   'Team Members': 'Review member workload and support needs.',
   'Team Performance': 'Review team performance and progress.',
-  Activities: 'Review calls, meetings, messages and notes.',
-  'My Leads': 'Manage your assigned leads and next actions.',
   'My Performance': 'Track progress, activity and conversion trends.',
   'Add Lead': 'Capture a prospect with the required details.',
   'Audit Log': 'Review administrative and sensitive system activity.',

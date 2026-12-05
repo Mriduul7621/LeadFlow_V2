@@ -6,7 +6,6 @@ import { leadService, type FollowUpQueueItem, type FollowUpQueueResult } from '.
 import { metadataService } from '../../metadata/services/metadataService';
 import { toast } from 'sonner';
 import { EnterprisePageHeader, KpiCard } from '../../workspace/components/EnterprisePrimitives';
-import BackButton from '../../shared/components/BackButton';
 import { formatDhakaShort, formatDhakaTime, resolveTerminalNames } from '../../workspace/utils/enterpriseData';
 import { completedToday, onTimeRate } from '../../workspace/utils/agentWorkspaceData';
 import { useAuthStore } from '../../auth/store/authStore';
@@ -102,10 +101,14 @@ interface ChecklistRowProps {
 const ChecklistRow: FC<ChecklistRowProps> = ({ item, done, onComplete }) => {
   const navigate = useNavigate();
   const name = item.prospectName || item.customerName || 'Unnamed lead';
-  const assignee = item.assignedEmployeeName || item.assignedTo || 'Unassigned';
-  const overdueLabel = item.dueState === 'overdue'
-    ? `Overdue${item.overdueDays ? ` ${item.overdueDays}d` : ''} · `
-    : '';
+  // Batch 2 (E7-11): the board's sub-line is product • reason —
+  // the reason is the latest logged activity's remarks, falling
+  // back to the current status when no remarks exist.
+  const subLine = [
+    item.product || item.currentStatus,
+    item.latestActivity?.remarks || (item.product ? item.currentStatus : ''),
+  ].filter(Boolean).join(' • ');
+  const badge = queueBadge(item);
   return (
     <div className={cn('ep-checklist-row', done && 'ep-checklist-done')}>
       <input
@@ -116,6 +119,10 @@ const ChecklistRow: FC<ChecklistRowProps> = ({ item, done, onComplete }) => {
         onChange={() => onComplete(item)}
         aria-label={`Complete follow-up for ${name}`}
       />
+      {/* E7-10 (Batch 2): the board row opens with an initials
+          avatar; the checkbox stays — it IS the outcome-dialog
+          behaviour. */}
+      <span className="ep-row-avatar" aria-hidden="true">{initialsOf(name)}</span>
       <button
         type="button"
         className="ep-checklist-copy"
@@ -123,15 +130,10 @@ const ChecklistRow: FC<ChecklistRowProps> = ({ item, done, onComplete }) => {
         aria-label={`Open ${name}`}
       >
         <strong>{name}</strong>
-        <small>{overdueLabel}{item.currentStatus} · {assignee}</small>
+        <small>{subLine}</small>
       </button>
-      <span className="ep-checklist-time">
-        {item.dueState === 'noaction' || !item.nextFollowUpAt
-          ? 'No next date'
-          : item.dueState === 'overdue'
-            ? formatDhakaShort(item.nextFollowUpAt)
-            : formatDhakaTime(item.nextFollowUpAt)}
-      </span>
+      {/* E7-12 (Batch 2): the board's due badge on the right. */}
+      <span className={`ep-row-badge ep-row-badge--${badge.tone}`}>{badge.label}</span>
       <Link
         className="ep-checklist-update"
         to={`/leads/${encodeURIComponent(item.id)}/update`}
@@ -141,6 +143,29 @@ const ChecklistRow: FC<ChecklistRowProps> = ({ item, done, onComplete }) => {
     </div>
   );
 };
+
+function initialsOf(name: string): string {
+  const parts = String(name || '').trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return '?';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0] || ''}${parts[1][0] || ''}`.toUpperCase();
+}
+
+/** The board's due badge (screen 7): "Overdue 2d", "Today", the
+    upcoming date, or "No next date" for dark leads. */
+function queueBadge(item: FollowUpQueueItem): { label: string; tone: 'overdue' | 'today' | 'upcoming' | 'noaction' } {
+  if (item.dueState === 'noaction' || !item.nextFollowUpAt) {
+    return { label: 'No next date', tone: 'noaction' };
+  }
+  if (item.dueState === 'overdue') {
+    return { label: item.overdueDays && item.overdueDays > 0 ? `Overdue ${item.overdueDays}d` : 'Overdue', tone: 'overdue' };
+  }
+  if (item.dueState === 'today') {
+    const time = formatDhakaTime(item.nextFollowUpAt);
+    return { label: time ? `Today ${time}` : 'Today', tone: 'today' };
+  }
+  return { label: formatDhakaShort(item.nextFollowUpAt), tone: 'upcoming' };
+}
 
 export default function FollowUpStrategy() {
   const user = useAuthStore(state => state.user);
@@ -377,7 +402,9 @@ export default function FollowUpStrategy() {
 
   const tabs: Array<{ id: Bucket; label: string; icon: typeof Clock; count: number }> = [
     { id: 'overdue', label: 'Overdue', icon: AlertTriangle, count: counts.overdue },
-    { id: 'today', label: 'Due Today', icon: Clock, count: counts.today },
+    // E7-7 (Batch 2): the board's chip reads "Today" (the KPI
+    // card above keeps its "Due today" label).
+    { id: 'today', label: 'Today', icon: Clock, count: counts.today },
     { id: 'upcoming', label: 'Upcoming', icon: Calendar, count: counts.upcoming },
     { id: 'noaction', label: 'No next action', icon: AlertTriangle, count: counts.noaction },
   ];
@@ -462,6 +489,11 @@ export default function FollowUpStrategy() {
 
   const listLoading = showSelf ? selfLoading : loading;
 
+  // Board bottom actions (Batch 2): the first follow-up that can
+  // be called, and the first not-yet-completed one to log.
+  const nextCallable = items.find(item => item.mobile) || null;
+  const nextOutcomeItem = items.find(item => !justCompleted.has(item.id)) || null;
+
   // Honest truncation (Must Batch A, 2026-12-04): the queue loads
   // one server page (limit 100); when the bucket holds more, say
   // so instead of silently capping the list. The tab/KPI counts
@@ -483,12 +515,13 @@ export default function FollowUpStrategy() {
 
   return (
     <div className="ep-page">
-      <BackButton fallback="/" />
+      {/* E7-1/E7-2 (Batch 2): the board's queue screen has no
+          BackButton and no timezone pill — the shell header
+          carries the title. */}
       <EnterprisePageHeader
         path="/follow-up"
         actions={(
           <>
-            <span className="ep-pill">Asia/Dhaka · {data?.todayDate || '—'}</span>
             <button
               type="button"
               onClick={() => { void load(active); if (displayRole === 'teamLead' && listScope === 'self') void loadSelf(active); void loadLeads(); }}
@@ -533,25 +566,19 @@ export default function FollowUpStrategy() {
         )}
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3" style={{ marginBottom: 18 }}>
+      {/* E7-6 (Batch 2): the bucket cards become the board's
+          small chips — "{label} {count}", active chip solid
+          olive. All four buckets stay, counts included. */}
+      <div className="ep-board-chips" role="group" aria-label="Follow-up buckets">
         {tabs.map(tab => (
           <button
             key={tab.id}
             type="button"
             onClick={() => selectBucket(tab.id)}
-            className={cn(
-              'ep-card ep-kpi-btn',
-              active === tab.id && 'active'
-            )}
+            className={cn('ep-board-chip', active === tab.id && 'active')}
             aria-pressed={active === tab.id}
           >
-            <div className="flex items-center justify-between">
-              <span className="text-[10px] font-black uppercase tracking-widest text-slate-400 flex items-center gap-2">
-                <tab.icon className="w-4 h-4 text-[#978C21]" />
-                {tab.label}
-              </span>
-              <span className="text-2xl font-black italic text-slate-800">{tab.count}</span>
-            </div>
+            {tab.label} <span className="ep-board-chip-count">{tab.count}</span>
           </button>
         ))}
       </div>
@@ -657,11 +684,10 @@ export default function FollowUpStrategy() {
           )}
         </div>
       ) : (
+        <>
         <div className="ep-card">
-          <div className="ep-cardhead">
-            <h3>{BUCKET_HEADINGS[active]}</h3>
-            <span className="ep-muted">{items.length} follow-up{items.length === 1 ? '' : 's'}</span>
-          </div>
+          {/* E7-9 (Batch 2): no list card head — the board goes
+              straight from chips to rows. */}
           {items.length === 0 ? (
             <p className="ep-empty">No {active} follow-ups in your visibility</p>
           ) : (
@@ -677,6 +703,29 @@ export default function FollowUpStrategy() {
             </div>
           )}
         </div>
+        {/* E7-14/E7-15 (Batch 2): the board's bottom actions —
+            "Call next" dials the first follow-up's mobile;
+            "Log outcome" opens the outcome dialog for the first
+            not-yet-completed follow-up. */}
+        {items.length > 0 && (
+          <div className="ep-board-actions">
+            {nextCallable && (
+              <a href={`tel:${nextCallable.mobile}`} className="ep-board-btn ep-board-btn--olive">
+                Call next
+              </a>
+            )}
+            {nextOutcomeItem && (
+              <button
+                type="button"
+                className="ep-board-btn ep-board-btn--outline"
+                onClick={() => openOutcome(nextOutcomeItem)}
+              >
+                Log outcome
+              </button>
+            )}
+          </div>
+        )}
+        </>
       )}
 
       <div className="ep-tipbar">

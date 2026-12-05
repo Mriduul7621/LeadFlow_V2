@@ -23,9 +23,17 @@ import { dhakaDayKey, dhakaDayStartMs, dhakaDayLabel, formatDhakaShort } from '.
  */
 
 /** Segment colours for the pipeline bar (the sample palette first). */
+/**
+ * Role Redesign Batch 2 (2026-12-05): the board's Lead Stages
+ * legend colours, in DEFAULT_STATUS_DICTIONARY order (New,
+ * Contacted, No Response, Busy, Interested, Follow-up Set,
+ * Meeting Fixed, Meeting Completed, Pipeline Locked, Converted,
+ * Not Interested) — the pipeline bar now speaks the board's
+ * stage colours instead of an arbitrary palette.
+ */
 export const PIPELINE_COLORS = [
-  '#858515', '#596b35', '#f36b21', '#a6ad79', '#263238',
-  '#b0b8c1', '#e8b48c', '#7d8c6f', '#c9a227', '#8d6e63', '#5b7a99',
+  '#0359B3', '#026A8B', '#64748B', '#CA8A04', '#978C21',
+  '#4F46E5', '#F3702B', '#7C3AED', '#B45309', '#2E7D46', '#DC2626',
 ];
 
 /**

@@ -1,6 +1,5 @@
 import { useMemo, useState, type FC } from 'react';
 import { Link } from 'react-router-dom';
-import { X } from 'lucide-react';
 import { useEnterpriseHomeData } from '../hooks/useEnterpriseHomeData';
 import { useAgentHomeLeads } from '../hooks/useAgentHomeLeads';
 import { useAuthStore } from '../../auth/store/authStore';
@@ -9,7 +8,7 @@ import { getSelfPerson } from '../../team/services/teamOverviewService';
 import { kpiDrilldownUrl } from '../../team/utils/kpiDrilldown';
 import { EnterpriseErrorPanel } from '../components/EnterpriseErrorPanel';
 import NoAccessYet from '../../shared/components/NoAccessYet';
-import { formatDhakaTime } from '../utils/enterpriseData';
+import { formatDhakaShort, formatDhakaTime } from '../utils/enterpriseData';
 import {
   activityBuckets,
   dhakaHour,
@@ -17,7 +16,6 @@ import {
   greetingForDhakaHour,
   pipelineSegments,
   recentOwnLeads,
-  tomorrowFollowUps,
   topPriorityFollowUps,
   type ActivityRange,
 } from '../utils/agentWorkspaceData';
@@ -46,13 +44,15 @@ import type { FollowUpQueueItem } from '../../leads/services/leadService';
  *   Converted      -> the caller's own overview row
  *
  * Priority follow-ups are the top 2 of today's bucket by time;
- * "View all" opens the full today + tomorrow list on this page.
- * The pipeline bar uses the REAL LeadFlow statuses from the
- * dashboard status counts (never the demo's New / Qualified /
- * Proposal / Won names). Weekly activity counts real logged
- * follow-up outcomes per day, with a timeframe the data supports
- * (this week / last week / this month). Recent leads are the
- * caller's own 3 most recently added or updated leads.
+ * "View all" goes to the Follow-up Queue's Today bucket (Role
+ * Redesign Batch 2, 2026-12-05 — the board has no dialog; the
+ * queue is the one place follow-ups are worked). The pipeline
+ * bar uses the REAL LeadFlow statuses from the dashboard status
+ * counts (never the demo's New / Qualified / Proposal / Won
+ * names). Weekly activity counts real logged follow-up outcomes
+ * per day, with a timeframe the data supports (this week / last
+ * week / this month). Recent leads are the caller's own 3 most
+ * recently added or updated leads.
  *
  * The Contacted card has no drill-down: there is no 'contacted'
  * KPI key, and linking it to the unfiltered lead list would
@@ -67,28 +67,51 @@ const ACTIVITY_RANGES: Array<{ value: ActivityRange; label: string }> = [
 
 interface PriorityRowProps {
   item: FollowUpQueueItem;
-  index: number;
 }
 
-const PriorityRow: FC<PriorityRowProps> = ({ item, index }) => {
+/**
+ * The board's priority row (Employee board screen 3, Batch 2):
+ * initials avatar, name + product sub-line, and a due badge —
+ * "Overdue 2d" (red tint), "Today 11:00" (orange tint) or the
+ * upcoming date (blue tint). Tapping still opens the lead's
+ * update screen (behaviour unchanged).
+ */
+const PriorityRow: FC<PriorityRowProps> = ({ item }) => {
   const name = item.prospectName || item.customerName || 'Unnamed lead';
+  const badge = priorityBadge(item);
   return (
     <Link
       to={`/leads/${encodeURIComponent(item.id)}/update`}
       className="ep-priority-row"
       aria-label={`Update follow-up for ${name}`}
     >
-      <span className="ep-priority-num" aria-hidden="true">{index + 1}</span>
+      <span className="ep-row-avatar" aria-hidden="true">{initialsOf(name)}</span>
       <span className="ep-priority-copy">
         <strong>{name}</strong>
-        <small>
-          {item.currentStatus}
-          {item.priority ? ` · ${item.priority} priority` : ''}
-        </small>
+        <small>{item.product || item.mobile}</small>
       </span>
-      <span className="ep-priority-time">{formatDhakaTime(item.nextFollowUpAt)}</span>
+      <span className={`ep-row-badge ep-row-badge--${badge.tone}`}>{badge.label}</span>
     </Link>
   );
+}
+
+function initialsOf(name: string): string {
+  const parts = String(name || '').trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return '?';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0] || ''}${parts[1][0] || ''}`.toUpperCase();
+}
+
+function priorityBadge(item: FollowUpQueueItem): { label: string; tone: 'overdue' | 'today' | 'upcoming' } {
+  if (item.dueState === 'overdue') {
+    return { label: item.overdueDays && item.overdueDays > 0 ? `Overdue ${item.overdueDays}d` : 'Overdue', tone: 'overdue' };
+  }
+  if (item.dueState === 'today') {
+    const time = item.nextFollowUpAt ? formatDhakaTime(item.nextFollowUpAt) : '';
+    return { label: time ? `Today ${time}` : 'Today', tone: 'today' };
+  }
+  const date = item.nextFollowUpAt ? formatDhakaShort(item.nextFollowUpAt) : '';
+  return { label: date || 'Upcoming', tone: 'upcoming' };
 }
 
 export function AgentHome() {
@@ -98,7 +121,6 @@ export function AgentHome() {
   const { callerTeam, metrics, metricsLoading, metricsError, forbidden } = data;
   const homeLeads = useAgentHomeLeads();
   const [activityRange, setActivityRange] = useState<ActivityRange>('this-week');
-  const [priorityDialogOpen, setPriorityDialogOpen] = useState(false);
 
   const self = useMemo(
     () => (callerTeam.overview ? getSelfPerson(callerTeam.overview.people) : undefined),
@@ -114,11 +136,6 @@ export function AgentHome() {
   const priorityItems = useMemo(
     () => topPriorityFollowUps(data.todayItems, 2),
     [data.todayItems],
-  );
-
-  const tomorrowItems = useMemo(
-    () => tomorrowFollowUps(data.upcomingItems),
-    [data.upcomingItems],
   );
 
   const pipeline = useMemo(
@@ -154,24 +171,17 @@ export function AgentHome() {
 
   const overdueCount = self.overdue;
 
+  // E3-10 (Batch 2): the board's pipeline header line —
+  // "{total} leads • {pct}% converted" from the real status counts.
+  const convertedCount = pipeline.segments.find(s => s.name === 'Converted')?.count ?? 0;
+  const convertedPct = pipeline.total > 0 ? Math.round((convertedCount / pipeline.total) * 100) : 0;
+
   return (
     <div className="ep-page">
-      <OverviewHeading
-        title={greeting}
-        sub="Here's your personal performance and what needs your attention today."
-        actions={
-          <>
-            <Link className="ep-btn" to="/task-calendar">
-              View tasks
-            </Link>
-            {canAccess('lead_generate', 'create') ? (
-              <Link className="ep-btn ep-btn-primary" to="/leads/new">
-                ＋ Add Lead
-              </Link>
-            ) : null}
-          </>
-        }
-      />
+      {/* Batch 2 (E3-1, E3-2): the board's My Work screen has no
+          subtitle and no header buttons — the greeting stands
+          alone; Add Lead is the full-width button below. */}
+      <OverviewHeading title={greeting} sub="" />
 
       {metricsError && (
         <div className="ep-banner" role="alert">
@@ -210,13 +220,11 @@ export function AgentHome() {
         <div className="ep-card">
           <div className="ep-cardhead">
             <h3>Priority follow-ups</h3>
-            <button
-              type="button"
-              className="ep-viewall"
-              onClick={() => setPriorityDialogOpen(true)}
-            >
+            {/* E3-7 (Batch 2): "View all →" opens the Follow-up
+                Queue's Today bucket — the board has no dialog. */}
+            <Link className="ep-viewall" to="/follow-up?bucket=today">
               View all →
-            </button>
+            </Link>
           </div>
           {data.queueLoading ? (
             <p className="ep-empty">Loading today's follow-ups…</p>
@@ -224,18 +232,16 @@ export function AgentHome() {
             <p className="ep-empty">Nothing due today — the queue is clear.</p>
           ) : (
             <div className="ep-priority-list">
-              {priorityItems.map((item, i) => (
-                <PriorityRow key={item.id} item={item} index={i} />
+              {priorityItems.map(item => (
+                <PriorityRow key={item.id} item={item} />
               ))}
             </div>
           )}
-          <div className="ep-cardfoot">Tap a follow-up to log its outcome and set the next one.</div>
         </div>
 
         <div className="ep-card">
           <div className="ep-cardhead">
             <h3>My pipeline</h3>
-            <Link className="ep-viewall" to="/leads">View all →</Link>
           </div>
           {!metrics ? (
             <p className="ep-empty">Pipeline unavailable — the dashboard could not be loaded.</p>
@@ -243,8 +249,11 @@ export function AgentHome() {
             <p className="ep-empty">No leads yet — your pipeline appears here.</p>
           ) : (
             <>
+              {/* E3-10 (Batch 2): the board's header line. E3-9:
+                  the legend is gone — segment names + counts stay
+                  on the bar's title tooltips and aria-label. */}
               <p className="ep-pipeline-total">
-                <strong>{pipeline.total}</strong> leads in view
+                <strong>{pipeline.total}</strong> leads • {convertedPct}% converted
               </p>
               <div
                 className="ep-pipeline-bar"
@@ -262,18 +271,20 @@ export function AgentHome() {
                     />
                   ))}
               </div>
-              <div className="ep-pipeline-legend">
-                {pipeline.segments.map(s => (
-                  <span key={s.name} className="ep-pipeline-legend-item">
-                    <span className="ep-pipeline-dot" style={{ background: s.color }} aria-hidden="true" />
-                    {s.name} {s.count}
-                  </span>
-                ))}
-              </div>
             </>
           )}
         </div>
       </div>
+
+      {/* E3-3 (Batch 2): the board's full-width "＋ Add Lead"
+          button, under the pipeline card. */}
+      {canAccess('lead_generate', 'create') ? (
+        <div className="ep-board-actions">
+          <Link className="ep-board-btn ep-board-btn--olive" to="/leads/new">
+            ＋ Add Lead
+          </Link>
+        </div>
+      ) : null}
 
       <div className="ep-layout2">
         <div className="ep-card">
@@ -369,62 +380,6 @@ export function AgentHome() {
           )}
         </div>
       </div>
-
-      {priorityDialogOpen && (
-        <div className="ep-dialog-overlay" role="dialog" aria-modal="true" aria-label="Today and tomorrow follow-ups">
-          <div className="ep-dialog">
-            <div className="ep-dialog-head">
-              <div>
-                <h3>Priority follow-ups</h3>
-                <div className="ep-muted">Today's list, then tomorrow's planned follow-ups</div>
-              </div>
-              <button
-                type="button"
-                className="ep-btn"
-                onClick={() => setPriorityDialogOpen(false)}
-                aria-label="Close"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <div className="ep-dialog-body">
-              <p className="ep-dialog-section">Today · {data.todayItems.length} follow-up{data.todayItems.length === 1 ? '' : 's'}</p>
-              {data.todayItems.length === 0 ? (
-                <p className="ep-empty">Nothing due today.</p>
-              ) : (
-                <div className="ep-priority-list">
-                  {data.todayItems.map((item, i) => (
-                    <PriorityRow key={item.id} item={item} index={i} />
-                  ))}
-                </div>
-              )}
-              {data.todayTotal > data.todayItems.length && (
-                <p className="ep-cardfoot">
-                  Showing the first {data.todayItems.length} of {data.todayTotal} due today — the full list is in the queue.
-                </p>
-              )}
-              <p className="ep-dialog-section">Tomorrow · {tomorrowItems.length} planned</p>
-              {tomorrowItems.length === 0 ? (
-                <p className="ep-empty">Nothing planned for tomorrow yet.</p>
-              ) : (
-                <div className="ep-priority-list">
-                  {tomorrowItems.map((item, i) => (
-                    <PriorityRow key={item.id} item={item} index={i} />
-                  ))}
-                </div>
-              )}
-            </div>
-            <div className="ep-dialog-foot">
-              <Link className="ep-btn" to="/follow-up" onClick={() => setPriorityDialogOpen(false)}>
-                Open the full queue →
-              </Link>
-              <button type="button" className="ep-btn ep-btn-primary" onClick={() => setPriorityDialogOpen(false)}>
-                Close
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }
