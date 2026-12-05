@@ -174,10 +174,16 @@ describe('Follow-up labels match their pages (2026-11-19, navs rebuilt 2026-11-2
   it('page headings follow the demo: /follow-up is "Follow-up Queue" for every role', () => {
     // Sidebar label and page H1 are the same "Follow-up Queue"
     // for every role (unified in Must Batch A, 2026-12-04).
+    // Role Redesign Batch 3 (audit T7-18/M7-18): the subtitle is
+    // role-scoped — Team Lead / Manager get the board's "Team
+    // follow-up health — overdue first."; the Employee (and
+    // Admin) keep the sample's wording.
     for (const role of ROLES) {
       assert.deepEqual(enterpriseHeadingForPath(role, '/follow-up'), {
         title: 'Follow-up Queue',
-        sub: 'Prioritize overdue and upcoming follow-ups.',
+        sub: role === 'teamLead' || role === 'manager'
+          ? 'Team follow-up health — overdue first.'
+          : 'Prioritize overdue and upcoming follow-ups.',
       });
     }
     assert.deepEqual(enterpriseHeadingForPath('agent', '/workbench'), {

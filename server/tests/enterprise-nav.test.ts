@@ -552,9 +552,12 @@ describe('ENTERPRISE_PAGE_DESCRIPTIONS — the sample\'s subtitles, verbatim', (
   });
 
   it('every new workspace label has a description (no empty heading subtitle)', () => {
+    // Role Redesign Batch 3 (audit T4-1): 'Team Leads' left this
+    // list — the Team Lead board's Team Leads screen carries no
+    // subtitle, so its description was removed (same treatment
+    // as My Leads in Batch 2).
     for (const label of [
       'Team Overview',
-      'Team Leads',
       'All Leads',
       'Follow-up Queue',
       'Self Performance',

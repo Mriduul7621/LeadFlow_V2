@@ -197,7 +197,10 @@ export const ENTERPRISE_PAGE_DESCRIPTIONS: Record<string, string> = {
   // NO subtitle on Task Calendar, Activities or My Leads — their
   // descriptions are removed so the headings render title-only,
   // exactly like the board (audit E11-1, E10-1, E4-1).
-  'Team Members': 'Review member workload and support needs.',
+  // Role Redesign Batch 3 (2026-12-05): the Team Lead board's
+  // Team Members subtitle is exactly "Member workload and
+  // support needs." (audit T8-1) — the "Review" prefix is retired.
+  'Team Members': 'Member workload and support needs.',
   'Team Performance': 'Review team performance and progress.',
   'My Performance': 'Track progress, activity and conversion trends.',
   'Add Lead': 'Capture a prospect with the required details.',
@@ -208,10 +211,17 @@ export const ENTERPRISE_PAGE_DESCRIPTIONS: Record<string, string> = {
   // descriptions for the new labels, so their headings never render
   // an empty subtitle.
   'Team Overview': 'Your team at a glance — leads, follow-ups and activity.',
-  'Team Leads': 'Review your team members\u2019 leads and next actions.',
+  // Role Redesign Batch 3 (2026-12-05): the Team Lead board's
+  // Team Leads screen carries NO subtitle (audit T4-1) — the
+  // description is removed so the heading renders title-only,
+  // exactly like the board (same treatment as My Leads in
+  // Batch 2).
   'All Leads': 'Search and inspect every lead in the organisation.',
   'Self Performance': 'Track your own progress, activity and conversion trends.',
-  'User Management': 'Review your team and add new employees.',
+  // Role Redesign Batch 3 (2026-12-05): the Team Lead board's
+  // User Management subtitle is exactly "Your team and new
+  // joiners." (audit T12-1).
+  'User Management': 'Your team and new joiners.',
   'Profile & Settings': 'Manage personal profile and preferences.',
   Notifications: 'Review important updates.',
   // Additions (not in the sample — the pages exist only in LeadFlow):
@@ -652,6 +662,16 @@ export function enterpriseHeadingForPath(role: EnterpriseRole, pathname: string)
   // unification (Must Batch A): the sidebar label IS "Follow-up
   // Queue" for every role now, so the generic lookup below returns
   // the same title + subtitle the old special case hard-coded.
+  // Role Redesign Batch 3 (2026-12-05, audit T7-18/M7-18): the
+  // Team Lead / Manager boards subtitle the queue "Team
+  // follow-up health — overdue first." — the Employee keeps the
+  // sample's "Prioritize overdue and upcoming follow-ups."
+  // (E7 matching). Title stays "Follow-up Queue" for every role
+  // (locked decision 2 supersedes the board's "Follow-up
+  // Monitor", audit T7-17).
+  const queueSub = pathname === '/follow-up' && (role === 'teamLead' || role === 'manager')
+    ? 'Team follow-up health — overdue first.'
+    : undefined;
   const groups = buildEnterpriseNavGroups({
     role,
     canOpen: () => true,
@@ -660,10 +680,10 @@ export function enterpriseHeadingForPath(role: EnterpriseRole, pathname: string)
   for (const group of groups) {
     for (const item of group.items) {
       if (item.path === pathname) {
-        return { title: item.label, sub: ENTERPRISE_PAGE_DESCRIPTIONS[item.label] ?? '' };
+        return { title: item.label, sub: queueSub ?? ENTERPRISE_PAGE_DESCRIPTIONS[item.label] ?? '' };
       }
     }
   }
   const label = enterpriseLabelForPath(groups, pathname);
-  return { title: label, sub: ENTERPRISE_PAGE_DESCRIPTIONS[label] ?? '' };
+  return { title: label, sub: queueSub ?? ENTERPRISE_PAGE_DESCRIPTIONS[label] ?? '' };
 }

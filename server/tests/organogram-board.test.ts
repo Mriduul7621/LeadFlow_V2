@@ -372,7 +372,9 @@ describe('organogram board — the H1 fix', () => {
   it('the real Team Members page keeps its own label and subtitle', () => {
     const heading = enterpriseHeadingForPath('manager', '/team');
     assert.equal(heading.title, 'Team Members');
-    assert.equal(heading.sub, 'Review member workload and support needs.');
+    // Role Redesign Batch 3 (audit T8-1): the board's subtitle
+    // is "Member workload and support needs." (no "Review").
+    assert.equal(heading.sub, 'Member workload and support needs.');
   });
 });
 
