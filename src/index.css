@@ -2872,3 +2872,85 @@ a.ep-atrisk-row:hover strong { color: var(--ep-deep); }
   .ep-stagebar-row { grid-template-columns: 104px 1fr 74px; }
   .ep-stageconv-row { grid-template-columns: 132px 1fr 40px; }
 }
+
+/* ================================================================
+   Role Redesign Batch 5 (Admin) — board classes for the Admin
+   screens: Lead Pool tiles + phone rows, Users phone rows, Audit
+   Log phone rows, Delete Request tiles, Status & Pipeline stage
+   list, System Settings Danger Zone card. Same 767px phone
+   breakpoint as the lead list (Batches 2–4).
+   ================================================================ */
+
+/* Lead Pool: 2 board stat tiles (A5-2). */
+.ep-pool-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.ep-pool-tile { padding: 18px; }
+
+/* Lead Pool phone rows (A5-3/A5-4): checkbox, name,
+   "Source • age", status pill. */
+.ep-pool-mobile { display: none; }
+.ep-pool-row { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-top: 1px solid #F0EFE8; }
+.ep-pool-row:first-child { border-top: none; }
+.ep-pool-row-open { display: flex; flex: 1; min-width: 0; align-items: center; gap: 10px; padding: 0; border: none; background: transparent; font: inherit; text-align: left; cursor: pointer; }
+.ep-pool-row-copy { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: 2px; }
+.ep-pool-row-copy strong { overflow: hidden; color: #29352E; font-size: 13px; font-weight: 800; text-overflow: ellipsis; white-space: nowrap; }
+.ep-pool-row-copy small { overflow: hidden; color: #898C82; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+.ep-pool-row-pill { flex: 0 0 auto; max-width: 40%; overflow: hidden; padding: 4px 7px; border-radius: 6px; background: #F5F3E5; color: #77701E; font-size: 9px; font-weight: 800; text-overflow: ellipsis; white-space: nowrap; text-transform: capitalize; }
+.ep-pool-mobile-empty { padding: 28px 14px; color: #898C82; font-size: 12px; text-align: center; }
+
+/* Users & Roles phone rows (A7-5/A7-6/A7-8): avatar, name,
+   designation • department, role badge top-right. */
+.ep-users-mobile { display: none; }
+.ep-user-row { display: flex; width: 100%; align-items: center; gap: 12px; padding: 12px 14px; border: none; border-top: 1px solid #F0EFE8; background: transparent; font: inherit; text-align: left; cursor: pointer; }
+.ep-user-row:first-child { border-top: none; }
+.ep-user-row-avatar { display: inline-flex; flex: 0 0 auto; width: 38px; height: 38px; align-items: center; justify-content: center; border-radius: 50%; background: #978C21; color: #FFFFFF; font-size: 12px; font-weight: 800; }
+.ep-user-row-copy { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: 2px; }
+.ep-user-row-copy strong { overflow: hidden; color: #29352E; font-size: 13px; font-weight: 800; text-overflow: ellipsis; white-space: nowrap; }
+.ep-user-row-copy small { overflow: hidden; color: #898C82; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+.ep-user-row-badge { flex: 0 0 auto; max-width: 38%; overflow: hidden; padding: 4px 8px; border-radius: 999px; background: #F5F3E5; color: #77701E; font-size: 9px; font-weight: 800; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Audit Log phone rows (A9-1/A9-2/A9-7/A9-8/A9-9): actor name,
+   relative time, action pill, inline detail. */
+.ep-audit-mobile { display: none; }
+.ep-audit-row { display: flex; flex-direction: column; gap: 4px; padding: 12px 2px; border-top: 1px solid #F0EFE8; }
+.ep-audit-row:first-child { border-top: none; }
+.ep-audit-row-top { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.ep-audit-row-actor { min-width: 0; overflow: hidden; color: #29352E; font-size: 13px; font-weight: 800; text-overflow: ellipsis; white-space: nowrap; }
+.ep-audit-row-time { flex: 0 0 auto; color: #A2A398; font-size: 11px; }
+.ep-audit-row-action { align-self: flex-start; max-width: 100%; overflow: hidden; padding: 3px 8px; border-radius: 999px; background: #F5F3E5; color: #77701E; font-size: 10px; font-weight: 800; text-overflow: ellipsis; white-space: nowrap; }
+.ep-audit-row-detail { overflow: hidden; color: #898C82; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Delete Requests: 3 board stat tiles + All pill (A12-1). */
+.ep-delreq-tiles { display: flex; flex-wrap: wrap; align-items: stretch; gap: 10px; margin-bottom: 16px; }
+.ep-delreq-tile { display: flex; flex: 1 1 96px; flex-direction: column; align-items: flex-start; gap: 2px; padding: 12px 14px; border: 1px solid #EEECE2; border-radius: 14px; background: #FFFFFF; font: inherit; cursor: pointer; }
+.ep-delreq-tile.active { border-color: #978C21; background: #F5F3E5; }
+.ep-delreq-tile-count { color: #29352E; font-size: 22px; font-weight: 800; line-height: 1.1; }
+.ep-delreq-tile-label { color: #898C82; font-size: 10px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
+.ep-delreq-all { align-self: center; padding: 6px 12px; border: 1px solid #EEECE2; border-radius: 999px; background: #FFFFFF; color: #898C82; font: inherit; font-size: 11px; font-weight: 800; cursor: pointer; }
+.ep-delreq-all.active { border-color: #978C21; background: #978C21; color: #FFFFFF; }
+.ep-delreq-footnote { margin-top: 18px; color: #898C82; font-size: 12px; line-height: 1.6; }
+
+/* Status & Pipeline: the board's stage list (A10-1). */
+.ep-stage-list { overflow: hidden; border: 1px solid #EEECE2; border-radius: 14px; background: #FFFFFF; }
+.ep-stage-row { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-top: 1px solid #F0EFE8; }
+.ep-stage-row:first-child { border-top: none; }
+.ep-stage-grip { flex: 0 0 auto; width: 16px; height: 16px; color: #C9CBC0; }
+.ep-stage-dot { flex: 0 0 auto; width: 10px; height: 10px; border-radius: 50%; }
+.ep-stage-name { flex: 1; min-width: 0; overflow: hidden; color: #29352E; font-size: 13px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+.ep-stage-edit { flex: 0 0 auto; padding: 6px; border: none; border-radius: 8px; background: transparent; color: #898C82; cursor: pointer; }
+.ep-stage-edit:hover { background: #F5F3E5; color: #77701E; }
+
+/* System Settings: the board's Danger Zone overview card (A11-4). */
+.ep-dz-card { padding: 18px; border: 1px solid #F3D9D3; border-radius: 14px; background: #FDF3F1; }
+.ep-dz-card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.ep-dz-card-title { display: inline-flex; align-items: center; gap: 6px; color: #9B2C1F; font-size: 14px; font-weight: 800; }
+.ep-dz-card-locked { display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 999px; background: #FFFFFF; color: #9B2C1F; font-size: 10px; font-weight: 800; }
+.ep-dz-card-note { margin-top: 8px; color: #7A4A42; font-size: 12px; line-height: 1.6; }
+.ep-dz-card-btn { margin-top: 12px; padding: 9px 16px; border: 1px solid #E5B7AD; border-radius: 10px; background: #FFFFFF; color: #9B2C1F; font: inherit; font-size: 12px; font-weight: 800; cursor: pointer; }
+.ep-dz-card-btn:hover { background: #FBE9E4; }
+
+/* Phone swap: board rows in, desktop tables out (A5-3/A7-5/A9-1). */
+@media (max-width: 767px) {
+  .ep-pool-desktop, .ep-users-desktop, .ep-audit-desktop { display: none; }
+  .ep-pool-mobile, .ep-users-mobile, .ep-audit-mobile { display: flex; flex-direction: column; }
+  .ep-pool-mobile, .ep-users-mobile { overflow: hidden; }
+}

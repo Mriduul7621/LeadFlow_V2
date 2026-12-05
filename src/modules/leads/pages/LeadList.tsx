@@ -1098,10 +1098,13 @@ export default function LeadList(props: { scope?: 'default' | 'my' }) {
               Manager / Admin, default scope) the board's
               sub-line is product • assignee — the owner name
               joins the line; the Employee's own list and My
-              Leads keep product • next action only. */}
+              Leads keep product • next action only.
+              A4-8 (Batch 5): the Admin board's sub-line adds the
+              area — product • assignee • area. */}
           <small>
             {lead.productName || lead.mobile || 'No mobile'}
             {displayRole !== 'agent' && listScope === 'default' ? ` • ${ownerName(lead)}` : ''}
+            {displayRole === 'admin' && listScope === 'default' && lead.area ? ` • ${lead.area}` : ''}
             {mobileNextText(lead)}
           </small>
           {lead.deleteRequested && (

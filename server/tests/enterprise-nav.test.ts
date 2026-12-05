@@ -523,7 +523,9 @@ describe('ENTERPRISE_PAGE_DESCRIPTIONS — the sample\'s subtitles, verbatim', (
   it('pins the key descriptions', () => {
     assert.equal(
       ENTERPRISE_PAGE_DESCRIPTIONS['Users & Roles'],
-      'Manage users and review access across permission layers.'
+      // Role Redesign Batch 5 (2026-12-05): the Admin board's
+      // subtitle, verbatim (audit A7-1).
+      'Manage users and access.'
     );
     assert.equal(
       ENTERPRISE_PAGE_DESCRIPTIONS['Lead Intake'],
@@ -556,9 +558,11 @@ describe('ENTERPRISE_PAGE_DESCRIPTIONS — the sample\'s subtitles, verbatim', (
     // list — the Team Lead board's Team Leads screen carries no
     // subtitle, so its description was removed (same treatment
     // as My Leads in Batch 2).
+    // Role Redesign Batch 5 (audit A4-1): 'All Leads' left this
+    // list for the same reason — the Admin board's All Leads
+    // screen carries no subtitle.
     for (const label of [
       'Team Overview',
-      'All Leads',
       'Follow-up Queue',
       'Self Performance',
       'User Management',

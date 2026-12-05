@@ -20,6 +20,7 @@ import { Activity, AlertTriangle, RefreshCw, Search } from 'lucide-react';
 import { apiRequest } from '../../shared/api/http';
 import { cn } from '../../../lib/utils';
 import { EnterprisePageHeader } from '../../workspace/components/EnterprisePrimitives';
+import { relativeTimeLabel } from '../../shared/utils/relativeTime';
 
 interface AuditLogEntry {
   id: string;
@@ -112,18 +113,16 @@ export default function AuditLogPage() {
       />
 
       <section className="ep-card">
+        {/* A9-3 (Batch 5): the board has no in-card title — the
+            card head is the search box only. */}
         <div className="ep-cardhead">
-          <div>
-            <h2 className="ep-cardtitle">Activity history</h2>
-            <p className="ep-muted">Latest events returned by the secured audit service.</p>
-          </div>
           <div className="relative w-full sm:max-w-sm">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400" />
             <input
               type="search"
               value={search}
               onChange={event => setSearch(event.target.value)}
-              placeholder="Search actor, action, record or details"
+              placeholder="Search actor, action, record…"
               aria-label="Search audit events"
               className="min-h-11 w-full rounded-[10px] border border-stone-200 bg-[#F8F7F2] pl-9 pr-3 text-sm text-stone-800 outline-none transition focus:border-[#858515] focus:ring-2 focus:ring-[#858515]/15"
             />
@@ -154,10 +153,32 @@ export default function AuditLogPage() {
         ) : !error ? (
           <>
             <div className="mt-4 flex items-center justify-between gap-3 text-[11px] text-stone-500">
-              <span>{filteredRows.length.toLocaleString('en-US')} events shown</span>
+              {/* A9-5 (Batch 5): the board's admin marker. */}
+              <span>{filteredRows.length.toLocaleString('en-US')} events shown • Admin only</span>
               <span>Times shown in Asia/Dhaka</span>
             </div>
-            <div className="mt-3 overflow-hidden rounded-[10px] border border-stone-100">
+
+            {/* A9-1/A9-2/A9-7/A9-8/A9-9 (Batch 5): the board's
+                phone event rows — actor name only, relative
+                time, action pill, inline detail line. The
+                desktop table below keeps all six columns. */}
+            <div className="ep-audit-mobile" aria-label="Audit events">
+              {filteredRows.map(row => {
+                const detail = [row.target_name, row.entity_type].filter(Boolean).join(' • ');
+                return (
+                  <div key={row.id} className="ep-audit-row">
+                    <div className="ep-audit-row-top">
+                      <span className="ep-audit-row-actor">{row.actor_name || 'Unknown actor'}</span>
+                      <span className="ep-audit-row-time">{relativeTimeLabel(row.created_at)}</span>
+                    </div>
+                    <span className="ep-audit-row-action">{row.action_code || 'Unknown action'}</span>
+                    {detail && <span className="ep-audit-row-detail">{detail}</span>}
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="mt-3 overflow-hidden rounded-[10px] border border-stone-100 ep-audit-desktop">
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[940px] border-collapse text-left">
                   <thead className="bg-[#F8F7F2] text-[10px] font-black uppercase tracking-wider text-stone-500">

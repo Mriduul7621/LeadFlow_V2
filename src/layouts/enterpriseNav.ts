@@ -173,10 +173,16 @@ export interface EnterpriseNavAccess {
 
 /** Page subtitles, verbatim from the sample's `descriptions`. */
 export const ENTERPRISE_PAGE_DESCRIPTIONS: Record<string, string> = {
-  'Users & Roles': 'Manage users and review access across permission layers.',
+  // Role Redesign Batch 5 (2026-12-05): the Admin board's
+  // Users & Roles subtitle is exactly "Manage users and access."
+  // (audit A7-1) — the longer live wording is retired.
+  'Users & Roles': 'Manage users and access.',
   'Teams & Hierarchy': 'Review reporting lines and team structure.',
   'Lead Intake': 'Monitor uploads, validation and import exceptions.',
-  'Lead Pool': 'Review unassigned leads and controlled distribution.',
+  // Role Redesign Batch 5 (2026-12-05): the Admin board's
+  // Lead Pool subtitle is exactly "Unassigned leads, ready to
+  // distribute." (audit A5-1).
+  'Lead Pool': 'Unassigned leads, ready to distribute.',
   Analytics: 'Explore performance indicators and authorized records.',
   'Status & Pipeline': 'Review lead stages and status definitions.',
   'Products & Campaigns': 'Review catalog and campaign information.',
@@ -216,7 +222,11 @@ export const ENTERPRISE_PAGE_DESCRIPTIONS: Record<string, string> = {
   // description is removed so the heading renders title-only,
   // exactly like the board (same treatment as My Leads in
   // Batch 2).
-  'All Leads': 'Search and inspect every lead in the organisation.',
+  // Role Redesign Batch 5 (2026-12-05): the Admin board's
+  // All Leads screen carries NO subtitle (audit A4-1) — the
+  // description is removed so the heading renders title-only,
+  // exactly like the board (same treatment as Team Leads in
+  // Batch 3).
   'Self Performance': 'Track your own progress, activity and conversion trends.',
   // Role Redesign Batch 3 (2026-12-05): the Team Lead board's
   // User Management subtitle is exactly "Your team and new

@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { 
   Users, 
   ShieldCheck, 
@@ -25,7 +26,9 @@ import {
   Download,
   FileJson,
   SlidersHorizontal,
-  MessageCircle
+  MessageCircle,
+  GripVertical,
+  Pencil
 } from 'lucide-react';
 import { useAuthStore } from '../../auth/store/authStore';
 import { usePermissions } from '../../shared/hooks/usePermissions';
@@ -85,6 +88,7 @@ export const SETTINGS_VARIANT_DROPDOWN_TYPES: Record<
 export default function Settings({ variant = 'system' }: { variant?: SettingsVariant }) {
   const { user, login, isOfflineMode } = useAuthStore();
   const { canAccess } = usePermissions();
+  const navigate = useNavigate();
   const userRoleNormalized = (user?.role || '').toUpperCase();
   const isSystemAdmin = ['ADMIN', 'SUPERADMIN'].includes(userRoleNormalized);
   // Filtered variants start on the tab their content comes from, so
@@ -1180,6 +1184,7 @@ export default function Settings({ variant = 'system' }: { variant?: SettingsVar
               <label className="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em]">New Matrix Property</label>
               <div className="flex gap-2">
                 <input
+                  id="settings-add-option-input"
                   type="text"
                   value={editingOption.value}
                   onChange={(e) => setEditingOption({ ...editingOption, value: e.target.value })}
@@ -1346,7 +1351,7 @@ export default function Settings({ variant = 'system' }: { variant?: SettingsVar
               const rule = getRuleForStatus(status);
               const isRestricted = !!(rule?.allowedNextStatuses && rule.allowedNextStatuses.length > 0);
               return (
-                <div key={status} className="border border-slate-100 rounded-sm overflow-hidden">
+                <div key={status} id={`workflow-status-${status.replace(/[^a-zA-Z0-9]+/g, '-')}`} className="border border-slate-100 rounded-sm overflow-hidden">
                   <div className="px-6 py-4 bg-slate-50 flex items-center justify-between flex-wrap gap-3">
                     <h6 className="text-[12px] font-black text-brand-text uppercase tracking-[0.15em]">{status}</h6>
                     <div className="flex items-center gap-4 flex-wrap">
@@ -1410,18 +1415,33 @@ export default function Settings({ variant = 'system' }: { variant?: SettingsVar
     );
   };
 
+  // A11-3 (Batch 5): the board's overview rows carry a summary
+  // value at the right. Each value below is computed from the
+  // real state this page already loads — nothing is invented.
   const sections = [
-    { id: 'notifications', label: 'Push Intelligence', icon: Bell, desc: 'Review real-time lead alert settings', allowed: isSystemAdmin || canAccess('settings_control', 'view_notifications') },
-    { id: 'operations', label: 'Operations & Limits', icon: SlidersHorizontal, desc: 'Import row caps and image upload limit', allowed: isSystemAdmin || canAccess('settings_control', 'view_system') },
-    { id: 'calendar', label: 'Calendar', icon: CalendarDays, desc: 'Weekend days and government holidays', allowed: isSystemAdmin || canAccess('settings_control', 'view_system') },
-    { id: 'whatsapp', label: 'WhatsApp Templates', icon: MessageCircle, desc: 'Suggested messages agents send from a lead', allowed: isSystemAdmin || canAccess('admin_settings', 'configure_global_metadata') },
-    { id: 'sync', label: 'Network & Sync', icon: Globe, desc: 'Check integration health and connection mode', allowed: isSystemAdmin || canAccess('settings_control', 'view_sync') },
-    { id: 'danger-zone', label: 'Danger Zone', icon: ShieldAlert, desc: 'System rules — super admin only, password required', allowed: isSystemAdmin },
+    { id: 'notifications', label: 'Push Intelligence', icon: Bell, desc: 'Review real-time lead alert settings', value: `${Object.values(notifSettings).filter(Boolean).length} of 5 on`, allowed: isSystemAdmin || canAccess('settings_control', 'view_notifications') },
+    { id: 'operations', label: 'Operations & Limits', icon: SlidersHorizontal, desc: 'Import row caps and image upload limit', value: `Import cap ${opsSettings.leadBulkImportMaxRows} rows`, allowed: isSystemAdmin || canAccess('settings_control', 'view_system') },
+    { id: 'calendar', label: 'Calendar', icon: CalendarDays, desc: 'Weekend days and government holidays', value: '', allowed: isSystemAdmin || canAccess('settings_control', 'view_system') },
+    { id: 'whatsapp', label: 'WhatsApp Templates', icon: MessageCircle, desc: 'Suggested messages agents send from a lead', value: waTemplates.length > 0 ? `${waTemplates.filter(t => t.status === 'Active').length} active` : '', allowed: isSystemAdmin || canAccess('admin_settings', 'configure_global_metadata') },
+    { id: 'sync', label: 'Network & Sync', icon: Globe, desc: 'Check integration health and connection mode', value: dbStatus ? (dbStatus.connected ? 'Connected' : 'Not connected') : 'Not checked', allowed: isSystemAdmin || canAccess('settings_control', 'view_sync') },
+    { id: 'danger-zone', label: 'Danger Zone', icon: ShieldAlert, desc: 'System rules — super admin only, password required', value: 'Locked', allowed: isSystemAdmin },
   ].filter(section => section.allowed);
 
   // Filtered variants: each shows ONLY its own content — no tab
   // bar, no overview sections — under the sample's heading.
   if (variant === 'status-pipeline') {
+    // A10-1/A10-3 (Batch 5): the board's stage list — grip,
+    // coloured dot, stage name, pencil. The pencil jumps to the
+    // real per-status rule editor below; the dot colour is the
+    // same STATUS_COLOR_HEX the editor uses. Stages come from
+    // the live FollowUpStatus options (11 statuses — locked
+    // decision 3), falling back to the workflow status list.
+    const stageOptions = options
+      .filter(o => o.type === 'FollowUpStatus' && o.status !== 'Inactive')
+      .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
+    const stageRows = stageOptions.length > 0
+      ? stageOptions.map(o => ({ name: o.label, color: (o.meta?.color as string | undefined) || 'slate' }))
+      : allStatuses.map(name => ({ name, color: 'slate' }));
     return (
       <div className="ep-page">
         <OverviewHeading
@@ -1429,6 +1449,49 @@ export default function Settings({ variant = 'system' }: { variant?: SettingsVar
           sub="Review lead stages and status definitions."
         />
         <div className="space-y-6">
+          <div className="ep-stage-list" aria-label="Pipeline stages">
+            {stageRows.map(stage => (
+              <div key={stage.name} className="ep-stage-row">
+                <GripVertical className="ep-stage-grip" aria-hidden="true" />
+                <span className="ep-stage-dot" style={{ backgroundColor: STATUS_COLOR_HEX[stage.color] }} aria-hidden="true" />
+                <span className="ep-stage-name">{stage.name}</span>
+                <button
+                  type="button"
+                  className="ep-stage-edit"
+                  aria-label={`Edit ${stage.name} rules`}
+                  onClick={() => {
+                    document.getElementById(`workflow-status-${stage.name.replace(/[^a-zA-Z0-9]+/g, '-')}`)
+                      ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                  }}
+                >
+                  <Pencil className="w-4 h-4" />
+                </button>
+              </div>
+            ))}
+          </div>
+          {/* A10-3 (Batch 5): the board's Workflow rules summary
+              card (the editors below keep the real rules). */}
+          <div className="ep-card">
+            <h3 className="ep-cardtitle">Workflow rules</h3>
+            <p className="ep-muted" style={{ marginTop: 6 }}>
+              Converted leads lock their stage. A lead can only move forward — moving back needs a manager.
+            </p>
+          </div>
+          {/* A10-2 (Batch 5): "＋ Add stage" scrolls to the real
+              add-option control in the editor below. */}
+          <div className="ep-board-actions">
+            <button
+              type="button"
+              className="ep-board-btn"
+              onClick={() => {
+                const input = document.getElementById('settings-add-option-input');
+                input?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                window.setTimeout(() => input?.focus(), 350);
+              }}
+            >
+              ＋ Add stage
+            </button>
+          </div>
           {renderDropdownsBody(SETTINGS_VARIANT_DROPDOWN_TYPES['status-pipeline'])}
           {renderWorkflowBody()}
         </div>
@@ -1533,8 +1596,50 @@ export default function Settings({ variant = 'system' }: { variant?: SettingsVar
             <div className="lg:col-span-2 space-y-4">
               {activeSection === 'overview' ? (
                 <>
+                  {/* A11-2 (Batch 5): the board's first two overview
+                      rows, wired to their real surfaces — Account &
+                      roles opens Users & Roles; Metadata & dropdowns
+                      opens this page's own dropdowns tab with a real
+                      type/value count. (The board's "Session policy"
+                      row has no surface here — the 30-minute timeout
+                      is platform-fixed — so it is not faked.) */}
+                  <div
+                    onClick={() => navigate('/users')}
+                    className="bg-white p-8 rounded-sm border border-slate-100 flex items-center justify-between group cursor-pointer hover:border-[#978C21]/30 transition-all shadow-sm italic"
+                  >
+                    <div className="flex items-center gap-5">
+                      <div className="p-4 bg-slate-50 rounded-sm group-hover:bg-[#978C21]/5 transition-colors border border-slate-50">
+                        <Users className="w-5 h-5 text-slate-400 group-hover:text-[#978C21]" />
+                      </div>
+                      <div>
+                        <h4 className="font-semibold text-slate-800">Account & roles</h4>
+                        <p className="text-[10px] text-slate-400 font-bold uppercase mt-1 tracking-tight">Users, roles and permissions</p>
+                      </div>
+                    </div>
+                    <ChevronRight className="w-5 h-5 text-slate-200 group-hover:text-[#978C21] transition-all transform group-hover:translate-x-1" />
+                  </div>
+                  <div
+                    onClick={() => setActiveTab('dropdowns')}
+                    className="bg-white p-8 rounded-sm border border-slate-100 flex items-center justify-between group cursor-pointer hover:border-[#978C21]/30 transition-all shadow-sm italic"
+                  >
+                    <div className="flex items-center gap-5">
+                      <div className="p-4 bg-slate-50 rounded-sm group-hover:bg-[#978C21]/5 transition-colors border border-slate-50">
+                        <Database className="w-5 h-5 text-slate-400 group-hover:text-[#978C21]" />
+                      </div>
+                      <div>
+                        <h4 className="font-semibold text-slate-800">Metadata & dropdowns</h4>
+                        <p className="text-[10px] text-slate-400 font-bold uppercase mt-1 tracking-tight">Option lists used across the app</p>
+                      </div>
+                    </div>
+                    <span className="flex items-center gap-3">
+                      {metadataTypes.length > 0 && (
+                        <span className="text-xs font-bold text-slate-500 whitespace-nowrap">{metadataTypes.length} types • {options.length} values</span>
+                      )}
+                      <ChevronRight className="w-5 h-5 text-slate-200 group-hover:text-[#978C21] transition-all transform group-hover:translate-x-1" />
+                    </span>
+                  </div>
                   {sections.map((section) => (
-                    <div 
+                    <div
                       key={section.id}
                       onClick={() => setActiveSection(section.id)}
                       className="bg-white p-8 rounded-sm border border-slate-100 flex items-center justify-between group cursor-pointer hover:border-[#978C21]/30 transition-all shadow-sm italic"
@@ -1548,10 +1653,40 @@ export default function Settings({ variant = 'system' }: { variant?: SettingsVar
                           <p className="text-[10px] text-slate-400 font-bold uppercase mt-1 tracking-tight">{section.desc}</p>
                         </div>
                       </div>
-                      <ChevronRight className="w-5 h-5 text-slate-200 group-hover:text-[#978C21] transition-all transform group-hover:translate-x-1" />
+                      <span className="flex items-center gap-3">
+                        {section.value && <span className="text-xs font-bold text-slate-500 whitespace-nowrap">{section.value}</span>}
+                        <ChevronRight className="w-5 h-5 text-slate-200 group-hover:text-[#978C21] transition-all transform group-hover:translate-x-1" />
+                      </span>
                     </div>
                   ))}
-                  
+
+                  {/* A11-4 (Batch 5): the board's Danger Zone
+                      overview card — locked state, the 10-minute
+                      note (true: the unlock lasts 10 minutes), and
+                      the unlock button into the real password flow. */}
+                  {isSystemAdmin && (
+                    <div className="ep-dz-card">
+                      <div className="ep-dz-card-head">
+                        <span className="ep-dz-card-title">
+                          <AlertTriangle className="w-4 h-4" aria-hidden="true" /> Danger Zone
+                        </span>
+                        <span className="ep-dz-card-locked">
+                          <Lock className="w-3 h-3" aria-hidden="true" /> Locked
+                        </span>
+                      </div>
+                      <p className="ep-dz-card-note">
+                        Bulk delete, data reset and wipe tools. Re-enter your password to unlock — access expires after 10 minutes.
+                      </p>
+                      <button
+                        type="button"
+                        className="ep-dz-card-btn"
+                        onClick={() => setActiveSection('danger-zone')}
+                      >
+                        Unlock with password
+                      </button>
+                    </div>
+                  )}
+
                   {isSystemAdmin && (
                     <div className="pt-6 space-y-4">
                       <div className="bg-white rounded-[12px] border border-stone-100 p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4" style={{ boxShadow: '0 1px 3px rgba(0,0,0,0.06)' }}>
