@@ -614,7 +614,7 @@ export interface TeamOverviewPersonPayload {
  * handler (KPI drill-down, 2026-11-13); the endpoint's behaviour is
  * unchanged.
  */
-async function loadTeamOverviewForCaller(
+export async function loadTeamOverviewForCaller(
   caller: CallerDbInfo,
   visibility: CallerVisibilityResult
 ): Promise<{ scope: string; people: TeamOverviewPersonPayload[] }> {

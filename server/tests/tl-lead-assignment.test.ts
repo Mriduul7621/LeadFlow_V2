@@ -220,15 +220,20 @@ describe('Follow-up labels match their pages (2026-11-19, navs rebuilt 2026-11-2
 });
 
 describe('Lead Intake route predicate — ADMIN or ≥1 subordinate', () => {
-  it('the registry pins teamLeadAllowed + managerAllowed on /leads/upload and /users/team (and nowhere else)', () => {
+  it('the registry pins teamLeadAllowed + managerAllowed on /leads/upload and /users/team (and managerAllowed alone on /targets)', () => {
     // Team Lead / Manager / Admin workspace (2026-11-20): User
     // Management carries the same two predicates as Lead Intake.
     for (const route of ['/leads/upload', '/users/team']) {
       assert.equal(FEATURE_ROUTES[route].teamLeadAllowed, true, `${route} carries teamLeadAllowed`);
       assert.equal(FEATURE_ROUTES[route].managerAllowed, true, `${route} carries managerAllowed`);
     }
+    // Targets (Phase 3, 2026-12-06): the set-target screen is
+    // Manager + Admin ONLY — managerAllowed WITHOUT
+    // teamLeadAllowed (Team Leads cannot set targets).
+    assert.equal(FEATURE_ROUTES['/targets'].managerAllowed, true, '/targets carries managerAllowed');
+    assert.equal(FEATURE_ROUTES['/targets'].teamLeadAllowed, undefined, '/targets must not carry teamLeadAllowed');
     for (const [key, entry] of Object.entries(FEATURE_ROUTES)) {
-      if (key !== '/leads/upload' && key !== '/users/team') {
+      if (key !== '/leads/upload' && key !== '/users/team' && key !== '/targets') {
         assert.equal(entry.teamLeadAllowed, undefined, `${key} must not carry teamLeadAllowed`);
         assert.equal(entry.managerAllowed, undefined, `${key} must not carry managerAllowed`);
       }

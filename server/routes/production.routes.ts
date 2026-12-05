@@ -9,6 +9,7 @@ import calendarRouter from './production/calendar.routes.js';
 import dangerZoneRouter from './production/dangerZone.routes.js';
 import roadshowsRouter from './production/roadshows.routes.js';
 import usersRouter from './production/users.routes.js';
+import targetsRouter from './production/targets.routes.js';
 import leadsRouter from './production/leads.routes.js';
 import dashboardRouter from './production/dashboard.routes.js';
 import {
@@ -105,6 +106,14 @@ router.use(authRouter);
 ==================================================================== */
 
 router.use(usersRouter);
+
+/* ====================================================================
+   TARGETS — ./production/targets.routes.ts (Phase 3 Targets,
+   2026-12-06): monthly per-person premium targets + live progress.
+   New paths (/targets/*) — no overlap with the domains above.
+==================================================================== */
+
+router.use(targetsRouter);
 
 /* ====================================================================
    METADATA — extracted to ./production/metadata.routes.ts

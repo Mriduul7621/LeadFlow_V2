@@ -8,6 +8,7 @@ import { getSelfPerson, summarizeTeamTotals } from '../../team/services/teamOver
 import { kpiDrilldownUrl } from '../../team/utils/kpiDrilldown';
 import { EnterpriseErrorPanel } from '../components/EnterpriseErrorPanel';
 import { FollowUpLeagueTable } from '../components/FollowUpLeagueTable';
+import { TargetRollupTable } from '../../targets/components/TargetRollupTable';
 import NoAccessYet from '../../shared/components/NoAccessYet';
 import { HomeSkeleton, KpiCard, OverviewHeading } from '../components/EnterprisePrimitives';
 import { activityBuckets, type ActivityRange } from '../utils/agentWorkspaceData';
@@ -372,6 +373,11 @@ export function TeamOverviewHome(props: { scope: 'teamLead' | 'manager' | 'admin
       </div>
 
       <FollowUpLeagueTable scopeEmployeeIds={scopeIds} />
+
+      {/* Phase 3 Targets (2026-12-06): the target rollup sits
+          directly under the follow-up control table — the two
+          per-person control tables together, same scope. */}
+      <TargetRollupTable scopeEmployeeIds={scopeIds} />
 
       <div className="ep-layout2">
         <div className="ep-card">

@@ -792,9 +792,9 @@ describe('Must Batch B — source guards', () => {
     const vercel = JSON.parse(read('vercel.json'));
     assert.equal(vercel.crons.length, 2, 'still exactly the two existing crons');
     assert.equal(
-      MIGRATION_IDS[MIGRATION_IDS.length - 1],
-      '067_stage_rules_next_action',
-      'Batch B adds no migration (idempotency machinery reused)',
+      MIGRATION_IDS[MIGRATION_IDS.indexOf('067_stage_rules_next_action') + 1],
+      '068_lead_targets',
+      'Batch B added no migration (idempotency machinery reused); 068 arrived later with Targets',
     );
   });
 
