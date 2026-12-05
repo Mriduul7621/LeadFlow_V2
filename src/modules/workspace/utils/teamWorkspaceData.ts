@@ -560,6 +560,25 @@ export function memberStatus(person: TeamOverviewPerson): 'Needs attention' | 'O
   return person.overdue > 0 ? 'Needs attention' : 'On track';
 }
 
+/**
+ * The board's member-row designation (audit T3-6, Batch 6): the
+ * boards abbreviate the two field designations they show — "FA"
+ * and "UM". Only those evidenced abbreviations are mapped; every
+ * other designation keeps its full real text (never an invented
+ * short form).
+ */
+const DESIGNATION_SHORT: Record<string, string> = {
+  'field associate': 'FA',
+  'financial associate': 'FA',
+  'unit manager': 'UM',
+};
+
+export function designationShort(designation: string | null | undefined): string {
+  const text = String(designation || '').trim();
+  if (!text) return '';
+  return DESIGNATION_SHORT[text.toLowerCase()] ?? text;
+}
+
 /** The home subtitle's team name: the caller's department, else "{firstName}'s team". */
 export function teamNameFor(
   self: TeamOverviewPerson,

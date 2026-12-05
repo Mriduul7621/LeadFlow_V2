@@ -73,20 +73,20 @@ describe('KpiCard — plain card', () => {
 describe('KpiCard — tone', () => {
   it('tone="orange" applies the warn trend class', () => {
     const html = renderCard({ label: 'Overdue', value: 3, foot: 'test', tone: 'orange', to: '/team/kpi/overdue' });
-    assert.ok(html.includes('class="ep-trend warn"'), 'orange tone warns');
+    assert.ok(html.includes('class="ep-trend ep-kpi-foot warn"'), 'orange tone warns');
   });
 
   it('tone="red" applies the warn trend class', () => {
     const html = renderCard({ label: 'No Action Alert', value: 4, foot: 'test', tone: 'red', to: '/team/kpi/noAction' });
-    assert.ok(html.includes('class="ep-trend warn"'), 'red tone warns');
+    assert.ok(html.includes('class="ep-trend ep-kpi-foot warn"'), 'red tone warns');
   });
 
   it('no tone (or green) renders the plain trend class', () => {
     const plain = renderCard({ label: 'Total Lead', value: 12, foot: 'test', to: '/team/kpi/totalLeads' });
-    assert.ok(plain.includes('class="ep-trend"'), 'no tone means no warn class');
+    assert.ok(plain.includes('class="ep-trend ep-kpi-foot"'), 'no tone means no warn class');
     assert.ok(!plain.includes('warn'), 'no warn anywhere without a tone');
     const green = renderCard({ label: 'Converted', value: 2, foot: 'test', tone: 'green', to: '/team/kpi/converted' });
-    assert.ok(green.includes('class="ep-trend"'), 'green is not a warn tone');
+    assert.ok(green.includes('class="ep-trend ep-kpi-foot"'), 'green is not a warn tone');
     assert.ok(!green.includes('warn'), 'no warn anywhere with green');
   });
 });

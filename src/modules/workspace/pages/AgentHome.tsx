@@ -130,7 +130,9 @@ export function AgentHome() {
   const greeting = useMemo(() => {
     const first = firstNameOf(user?.name);
     const greet = greetingForDhakaHour(dhakaHour(new Date()));
-    return first ? `${greet}, ${first} 👋` : `${greet} 👋`;
+    // Role Redesign Batch 6: the board's greeting is plain
+    // ("Good morning, Sabbir") — no emoji.
+    return first ? `${greet}, ${first}` : greet;
   }, [user?.name]);
 
   const priorityItems = useMemo(
@@ -276,16 +278,6 @@ export function AgentHome() {
         </div>
       </div>
 
-      {/* E3-3 (Batch 2): the board's full-width "＋ Add Lead"
-          button, under the pipeline card. */}
-      {canAccess('lead_generate', 'create') ? (
-        <div className="ep-board-actions">
-          <Link className="ep-board-btn ep-board-btn--olive" to="/leads/new">
-            ＋ Add Lead
-          </Link>
-        </div>
-      ) : null}
-
       <div className="ep-layout2">
         <div className="ep-card">
           <div className="ep-cardhead">
@@ -380,6 +372,17 @@ export function AgentHome() {
           )}
         </div>
       </div>
+
+      {/* E3-3 (Batch 2, moved to the very bottom in Batch 6): the
+          board's full-width "＋ Add Lead" button is the last
+          element on the My Work screen. */}
+      {canAccess('lead_generate', 'create') ? (
+        <div className="ep-board-actions">
+          <Link className="ep-board-btn ep-board-btn--olive" to="/leads/new">
+            ＋ Add Lead
+          </Link>
+        </div>
+      ) : null}
     </div>
   );
 }

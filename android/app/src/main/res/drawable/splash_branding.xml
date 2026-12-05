@@ -1,0 +1,33 @@
+<!--
+  Splash branding image (Role Redesign Batch 6, 2026-12-05 — audit 1-6).
+
+  The LeadFlow funnel mark from public/icon.svg, colour-inverted for
+  the cream splash background: olive funnel, cream flow line, orange
+  drop (the converted lead). Shown by the Android 12 SplashScreen
+  API at the bottom centre of the launch screen via
+  android:windowSplashScreenBrandingImage in values/styles.xml
+  (API 31+; older Android shows the icon-only splash). A vector
+  drawable keeps this text-only — no binary asset, no workflow
+  change; the launcher icons keep generating from public/icon.svg
+  in CI (scripts/android-assets.mjs).
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp"
+    android:height="96dp"
+    android:viewportWidth="512"
+    android:viewportHeight="512">
+    <path
+        android:fillColor="#978C21"
+        android:pathData="M148,104 L364,104 Q388,104 380,126 L288,264 L288,340 Q288,364 264,364 L248,364 Q224,364 224,340 L224,264 L132,126 Q124,104 148,104 Z" />
+    <path
+        android:strokeColor="#FDFBF7"
+        android:strokeWidth="26"
+        android:strokeLineCap="round"
+        android:pathData="M256,152 L256,348" />
+    <path
+        android:fillColor="#FDFBF7"
+        android:pathData="M230,400 a26,26 0 1,0 52,0 a26,26 0 1,0 -52,0" />
+    <path
+        android:fillColor="#F37021"
+        android:pathData="M238,400 a18,18 0 1,0 36,0 a18,18 0 1,0 -36,0" />
+</vector>

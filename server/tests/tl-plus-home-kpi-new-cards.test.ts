@@ -792,7 +792,7 @@ describe('new KPI cards — rendering (never-empty rule)', () => {
     const alert = renderCard('No Action Alert', totals.noAction, 'noAction', 'orange');
     assert.ok(alert.includes('href="/team/kpi/noAction"'), 'the No Action Alert card links to its drill-down');
     assert.ok(alert.includes('No Action Alert'), 'the alert card is labelled');
-    assert.ok(alert.includes('class="ep-trend warn"'), 'the alert card carries the warn trend class');
+    assert.ok(alert.includes('class="ep-trend ep-kpi-foot warn"'), 'the alert card carries the warn trend class');
     assert.ok(alert.includes('aria-label="No Action Alert: 5"'));
   });
 });
