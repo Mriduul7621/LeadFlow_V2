@@ -217,7 +217,9 @@ describe('inner pages — every link target is a real App.tsx route', () => {
     // The roster-row link is built in a variable (rowTo), so the
     // extractor cannot see it — its two shapes are pinned in
     // team-members-head-drilldown.test.ts instead.
-    'src/modules/team/pages/TeamOverview.tsx': 6,
+    // Role Redesign Batch 3 (audit T9-7): +1 — the member
+    // detail's "Reassign a lead" button (/leads?member=…).
+    'src/modules/team/pages/TeamOverview.tsx': 7,
     'src/modules/hierarchy/pages/TeamHierarchy.tsx': 0,
     // Agent workspace rebuild (2026-11-20): 6 — the ?leadId= deep
     // link, the mobile row open, the mobile update, the mobile

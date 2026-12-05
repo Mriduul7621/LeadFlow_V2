@@ -609,9 +609,11 @@ describe('Honest metrics — no target % anywhere in the new workspaces', () => 
     assert.ok(stripComments(read('src/modules/team/pages/TeamOverview.tsx')).includes('Follow-up completion'), 'Team Members labels the member % the same way');
   });
 
-  it('the capacity substitution is an honest count (Avg. active leads)', () => {
+  it('the capacity substitution is an honest count (Avg. open leads)', () => {
     const team = stripComments(read('src/modules/team/pages/TeamOverview.tsx'));
-    assert.ok(team.includes('Avg. active leads'), 'the Team Members KPI card is Avg. active leads');
+    // Role Redesign Batch 3 (audit T8-3): the board's label is
+    // "Avg. open leads" — same honest count, board wording.
+    assert.ok(team.includes('Avg. open leads'), 'the Team Members KPI card is Avg. open leads');
     assert.ok(!team.includes('Capacity used'), 'no Capacity used card');
   });
 });

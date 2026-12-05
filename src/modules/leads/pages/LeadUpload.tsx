@@ -305,21 +305,31 @@ export default function LeadUpload() {
       }),
   ];
 
+  // Role Redesign Batch 3 (T11-6/T11-7/T11-10): the board's
+  // validation metrics — Rows checked / Valid rows / Rows with
+  // errors — from the same local + server findings above (a row
+  // with any issue is an error row; the rest are valid). The
+  // error breakdown groups the actual issue messages, most
+  // frequent first. Importable rows (would-insert + would-
+  // update from the dry run) drive the board's "Import N valid
+  // rows" button.
+  const rowsChecked = mappedRows.length;
+  const rowsWithErrors = attentionRows.length;
+  const validRows = Math.max(0, rowsChecked - rowsWithErrors);
+  const errorBreakdown = (() => {
+    const counts = new Map<string, number>();
+    for (const row of attentionRows) {
+      for (const issue of row.issues) counts.set(issue, (counts.get(issue) ?? 0) + 1);
+    }
+    return [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3);
+  })();
+  const importableRows = serverPreview ? serverPreview.inserted + serverPreview.updated : null;
+
   return (
     <div className="ep-page">
-      <EnterprisePageHeader
-        path="/leads/upload"
-        actions={(
-          <button
-            type="button"
-            onClick={downloadTemplate}
-            className="ep-btn"
-          >
-            <Download className="w-4 h-4" />
-            Download sample format
-          </button>
-        )}
-      />
+      {/* T11-4 (Batch 3): the template download moves from the
+          header to a link under the dropzone (board screen 11). */}
+      <EnterprisePageHeader path="/leads/upload" />
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-10">
          <div className="lg:col-span-2 space-y-8">
@@ -366,17 +376,33 @@ export default function LeadUpload() {
                      </motion.div>
                   ) : (
                      <div className="space-y-4">
-                        <p className="text-3xl font-black text-brand-text tracking-tighter italic serif uppercase">Drop your file here</p>
-                        <p className="text-[10px] font-black text-slate-400 uppercase tracking-[0.4em] italic leading-relaxed">XLSX or CSV &middot; up to 5,000 rows</p>
+                        {/* T11-1/T11-3 (Batch 3): the board's
+                            dropzone wording. The row cap stays
+                            5,000 (locked decision 7 supersedes the
+                            board's 500). */}
+                        <p className="text-3xl font-black text-brand-text tracking-tighter italic serif uppercase">Drop a CSV or XLSX file here</p>
+                        <p className="text-[10px] font-black text-slate-400 uppercase tracking-[0.4em] italic leading-relaxed">or tap to browse &middot; up to 5,000 rows</p>
                         <div className="pt-10">
                            <div className="inline-flex items-center gap-3 px-6 py-3 bg-white border border-slate-100 shadow-sm rounded-sm">
                               <Plus className="w-4 h-4 text-[#978C21]" />
-                              <span className="text-[10px] font-black uppercase tracking-widest text-slate-600">Select a file</span>
+                              <span className="text-[10px] font-black uppercase tracking-widest text-slate-600">Choose file</span>
                            </div>
                         </div>
                      </div>
                   )}
                </AnimatePresence>
+            </div>
+
+            {/* T11-4 (Batch 3): "↓ Download upload template
+                (.xlsx)" under the dropzone, as on the board. */}
+            <div style={{ textAlign: 'center' }}>
+               <button
+                  type="button"
+                  onClick={downloadTemplate}
+                  className="ep-viewall"
+               >
+                  <Download className="w-3.5 h-3.5" style={{ verticalAlign: -2 }} /> Download upload template (.xlsx)
+               </button>
             </div>
 
             {fullData.length > 0 && (
@@ -389,7 +415,8 @@ export default function LeadUpload() {
                     <div className="flex items-center gap-4">
                       <ShieldCheck className={cn('w-8 h-8', attentionRows.length > 0 ? 'text-amber-500' : 'text-emerald-500')} />
                       <div>
-                        <h3>Data integrity assessment</h3>
+                        {/* T11-5 (Batch 3): the board's heading. */}
+                        <h3>Last validation — dry run</h3>
                         <div className="ep-muted">
                           {validating ? 'Validating against database…' : 'Pre-commit validation (read-only)'}
                         </div>
@@ -398,26 +425,42 @@ export default function LeadUpload() {
                     <span className="ep-pill">{mappedRows.length} data row(s)</span>
                   </div>
 
-                  {/* Validation summary */}
-                  <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                     {[
-                        { label: 'Total Rows', val: mappedRows.length, tone: 'text-slate-700' },
-                        { label: 'Local Issues', val: localIssueRows.length, tone: localIssueRows.length ? 'text-red-500' : 'text-emerald-600' },
-                        { label: 'Would Insert', val: serverPreview ? serverPreview.inserted : '—', tone: 'text-emerald-600' },
-                        { label: 'Would Update', val: serverPreview ? serverPreview.updated : '—', tone: 'text-blue-600' },
-                     ].map((item, i) => (
-                        <div key={i} className="ep-card" style={{ padding: 12 }}>
-                           <p className={cn('text-xl font-black', item.tone)}>{item.val}</p>
-                           <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest mt-1">{item.label}</p>
-                        </div>
-                     ))}
+                  {/* T11-6 (Batch 3): the board's three metrics.
+                      The would-insert / would-update split the
+                      old cards carried stays as one muted line —
+                      it is real dry-run information. */}
+                  <div className="ep-validation-metrics">
+                     <div className="ep-validation-row">
+                        <span>Rows checked</span>
+                        <strong>{rowsChecked}</strong>
+                     </div>
+                     <div className="ep-validation-row">
+                        <span>Valid rows</span>
+                        <strong className="text-emerald-600">{validRows}</strong>
+                     </div>
+                     <div className="ep-validation-row">
+                        <span>Rows with errors</span>
+                        <strong className={rowsWithErrors > 0 ? 'text-red-500' : 'text-emerald-600'}>{rowsWithErrors}</strong>
+                     </div>
+                     {serverPreview && (
+                        <p className="ep-muted" style={{ marginTop: 8 }}>
+                           Would insert {serverPreview.inserted} new · update {serverPreview.updated} existing
+                           {serverPreview.skipped > 0 ? ` · skip ${serverPreview.skipped} duplicate(s)` : ''}
+                        </p>
+                     )}
                   </div>
 
-                  {serverPreview && serverPreview.failed > 0 && (
+                  {/* T11-7 (Batch 3): the board's error-breakdown
+                      line, from the actual issue messages. The
+                      tail stays honest: valid rows can still be
+                      imported (the dry run itself imported
+                      nothing). */}
+                  {rowsWithErrors > 0 && (
                      <div className="flex items-start gap-4 bg-red-50 border border-red-100 p-5 rounded-sm">
                         <AlertTriangle className="w-5 h-5 text-red-500 shrink-0 mt-0.5" />
                         <p className="text-[11px] font-black text-red-600 leading-relaxed uppercase tracking-tight">
-                           {serverPreview.failed} row(s) will be rejected. Fix the issues below (or remove those rows) before importing — valid rows can still be imported.
+                           Errors: {errorBreakdown.map(([message, count]) => `${count} ${message}`).join(' • ')}.
+                           Fix the rows below before importing — valid rows can still be imported.
                         </p>
                      </div>
                   )}
@@ -544,7 +587,9 @@ export default function LeadUpload() {
                     className="ep-btn ep-btn-primary"
                     style={{ width: '100%', justifyContent: 'center', padding: '14px' }}
                   >
-                    {processing ? 'Importing…' : validating ? 'Validating…' : `Import ${fullData.length} row(s)`}
+                    {/* T11-10 (Batch 3): the board's "Import N
+                        valid rows" once the dry run has spoken. */}
+                    {processing ? 'Importing…' : validating ? 'Validating…' : importableRows !== null ? `Import ${importableRows} valid rows` : `Import ${fullData.length} row(s)`}
                     <ArrowRight className="w-5 h-5" />
                   </button>
                </motion.div>

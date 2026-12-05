@@ -1084,8 +1084,17 @@ export default function LeadList(props: { scope?: 'default' | 'my' }) {
               next action. The next-action half keeps Must Batch
               A's dark-lead signal ("No next date"); a lead with
               no product falls back to its mobile so the line is
-              never empty. */}
-          <small>{lead.productName || lead.mobile || 'No mobile'}{mobileNextText(lead)}</small>
+              never empty.
+              T4-8 (Batch 3): on the TEAM list (Team Lead /
+              Manager / Admin, default scope) the board's
+              sub-line is product • assignee — the owner name
+              joins the line; the Employee's own list and My
+              Leads keep product • next action only. */}
+          <small>
+            {lead.productName || lead.mobile || 'No mobile'}
+            {displayRole !== 'agent' && listScope === 'default' ? ` • ${ownerName(lead)}` : ''}
+            {mobileNextText(lead)}
+          </small>
           {lead.deleteRequested && (
             <span className="text-[9px] font-black uppercase tracking-wider text-amber-700 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded-sm self-start">Delete requested</span>
           )}
@@ -1102,16 +1111,22 @@ export default function LeadList(props: { scope?: 'default' | 'my' }) {
           mobile and status badge truncated to unreadable stubs. All
           three actions live on Lead 360 (compact icon buttons in both
           headers) — the arrow below is the way in. Desktop keeps all
-          four buttons in the table. */}
-      <button
-        type="button"
-        className="lf-row-action"
-        onClick={() => navigate('/leads/' + lead.id)}
-        aria-label={'Open details for ' + (lead.prospectName || 'Unknown Prospect')}
-        title="Open lead"
-      >
-        <ChevronRight size={19} aria-hidden="true" />
-      </button>
+          four buttons in the table.
+          T4-11 (Batch 3): the Team Lead board's rows carry NO
+          chevron (the whole row is the tap target) — the arrow
+          stays only on the Employee's list, whose Batch 2 board
+          check kept it. */}
+      {displayRole === 'agent' && (
+        <button
+          type="button"
+          className="lf-row-action"
+          onClick={() => navigate('/leads/' + lead.id)}
+          aria-label={'Open details for ' + (lead.prospectName || 'Unknown Prospect')}
+          title="Open lead"
+        >
+          <ChevronRight size={19} aria-hidden="true" />
+        </button>
+      )}
     </div>
   )) : <div className="lf-mobile-lead-empty">No prospects match your filters.</div>}
 </div>

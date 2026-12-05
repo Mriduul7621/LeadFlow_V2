@@ -2036,6 +2036,12 @@ a.ep-person:hover strong { color: var(--ep-deep); }
   color: var(--ep-deep); display: grid; place-items: center; font-size: 10px; font-weight: 800;
   flex-shrink: 0;
 }
+/* Member Detail identity avatar (Batch 3, audit T9-3): the
+   board's larger olive circle. */
+.ep-miniavatar--lg {
+  width: 44px; height: 44px; border-radius: 50%; font-size: 15px;
+  background: #978C21; color: #fff;
+}
 .ep-cellsub { display: block; color: var(--ep-muted); font-size: 10px; font-weight: 400; margin-top: 1px; }
 .ep-teamlink { color: var(--ep-ink); font-weight: 700; text-decoration: none; }
 .ep-teamlink:hover { color: var(--ep-deep); }
@@ -2452,6 +2458,12 @@ button.ep-member-row {
 }
 .ep-member-copy small { font-size: 10px; color: var(--ep-muted); margin-top: 2px; }
 .ep-member-pct { font-size: 12px; font-weight: 800; color: var(--ep-ink); white-space: nowrap; }
+/* "Performance by member" (Batch 3, audit T10-10): the board's
+   right-side figure is "{pct}% / converted" stacked. */
+.ep-member-pct small {
+  display: block; font-size: 9px; font-weight: 600; color: var(--ep-muted);
+  text-align: right; margin-top: 1px;
+}
 
 /* Follow-up health bars (Team Overview home): label, bar, %.
    The overdue bar is red; the other two are olive. */
@@ -2596,10 +2608,35 @@ a.ep-atrisk-row:hover strong { color: var(--ep-deep); }
   .ep-roster-role { font-size: 11px; }
   .ep-roster-num { text-align: left; font-size: 11px; }
   .ep-roster-row .ep-pill { justify-self: start; }
+  /* Board roster rows (Batch 3, audit T8-5/T8-7): on phones the
+     flat Team Lead roster collapses to the board's simple row —
+     avatar + name + "{designation} • {N} assigned" + the
+     follow-up % on the right. Desktop keeps the 6-column row. */
+  .ep-roster-row--board { grid-template-columns: 1fr auto; }
+  .ep-roster-row--board .ep-roster-member { grid-column: auto; }
+  .ep-roster-row--board .ep-roster-sub { display: none; }
+  .ep-roster-row--board .ep-roster-boardsub { display: block; }
+  .ep-roster-row--board .ep-roster-role,
+  .ep-roster-row--board .ep-roster-num:not(.ep-roster-pct),
+  .ep-roster-row--board .ep-pill { display: none; }
+  .ep-roster-row--board .ep-roster-pct { text-align: right; font-size: 12px; }
   .ep-form-grid { grid-template-columns: 1fr; }
   .ep-health-row { grid-template-columns: 64px 1fr 38px; }
   .ep-tlgroup-count { display: none; }
 }
+
+/* The board sub-line renders only on phones (Batch 3). */
+.ep-roster-boardsub { display: none; }
+
+/* Lead Intake validation metrics (Batch 3, audit T11-6): the
+   board's label-left / value-right rows. */
+.ep-validation-metrics { display: flex; flex-direction: column; }
+.ep-validation-row {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 9px 2px; border-bottom: 1px solid #f0f0eb; font-size: 13px;
+}
+.ep-validation-row:last-of-type { border-bottom: 0; }
+.ep-validation-row strong { font-size: 14px; font-weight: 800; }
 
 /* ------------------------------------------------------------------
    Organogram board (2026-11-21): /team/organogram restyled to the
@@ -2759,6 +2796,9 @@ a.ep-atrisk-row:hover strong { color: var(--ep-deep); }
 
 /* Lead360 stat tiles (board screen 5): big number, small label. */
 .ep-stat-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+/* Two-tile variant (Batch 3, audit T10-3): the Team Lead
+   board's Follow-up completion + Members need support tiles. */
+.ep-stat-tiles--two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .ep-stat-tile {
   background: #fff; border: 1px solid var(--ep-line, #E7E5E4);
   border-radius: 12px; padding: 12px 13px;

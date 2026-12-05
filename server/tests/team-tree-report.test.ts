@@ -59,7 +59,9 @@ describe('org-tree report — removed with the 2026-11-20 Team Members rebuild',
   it('the flat tier groups are gone — the roster + TL grouping replace them', () => {
     assert.ok(!page.includes('Managers'), 'no Managers tier group');
     assert.ok(!page.includes('Team Leaders'), 'no Team Leaders tier group');
-    assert.ok(page.includes('Avg. active leads'), 'the capacity card is an honest count, not a target %');
+    // Role Redesign Batch 3 (audit T8-3): board label
+    // "Avg. open leads" (same honest count).
+    assert.ok(page.includes('Avg. open leads'), 'the capacity card is an honest count, not a target %');
     assert.ok(page.includes('Follow-up completion'), 'the progress column is the honest follow-up completion %');
   });
 });

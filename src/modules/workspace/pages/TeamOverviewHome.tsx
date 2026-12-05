@@ -12,6 +12,7 @@ import { FollowUpLeagueTable } from '../components/FollowUpLeagueTable';
 import NoAccessYet from '../../shared/components/NoAccessYet';
 import { HomeSkeleton, KpiCard, OverviewHeading } from '../components/EnterprisePrimitives';
 import { activityBuckets, type ActivityRange } from '../utils/agentWorkspaceData';
+import { dhakaDayStartMs } from '../utils/enterpriseData';
 import {
   atRiskLeads,
   contactedCount,
@@ -110,7 +111,10 @@ const MemberRow: FC<MemberRowProps> = ({ person, pct, followUpsDue }) => (
         {` · ${followUpsDue} follow-up${followUpsDue === 1 ? '' : 's'} due`}
       </small>
     </span>
-    <span className="ep-member-pct">{pct === null ? '—' : `${pct}%`}</span>
+    {/* T3-5 (Batch 3): the board shows the bare %, so the
+        "Follow-up completion" label rides as a title (the same
+        ONE definition Team Members uses). */}
+    <span className="ep-member-pct" title="Follow-up completion">{pct === null ? '—' : `${pct}%`}</span>
   </Link>
 );
 
@@ -120,20 +124,38 @@ interface AtRiskRowProps {
 
 const AtRiskRow: FC<AtRiskRowProps> = ({ item }) => {
   const lead = item.lead;
+  // T3-10 (Batch 3): the board's at-risk badge is "Overdue Nd"
+  // (Dhaka calendar days past the due date). A lead that is at
+  // risk only for inactivity (next date still ahead) keeps its
+  // status pill — the badge never claims an overdue that is not
+  // real.
+  const dueMs = lead.nextFollowUpDate ? new Date(lead.nextFollowUpDate).getTime() : NaN;
+  const overdueDays = Number.isNaN(dueMs)
+    ? 0
+    : Math.floor((dhakaDayStartMs(new Date()) - dhakaDayStartMs(new Date(dueMs))) / 86_400_000);
   return (
     <Link
       to={`/leads/${encodeURIComponent(lead.id)}`}
       className="ep-atrisk-row"
       aria-label={`Open ${lead.prospectName || 'lead'}`}
     >
+      {/* T3-9 (Batch 3): avatar circle with initials, like the
+          board's at-risk rows. */}
+      <span className="ep-miniavatar" aria-hidden="true">{initialsOf(lead.prospectName || '')}</span>
       <span className="ep-atrisk-copy">
         <strong>{lead.prospectName || 'Unnamed lead'}</strong>
+        {/* T3-11 (Batch 3): the board's sub-line is the reason
+            only — the assignee lives on Lead 360 (one tap away)
+            and in the league table. */}
         <small>
           {item.reason === 'overdue' ? 'Follow-up overdue' : 'No activity in 48h'}
-          {lead.assignedTo ? ` · ${lead.assignedTo}` : ''}
         </small>
       </span>
-      <span className="ep-pill warn">{lead.currentStatus}</span>
+      {overdueDays > 0 ? (
+        <span className="ep-pill warn">Overdue {overdueDays}d</span>
+      ) : (
+        <span className="ep-pill warn">{lead.currentStatus}</span>
+      )}
     </Link>
   );
 };
@@ -239,11 +261,11 @@ export function TeamOverviewHome(props: { scope: 'teamLead' | 'manager' | 'admin
         sub={`${teamName} · ${memberCount} member${memberCount === 1 ? '' : 's'} · Week ${weekNumber}`}
         actions={
           <>
-            {scope === 'teamLead' && canAccess('lead_generate', 'create') ? (
-              <Link className="ep-btn ep-btn-primary" to="/leads/new">
-                ＋ Add Lead
-              </Link>
-            ) : null}
+            {/* T3-2 (Batch 3): the Team Lead board's "＋ Add Lead"
+                is the full-width button at the BOTTOM of the
+                screen (rendered after the last card below), not a
+                header action. The Admin's "＋ Add user" keeps the
+                header slot until Batch 5 (audit A3-2). */}
             {scope === 'admin' ? (
               <Link className="ep-btn ep-btn-primary" to="/users">
                 ＋ Add user
@@ -291,7 +313,11 @@ export function TeamOverviewHome(props: { scope: 'teamLead' | 'manager' | 'admin
           <div className="ep-cardhead">
             <div>
               <h3>Member performance</h3>
-              <div className="ep-muted">Follow-up completion % · best first</div>
+              {/* T3-5 (Batch 3): no visible sub-line — the board's
+                  card head is the title + "View all →" only. The
+                  % stays labelled Follow-up completion for
+                  assistive tech via the row titles below (the
+                  ONE definition both pages share). */}
             </div>
             <Link className="ep-viewall" to="/team">View all →</Link>
           </div>
@@ -355,7 +381,9 @@ export function TeamOverviewHome(props: { scope: 'teamLead' | 'manager' | 'admin
           <div className="ep-cardhead">
             <div>
               <h3>At-risk leads</h3>
-              <div className="ep-muted">Overdue follow-up or no activity in 48h</div>
+              {/* T3-8 (Batch 3): no sub-line — the board's card
+                  head is the title + "View all →" only (the
+                  definition still rides in the dialog head). */}
             </div>
             <button
               type="button"
@@ -430,6 +458,16 @@ export function TeamOverviewHome(props: { scope: 'teamLead' | 'manager' | 'admin
           )}
         </div>
       </div>
+
+      {/* T3-2 (Batch 3): the Team Lead board's full-width
+          "＋ Add Lead" button at the BOTTOM of the screen. */}
+      {scope === 'teamLead' && canAccess('lead_generate', 'create') ? (
+        <div className="ep-board-actions">
+          <Link className="ep-board-btn ep-board-btn--olive" to="/leads/new">
+            ＋ Add Lead
+          </Link>
+        </div>
+      ) : null}
 
       {atRiskDialogOpen && (
         <div className="ep-dialog-overlay" role="dialog" aria-modal="true" aria-label="All at-risk leads">

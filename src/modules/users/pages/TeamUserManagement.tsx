@@ -3,7 +3,6 @@ import { Navigate } from 'react-router-dom';
 import { UserPlus } from 'lucide-react';
 import { toast } from 'sonner';
 import { EnterprisePageHeader } from '../../workspace/components/EnterprisePrimitives';
-import BackButton from '../../shared/components/BackButton';
 import { useCallerTeam } from '../../team/hooks/useCallerTeam';
 import { getSelfPerson } from '../../team/services/teamOverviewService';
 import { useAuthStore } from '../../auth/store/authStore';
@@ -52,6 +51,10 @@ export default function TeamUserManagement() {
   const [phone, setPhone] = useState('');
   const [designation, setDesignation] = useState('');
   const [saving, setSaving] = useState(false);
+  // T12-4 (Batch 3): the board's add flow is a bottom
+  // "＋ Add employee" button that opens the form — the form is
+  // closed until asked for (same fields, same submit).
+  const [showForm, setShowForm] = useState(false);
 
   const self = useMemo(
     () => (callerTeam.overview ? getSelfPerson(callerTeam.overview.people) : undefined),
@@ -109,13 +112,11 @@ export default function TeamUserManagement() {
 
   return (
     <div className="ep-page">
-      <BackButton fallback="/" />
-      <EnterprisePageHeader
-        path="/users/team"
-        actions={(
-          <span className="ep-pill">Reports to you · Employee role only</span>
-        )}
-      />
+      {/* T12-2/T12-3 (Batch 3): no BackButton and no header pill
+          — the board's User Management screen is top-level with
+          a plain header (the "reports to you" line lives in the
+          add form, where it belongs). */}
+      <EnterprisePageHeader path="/users/team" />
 
       {callerTeam.loading ? (
         <div className="ep-card">
@@ -123,6 +124,50 @@ export default function TeamUserManagement() {
         </div>
       ) : (
         <>
+          {/* T12-6 (Batch 3): the board's joiner note. The
+              pending-first-sign-in COUNT (T12-5) has no honest
+              source in the team overview payload (no
+              first-login field reaches this page), so the note
+              stands alone. */}
+          <div className="ep-banner" role="note">
+            New joiners must set their password on first login — share their Employee ID with them.
+          </div>
+
+          <div className="ep-card">
+            <div className="ep-cardhead">
+              <div>
+                {/* T12-7 (Batch 3): "My team — {N} members". */}
+                <h3>My team — {roster.length} member{roster.length === 1 ? '' : 's'}</h3>
+              </div>
+            </div>
+            {roster.length === 0 ? (
+              <p className="ep-empty">No team members in scope yet.</p>
+            ) : (
+              <div className="ep-member-list">
+                {roster.map(person => (
+                  <div key={person.userId} className="ep-member-row" style={{ cursor: 'default' }}>
+                    <span className="ep-miniavatar" aria-hidden="true">
+                      {String(person.name || '?').trim().split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0]).join('').toUpperCase() || '?'}
+                    </span>
+                    <span className="ep-member-copy">
+                      <strong>
+                        {person.name}
+                        {person.isSelf && <span className="ep-roster-you">You</span>}
+                      </strong>
+                      <small>
+                        {person.employeeId} · {person.designation || person.roleName || 'Team member'}
+                      </small>
+                    </span>
+                    <span className="ep-member-pct">{person.openLeads} open</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* T12-4 (Batch 3): the add form opens from the bottom
+              button below; the fields and submit are unchanged. */}
+          {showForm && (
           <div className="ep-card">
             <div className="ep-cardhead">
               <div>
@@ -199,7 +244,15 @@ export default function TeamUserManagement() {
             <p className="ep-muted" style={{ marginTop: 12 }}>
               A temporary password is auto-generated and shown once — the employee must change it on first login.
             </p>
-            <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 16 }}>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 16 }}>
+              <button
+                type="button"
+                className="ep-btn"
+                onClick={() => setShowForm(false)}
+                disabled={saving}
+              >
+                Cancel
+              </button>
               <button
                 type="button"
                 className="ep-btn ep-btn-primary"
@@ -211,38 +264,21 @@ export default function TeamUserManagement() {
               </button>
             </div>
           </div>
+          )}
 
-          <div className="ep-card">
-            <div className="ep-cardhead">
-              <div>
-                <h3>Your team</h3>
-                <div className="ep-muted">{roster.length} member{roster.length === 1 ? '' : 's'} in scope, including you</div>
-              </div>
+          {/* T12-4 (Batch 3): the board's bottom "＋ Add
+              employee" button — opens the form above. */}
+          {!showForm && (
+            <div className="ep-board-actions">
+              <button
+                type="button"
+                className="ep-board-btn ep-board-btn--olive"
+                onClick={() => setShowForm(true)}
+              >
+                ＋ Add employee
+              </button>
             </div>
-            {roster.length === 0 ? (
-              <p className="ep-empty">No team members in scope yet.</p>
-            ) : (
-              <div className="ep-member-list">
-                {roster.map(person => (
-                  <div key={person.userId} className="ep-member-row" style={{ cursor: 'default' }}>
-                    <span className="ep-miniavatar" aria-hidden="true">
-                      {String(person.name || '?').trim().split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0]).join('').toUpperCase() || '?'}
-                    </span>
-                    <span className="ep-member-copy">
-                      <strong>
-                        {person.name}
-                        {person.isSelf && <span className="ep-roster-you">You</span>}
-                      </strong>
-                      <small>
-                        {person.employeeId} · {person.designation || person.roleName || 'Team member'}
-                      </small>
-                    </span>
-                    <span className="ep-member-pct">{person.openLeads} open</span>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
+          )}
         </>
       )}
     </div>

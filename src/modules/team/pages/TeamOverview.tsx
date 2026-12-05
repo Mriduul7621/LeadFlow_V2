@@ -3,7 +3,6 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { Network, RefreshCcw, UserPlus } from 'lucide-react';
 import { cn } from '../../../lib/utils';
 import { EnterprisePageHeader, KpiCard } from '../../workspace/components/EnterprisePrimitives';
-import BackButton from '../../shared/components/BackButton';
 import { useCallerTeam } from '../hooks/useCallerTeam';
 import { getSelfPerson, summarizeTeamTotals, type TeamOverviewPerson } from '../services/teamOverviewService';
 import { useAgentHomeLeads } from '../../workspace/hooks/useAgentHomeLeads';
@@ -114,12 +113,23 @@ interface RosterRowProps {
   to: string;
   /** Small text under the name (default: the employee ID). Group rows show the team size. */
   sub?: string;
+  /**
+   * Board sub-line for phones (Batch 3, audit T8-5/T8-7):
+   * "{designation} • {N} assigned". Rendered only on the flat
+   * Team Lead roster; CSS swaps it in for the employee-ID line
+   * at ≤720px and collapses the row to avatar + name + %.
+   */
+  boardSub?: string;
   /** Accessible label override (group rows open a team, not a detail). */
   ariaLabel?: string;
 }
 
-const RosterRow: FC<RosterRowProps> = ({ person, pct, followUpsDue, to, sub, ariaLabel }) => (
-  <Link to={to} className="ep-roster-row" aria-label={ariaLabel ?? `Open ${person.name}'s detail`}>
+const RosterRow: FC<RosterRowProps> = ({ person, pct, followUpsDue, to, sub, boardSub, ariaLabel }) => (
+  <Link
+    to={to}
+    className={boardSub ? 'ep-roster-row ep-roster-row--board' : 'ep-roster-row'}
+    aria-label={ariaLabel ?? `Open ${person.name}'s detail`}
+  >
     <span className="ep-roster-member">
       <span className="ep-miniavatar" aria-hidden="true">{initialsOf(person.name)}</span>
       <span className="ep-roster-copy">
@@ -127,12 +137,13 @@ const RosterRow: FC<RosterRowProps> = ({ person, pct, followUpsDue, to, sub, ari
           {person.name}
           {person.isSelf && <span className="ep-roster-you">You</span>}
         </strong>
-        <small>{sub ?? person.employeeId}</small>
+        <small className="ep-roster-sub">{sub ?? person.employeeId}</small>
+        {boardSub && <small className="ep-roster-boardsub">{boardSub}</small>}
       </span>
     </span>
     <span className="ep-roster-role">{person.designation || person.roleName || 'Team member'}</span>
     <span className="ep-roster-num">{person.openLeads}</span>
-    <span className="ep-roster-num">{pct === null ? '—' : `${pct}%`}</span>
+    <span className="ep-roster-num ep-roster-pct">{pct === null ? '—' : `${pct}%`}</span>
     <span className="ep-roster-num">{followUpsDue}</span>
     <span className={cn('ep-pill', memberStatus(person) === 'Needs attention' ? 'warn' : 'ok')}>
       {memberStatus(person)}
@@ -148,6 +159,11 @@ export default function TeamOverview() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [queueItems, setQueueItems] = useState<FollowUpQueueItem[]>([]);
   const [queueLoading, setQueueLoading] = useState(true);
+  // T8-6 (Batch 3): the board's "follow-up done ↓" sort control
+  // on the Roster card — sorts the visible tier by follow-up
+  // completion % (nulls last either way; the default order is
+  // untouched until the control is used).
+  const [rosterSort, setRosterSort] = useState<'default' | 'desc' | 'asc'>('default');
 
   const memberParam = searchParams.get('member');
   // ?node= is the drill node (show this person's direct reports).
@@ -297,6 +313,25 @@ export default function TeamOverview() {
       : isAdminView
         ? 'Department heads'
         : 'Your direct reports';
+
+  // T8-6 (Batch 3): the visible tier in board sort order when
+  // the "follow-up done" control is active (leaf % from
+  // completions, group % from the subtree aggregate).
+  const sortedRows = useMemo(() => {
+    if (rosterSort === 'default') return visibleRows;
+    const pctOf = (person: TeamOverviewPerson) => {
+      const key = String(person.employeeId).toUpperCase();
+      return aggregates.get(key)?.pct ?? completions.get(key)?.pct ?? null;
+    };
+    return [...visibleRows].sort((a, b) => {
+      const pa = pctOf(a);
+      const pb = pctOf(b);
+      if (pa === null && pb === null) return a.name.localeCompare(b.name);
+      if (pa === null) return 1;
+      if (pb === null) return -1;
+      return rosterSort === 'desc' ? pb - pa : pa - pb;
+    });
+  }, [visibleRows, rosterSort, aggregates, completions]);
   const listSub = !isDrillView
     ? `${visibleRows.length} member${visibleRows.length === 1 ? '' : 's'} · click a member to see their leads and follow-ups`
     : currentNode
@@ -344,7 +379,9 @@ export default function TeamOverview() {
 
   return (
     <div className="ep-page">
-      <BackButton fallback="/" />
+      {/* T8-2 (Batch 3): no BackButton — the board's Team
+          Members screen is top-level; navigation runs through
+          the shell (same treatment as Batch 2's E12-1). */}
       <EnterprisePageHeader
         path="/team"
         actions={(
@@ -385,12 +422,22 @@ export default function TeamOverview() {
             ← Back to {backLabel}
           </button>
           <div className="ep-card">
+            {/* T9-2/T9-3 (Batch 3): the board's identity card —
+                avatar circle + name, "{designation} • {zone}"
+                (the live department stands in for the board's
+                zone), then "Reports to {manager}". */}
             <div className="ep-cardhead">
-              <div>
-                <h3>{selectedMember.name}</h3>
-                <div className="ep-muted">
-                  {selectedMember.employeeId} · {selectedMember.designation || selectedMember.roleName || 'Team member'}
-                  {selectedMember.managerName ? ` · Reports to ${selectedMember.managerName}` : ''}
+              <div className="ep-person">
+                <span className="ep-miniavatar ep-miniavatar--lg" aria-hidden="true">{initialsOf(selectedMember.name)}</span>
+                <div>
+                  <h3>{selectedMember.name}</h3>
+                  <div className="ep-muted">
+                    {selectedMember.designation || selectedMember.roleName || 'Team member'}
+                    {selectedMember.department ? ` • ${selectedMember.department}` : ''}
+                  </div>
+                  {selectedMember.managerName && (
+                    <div className="ep-muted">Reports to {selectedMember.managerName}</div>
+                  )}
                 </div>
               </div>
               <span className={cn('ep-pill', memberStatus(selectedMember) === 'Needs attention' ? 'warn' : 'ok')}>
@@ -417,7 +464,8 @@ export default function TeamOverview() {
           <div className="ep-card">
             <div className="ep-cardhead">
               <h3>Their leads</h3>
-              <span className="ep-muted">{memberLeads.length} lead{memberLeads.length === 1 ? '' : 's'}</span>
+              {/* T9-4 (Batch 3): no "{N} leads" count line — the
+                  board's card head is the title only. */}
             </div>
             {memberLeads.length === 0 ? (
               <p className="ep-empty">No leads assigned to this member yet.</p>
@@ -433,9 +481,12 @@ export default function TeamOverview() {
                       <span className="ep-miniavatar" aria-hidden="true">{initialsOf(lead.prospectName || '')}</span>
                       <span>
                         <strong>{lead.prospectName || 'Unnamed lead'}</strong>
+                        {/* T9-5 (Batch 3): the board's sub-line is
+                            product • next follow-up (the live line
+                            carried the SOURCE instead). */}
                         <span className="ep-cellsub">
-                          {lead.source || 'No source'}
-                          {lead.nextFollowUpDate ? ` · Next follow-up ${formatDhakaShort(lead.nextFollowUpDate)}` : ''}
+                          {lead.productName || lead.source || 'No product'}
+                          {lead.nextFollowUpDate ? ` • ${formatDhakaShort(lead.nextFollowUpDate)}` : ''}
                         </span>
                       </span>
                     </span>
@@ -480,6 +531,20 @@ export default function TeamOverview() {
               </div>
             )}
           </div>
+
+          {/* T9-7 (Batch 3): the board's full-width "Reassign a
+              lead" button at the bottom of Member Detail. It
+              opens the member's leads, where the live reassign
+              controls (row actions + bulk reassign) work — no
+              second reassign mechanism. */}
+          <div className="ep-board-actions">
+            <Link
+              className="ep-board-btn ep-board-btn--outline"
+              to={`/leads?member=${encodeURIComponent(selectedMember.employeeId)}`}
+            >
+              Reassign a lead
+            </Link>
+          </div>
         </>
       ) : (
         <>
@@ -491,7 +556,9 @@ export default function TeamOverview() {
             />
             <KpiCard label="Active leads" value={totals.open} foot="Open leads across the team" />
             <KpiCard label="Avg. conversion" value={`${avgConversion}%`} foot={`${totals.converted} of ${totals.totalLeads} converted`} />
-            <KpiCard label="Avg. active leads" value={avgActiveLeads} foot="Open leads per member" />
+            {/* T8-3 (Batch 3): the board's label is "Avg. open
+                leads" (same honest count, board wording). */}
+            <KpiCard label="Avg. open leads" value={avgActiveLeads} foot="Open leads per member" />
           </div>
 
           {isDrillView && currentNode && (
@@ -514,8 +581,25 @@ export default function TeamOverview() {
             <div className="ep-cardhead">
               <div>
                 <h3>{listTitle}</h3>
-                <div className="ep-muted">{listSub}</div>
+                {/* T8-8 (Batch 3): the flat Team Lead roster
+                    carries no sub-line (board card head = title +
+                    sort control). The drill views keep theirs —
+                    it explains the tier navigation. */}
+                {isDrillView && <div className="ep-muted">{listSub}</div>}
               </div>
+              {/* T8-6 (Batch 3): the board's "follow-up done ↓"
+                  sort control. */}
+              {visibleRows.length > 1 && (
+                <button
+                  type="button"
+                  className="ep-viewall"
+                  aria-label="Sort by follow-up completion"
+                  aria-pressed={rosterSort !== 'default'}
+                  onClick={() => setRosterSort(prev => (prev === 'desc' ? 'asc' : 'desc'))}
+                >
+                  follow-up done {rosterSort === 'asc' ? '↑' : '↓'}
+                </button>
+              )}
             </div>
             {visibleRows.length === 0 ? (
               <p className="ep-empty">
@@ -534,7 +618,7 @@ export default function TeamOverview() {
                   <span>Status</span>
                 </div>
                 <div className="ep-roster-list">
-                  {visibleRows.map(person => {
+                  {sortedRows.map(person => {
                     const key = String(person.employeeId).toUpperCase();
                     const aggregate = aggregates.get(key);
                     const params = new URLSearchParams(searchParams);
@@ -564,6 +648,9 @@ export default function TeamOverview() {
                         followUpsDue={aggregate ? aggregate.followUpsDue : person.dueToday + person.overdue}
                         to={rowTo}
                         sub={aggregate ? `${person.employeeId} · ${aggregate.members.length} in team` : undefined}
+                        boardSub={!aggregate && !isDrillView
+                          ? `${person.designation || person.roleName || 'Team member'} • ${person.totalLeads} assigned`
+                          : undefined}
                         ariaLabel={aggregate ? `Open ${person.name}'s team` : undefined}
                       />
                     );

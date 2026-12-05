@@ -570,7 +570,11 @@ export default function Lead360() {
             {/* Icon-only actions. The icons keep their accessible names.
                 Batch 2 (E5-13): WhatsApp is NOT here anymore — the
                 board's full-width WhatsApp button below is the one
-                mobile WhatsApp control. */}
+                mobile WhatsApp control.
+                Batch 3 (T6-15): Reassign is NOT here anymore either
+                — the Team Lead board's full-width outlined
+                "Reassign" button below (after Call + WhatsApp) is
+                the one mobile Reassign control. */}
             <div className="flex shrink-0 items-center gap-2">
               {canAccess('lead_tracking', 'edit') && (
                 <>
@@ -613,17 +617,6 @@ export default function Lead360() {
                   <Trash2 className="h-[18px] w-[18px]" />
                 </button>
               )}
-              {canReassign && (
-                <button
-                  type="button"
-                  onClick={() => setReassignOpen(true)}
-                  className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-stone-200 bg-white text-stone-700"
-                  aria-label="Reassign lead"
-                  title="Reassign"
-                >
-                  <UserCog className="h-[18px] w-[18px]" />
-                </button>
-              )}
             </div>
           </div>
           <div className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 border-t border-stone-100 pt-4">
@@ -657,7 +650,10 @@ export default function Lead360() {
             </div>
           </div>
           {/* E5-12/E5-13 (Batch 2): the board's full-width Call
-              (olive) and WhatsApp (orange) actions. */}
+              (olive) and WhatsApp (orange) actions.
+              T6-15 (Batch 3): the Team Lead board adds a third
+              full-width outlined "Reassign" button after them
+              (gated on the same useCanReassign rule). */}
           <div className="ep-board-actions">
             {lead.mobile ? (
               <a href={`tel:${lead.mobile}`} className="ep-board-btn ep-board-btn--olive">
@@ -665,6 +661,16 @@ export default function Lead360() {
               </a>
             ) : null}
             <WhatsAppAction variant="full" mobile={lead.mobile} name={lead.prospectName} />
+            {canReassign && (
+              <button
+                type="button"
+                onClick={() => setReassignOpen(true)}
+                className="ep-board-btn ep-board-btn--outline"
+                aria-label="Reassign lead"
+              >
+                <UserCog className="h-4 w-4" /> Reassign
+              </button>
+            )}
           </div>
           <button
             type="button"

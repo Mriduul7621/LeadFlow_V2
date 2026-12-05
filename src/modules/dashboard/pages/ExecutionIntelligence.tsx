@@ -9,9 +9,10 @@ import { toast } from 'sonner';
 import { EnterprisePageHeader } from '../../workspace/components/EnterprisePrimitives';
 import { useEnterpriseDisplayRole } from '../../../layouts/enterpriseDisplayRole';
 import { AgentPerformance } from '../components/AgentPerformance';
+import { TeamPerformanceBoard } from '../components/TeamPerformanceBoard';
 import { useCallerTeam } from '../../team/hooks/useCallerTeam';
 import { getSelfPerson } from '../../team/services/teamOverviewService';
-import { groupLeadsByTl, teamLeadsForRole } from '../../workspace/utils/teamWorkspaceData';
+import { groupLeadsByTl, scopePeople, teamLeadsForRole } from '../../workspace/utils/teamWorkspaceData';
 import { agentPerformanceKpis } from '../../workspace/utils/agentWorkspaceData';
 import { money } from '../../workspace/utils/enterpriseData';
 
@@ -82,6 +83,14 @@ export default function ExecutionIntelligence() {
     return teamLeadsForRole(leads, people, self, role);
   }, [leads, people, self, role]);
 
+  // Role Redesign Batch 3 (T10): the Team Lead board's summary
+  // tiles + Performance by member rows render from the scoped
+  // roster (the same scopePeople the Team Members page uses).
+  const roster = useMemo(
+    () => (self ? scopePeople(people, self, role) : []),
+    [people, self, role],
+  );
+
   const title = role === 'agent' ? 'My Performance' : 'Team Performance';
   const scopeNote = role === 'agent'
     ? 'all figures are your own scoped leads'
@@ -119,6 +128,17 @@ export default function ExecutionIntelligence() {
           </button>
         )}
       />
+
+      {/* Role Redesign Batch 3 (T10): the Team Lead board's
+          tiles + Performance by member, above the shared
+          performance layout (board order). */}
+      {role === 'teamLead' && (
+        <TeamPerformanceBoard
+          people={roster}
+          leads={scopedLeads}
+          loading={loading || callerTeam.loading}
+        />
+      )}
 
       <AgentPerformance leads={scopedLeads} loading={loading || callerTeam.loading} title={title} scopeNote={scopeNote} />
 
