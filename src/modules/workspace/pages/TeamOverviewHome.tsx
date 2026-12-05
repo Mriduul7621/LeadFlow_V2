@@ -264,13 +264,9 @@ export function TeamOverviewHome(props: { scope: 'teamLead' | 'manager' | 'admin
             {/* T3-2 (Batch 3): the Team Lead board's "＋ Add Lead"
                 is the full-width button at the BOTTOM of the
                 screen (rendered after the last card below), not a
-                header action. The Admin's "＋ Add user" keeps the
-                header slot until Batch 5 (audit A3-2). */}
-            {scope === 'admin' ? (
-              <Link className="ep-btn ep-btn-primary" to="/users">
-                ＋ Add user
-              </Link>
-            ) : null}
+                header action. A3-2 (Batch 5): the Admin board's
+                "＋ Add user" gets the same bottom placement —
+                the header slot stays empty for every scope. */}
           </>
         }
       />
@@ -465,6 +461,17 @@ export function TeamOverviewHome(props: { scope: 'teamLead' | 'manager' | 'admin
         <div className="ep-board-actions">
           <Link className="ep-board-btn ep-board-btn--olive" to="/leads/new">
             ＋ Add Lead
+          </Link>
+        </div>
+      ) : null}
+
+      {/* A3-2 (Batch 5): the Admin board's full-width "＋ Add
+          user" button at the BOTTOM of the screen (to /users,
+          where the create form lives). */}
+      {scope === 'admin' ? (
+        <div className="ep-board-actions">
+          <Link className="ep-board-btn ep-board-btn--olive" to="/users">
+            ＋ Add user
           </Link>
         </div>
       ) : null}

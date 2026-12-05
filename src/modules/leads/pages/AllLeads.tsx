@@ -22,6 +22,7 @@ import AdvancedFilterPanel from '../../shared/components/AdvancedFilterPanel';
 import NoAccessYet from '../../shared/components/NoAccessYet';
 import { isForbiddenError } from '../../shared/api/forbidden';
 import { EnterprisePageHeader } from '../../workspace/components/EnterprisePrimitives';
+import { relativeTimeLabel } from '../../shared/utils/relativeTime';
 
 export default function AllLeads() {
   const { user } = useAuthStore();
@@ -312,10 +313,19 @@ export default function AllLeads() {
   const filteredLeads = (() => {
     const advancedList = advancedFilteredLeads ?? leads;
     const tabList = filterLeadsByPoolTab(advancedList, poolTab);
+    // A5-6 (Batch 5): the board's unassigned list is oldest
+    // first — the longest-waiting lead is distributed first.
+    const ordered = poolTab === 'unassigned'
+      ? [...tabList].sort((a, b) => {
+          const at = new Date(a.timestamp || 0).getTime();
+          const bt = new Date(b.timestamp || 0).getTime();
+          return (Number.isFinite(at) ? at : 0) - (Number.isFinite(bt) ? bt : 0);
+        })
+      : tabList;
     const q = searchQuery.toLowerCase().trim();
-    if (!q) return tabList;
+    if (!q) return ordered;
 
-    return tabList.filter(l => {
+    return ordered.filter(l => {
       return (
         (l.prospectName || '').toLowerCase().includes(q) ||
         (l.mobile || '').toLowerCase().includes(q) ||
@@ -329,10 +339,6 @@ export default function AllLeads() {
   })();
 
   const poolCounts = getLeadPoolCounts(advancedFilteredLeads ?? leads);
-  const totalLeadsCount = poolCounts.total;
-  const unassignedLeadsCount = poolCounts.unassigned;
-  const conversionRateCount = poolCounts.converted;
-  const uniqueCampaignsCount = Array.from(new Set(leads.map(l => l.campaignName).filter(Boolean))).length;
 
   return (
     <div className="ep-page">
@@ -350,57 +356,42 @@ export default function AllLeads() {
         )}
       />
 
+      {/* A5-2 (Batch 5): the board's top controls are 2 stat
+          tiles — Unassigned leads / Selected. The pool tabs
+          (Unassigned / Assigned / All) stay as compact chips
+          below so the Assigned and All views keep working. */}
+      <div className="ep-pool-tiles">
+        <div className="ep-card ep-pool-tile">
+          <div className="ep-metric">{poolCounts.unassigned}</div>
+          <div className="ep-metric-label">Unassigned leads</div>
+        </div>
+        <div className="ep-card ep-pool-tile">
+          <div className="ep-metric">{selectedLeadIds.length}</div>
+          <div className="ep-metric-label">Selected</div>
+        </div>
+      </div>
+
       {/* Canonical intake tabs. Classification is based only on assignedTo. */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+      <div className="flex flex-wrap gap-2" role="tablist" aria-label="Lead pool views">
         {([
-          { id: 'unassigned' as const, label: 'Unassigned', count: poolCounts.unassigned, hint: 'Needs routing' },
-          { id: 'assigned' as const, label: 'Assigned', count: poolCounts.assigned, hint: 'In active ownership' },
-          { id: 'all' as const, label: 'All', count: poolCounts.total, hint: 'Server-visible pool' },
+          { id: 'unassigned' as const, label: 'Unassigned', count: poolCounts.unassigned },
+          { id: 'assigned' as const, label: 'Assigned', count: poolCounts.assigned },
+          { id: 'all' as const, label: 'All', count: poolCounts.total },
         ]).map(tab => (
           <button
             key={tab.id}
             type="button"
+            role="tab"
+            aria-selected={poolTab === tab.id}
             onClick={() => { setPoolTab(tab.id); setSelectedLeadIds([]); }}
             className={cn(
-              'ep-card ep-kpi-btn',
+              'ep-pill',
               poolTab === tab.id && 'active'
             )}
-            aria-pressed={poolTab === tab.id}
           >
-            <div className="flex items-center justify-between gap-3">
-              <span className="text-[10px] font-black uppercase tracking-widest text-slate-700">{tab.label}</span>
-              <span className="text-xl font-black text-slate-900">{tab.count}</span>
-            </div>
-            <span className="text-[9px] text-slate-400 uppercase tracking-widest">{tab.hint}</span>
+            {tab.label} ({tab.count})
           </button>
         ))}
-      </div>
-
-      {/* Lead Pool summary cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-         <div className="ep-card">
-            <div className="ep-metric-label">Pool records</div>
-            <div className="ep-metric">{totalLeadsCount}</div>
-            <div className="ep-trend">leads in the pool</div>
-         </div>
-
-         <div className="ep-card">
-            <div className="ep-metric-label">Pending assignment</div>
-            <div className="ep-metric" style={{ color: '#b45309' }}>{unassignedLeadsCount}</div>
-            <div className="ep-trend warn">waiting to be assigned</div>
-         </div>
-
-         <div className="ep-card">
-            <div className="ep-metric-label">Live campaign channels</div>
-            <div className="ep-metric">{uniqueCampaignsCount}</div>
-            <div className="ep-trend">campaigns in this pool</div>
-         </div>
-
-         <div className="ep-card">
-            <div className="ep-metric-label">Converted acquisitions</div>
-            <div className="ep-metric" style={{ color: '#047857' }}>{conversionRateCount}</div>
-            <div className="ep-trend">converted leads</div>
-         </div>
       </div>
 
       {/* Secondary danger zone: destructive purge is never the primary workflow. */}
@@ -472,26 +463,26 @@ export default function AllLeads() {
             </div>
          </div>
 
-         {/* Batch Lead Assignment Header Panel when items are selected */}
+         {/* Batch Lead Assignment Header Panel when items are selected.
+             A5-5 (Batch 5): board wording — "Assign selected to" +
+             "Choose a team member" + "Assign N leads". */}
          {canAssign && selectedLeadIds.length > 0 && (
             <div className="p-5 bg-amber-50/65 border-b border-amber-100/80 flex flex-col md:flex-row md:items-center justify-between gap-4 animate-fadeIn">
                <div className="flex items-center gap-2">
                   <span className="inline-flex items-center justify-center bg-[#978C21] text-white font-black rounded-full h-5 w-5 text-[10px] shadow-sm">
                      {selectedLeadIds.length}
                   </span>
-                  <div>
-                     <p className="text-[11px] font-black uppercase tracking-widest text-slate-900 italic">Bulk Routing Workflow</p>
-                     <p className="text-[10px] text-slate-500 font-medium">Select a system team handler to propagate immediate assignments to all selected lead registries.</p>
-                  </div>
+                  <p className="text-[11px] font-black uppercase tracking-widest text-slate-900 italic">Assign selected to</p>
                </div>
                <div className="flex items-center gap-3">
                   <select
                     value={bulkAssigneeId}
                     onChange={(e) => setBulkAssigneeId(e.target.value)}
                     className="ep-select"
+                    aria-label="Choose a team member"
                   >
-                     <option value="">-- SELECT RE-ROUTE HANDLER --</option>
-                     <option value="unassign">-- MARK AS UNASSIGNED --</option>
+                     <option value="">Choose a team member</option>
+                     <option value="unassign">Mark as unassigned</option>
                      {assignableUsers.map(u => (
                         <option key={u.employeeId} value={u.employeeId}>
                            {u.role}: {u.name} (ID: {u.employeeId})
@@ -503,20 +494,30 @@ export default function AllLeads() {
                     disabled={bulkAssigning}
                     className="ep-btn ep-btn-primary"
                   >
-                     {bulkAssigning ? 'Synchronizing edits...' : 'Assign Selection'}
+                     {bulkAssigning ? 'Assigning…' : `Assign ${selectedLeadIds.length} lead${selectedLeadIds.length === 1 ? '' : 's'}`}
                   </button>
                   <button
                     onClick={() => setSelectedLeadIds([])}
                     className="ep-btn"
                   >
-                     Cancel Selection
+                     Cancel
                   </button>
                </div>
             </div>
          )}
 
-         {/* Core Master Table View */}
-         <div className="ep-tablewrap">
+         {/* A5-6 (Batch 5): the board's sort label above the
+             unassigned list (the list itself is sorted oldest
+             first in filteredLeads). */}
+         {poolTab === 'unassigned' && (
+            <div className="px-6 pt-4 text-[11px] font-black uppercase tracking-widest text-slate-500">
+               Unassigned — oldest first
+            </div>
+         )}
+
+         {/* Core Master Table View (desktop; phones get the board
+             rows below — A5-3) */}
+         <div className="ep-tablewrap ep-pool-desktop">
             <table>
                <thead>
                   <tr>
@@ -704,6 +705,51 @@ export default function AllLeads() {
                   )}
                </tbody>
             </table>
+         </div>
+
+         {/* A5-3/A5-4 (Batch 5): the board's phone rows —
+             checkbox, name, "Source • age", status pill. Row tap
+             opens the same inspector as the desktop Edit button;
+             bulk assignment runs through the checkboxes + the
+             "Assign selected to" panel above. */}
+         <div className="ep-pool-mobile" aria-label="Lead pool">
+            {forbidden ? (
+               <NoAccessYet module="the leads list" hint="Leads are the shared register: an admin can grant your role leads.view in Roles &amp; Access." />
+            ) : loading ? (
+               <div className="ep-pool-mobile-empty">Loading lead records…</div>
+            ) : filteredLeads.length === 0 ? (
+               <div className="ep-pool-mobile-empty">No matching leads found</div>
+            ) : (
+               filteredLeads.map((lead) => (
+                  <div key={lead.id} className="ep-pool-row">
+                     <input
+                       type="checkbox"
+                       checked={selectedLeadIds.includes(lead.id)}
+                       onChange={(e) => {
+                          if (e.target.checked) {
+                             setSelectedLeadIds(prev => [...prev, lead.id]);
+                          } else {
+                             setSelectedLeadIds(prev => prev.filter(id => id !== lead.id));
+                          }
+                       }}
+                       className="cursor-pointer accent-[#978C21] h-4 w-4 shrink-0"
+                       aria-label={'Select ' + (lead.prospectName || 'lead')}
+                     />
+                     <button
+                       type="button"
+                       className="ep-pool-row-open"
+                       onClick={() => setSelectedLead(lead)}
+                       aria-label={'Inspect ' + (lead.prospectName || 'lead')}
+                     >
+                        <span className="ep-pool-row-copy">
+                           <strong>{lead.prospectName || 'Anonymous Candidate'}</strong>
+                           <small>{lead.source || 'No source'} • {relativeTimeLabel(lead.timestamp)}</small>
+                        </span>
+                        <span className="ep-pool-row-pill">{lead.currentStatus || 'New'}</span>
+                     </button>
+                  </div>
+               ))
+            )}
          </div>
       </div>
 

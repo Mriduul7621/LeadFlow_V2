@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
   Users,
-  UserPlus,
   Shield,
   Trash2,
   Edit2,
@@ -1174,12 +1173,10 @@ export default function UserManagement() {
             >
               <Upload className="w-4 h-4" /> Bulk Import Users
             </button>
-            <button
-              onClick={openCreateUser}
-              className="ep-btn ep-btn-primary"
-            >
-              <UserPlus className="w-4 h-4" /> Add Employee
-            </button>
+            {/* A7-7 (Batch 5): the board's add button is the
+                full-width "＋ Add user" at the BOTTOM of the
+                employees list (rendered after the table below),
+                not a header action. */}
           </>
         ) : undefined}
       />
@@ -1222,7 +1219,7 @@ export default function UserManagement() {
                 type="text"
                 value={userQuery}
                 onChange={e => setUserQuery(e.target.value)}
-                placeholder="Search by name, ID, email..."
+                placeholder="Search name, code, mobile…"
                 className="flex-1 bg-transparent outline-none text-sm text-slate-700 placeholder:text-slate-400"
               />
             </div>
@@ -1244,9 +1241,10 @@ export default function UserManagement() {
             </select>
           </div>
 
-          {/* Employee table */}
+          {/* Employee table (desktop; phones get the board rows
+              below — A7-5) */}
           <div className="ep-card ep-tablecard">
-            <div className="ep-tablewrap">
+            <div className="ep-tablewrap ep-users-desktop">
               <table>
                 <thead>
                   <tr>
@@ -1351,6 +1349,51 @@ export default function UserManagement() {
                 </tbody>
               </table>
             </div>
+
+            {/* A7-5/A7-6/A7-8 (Batch 5): the board's phone rows —
+                avatar, name, role badge at the top-right, and a
+                "{designation} • {department}" sub-line (the board
+                says zone; department is the real field on the
+                user record). Row tap opens the same edit form as
+                the desktop Edit button. */}
+            <div className="ep-users-mobile" aria-label="Users">
+              {filteredUsers.length === 0 ? (
+                <div className="ep-pool-mobile-empty">No employees found.</div>
+              ) : (
+                filteredUsers.map(u => {
+                  const dept = departments.find(d => d.id === (u as any).departmentId);
+                  const roleName = roles.find(r => r.roleId === u.role)?.roleName || u.role;
+                  const sub = [u.designation, dept?.name].filter(Boolean).join(' • ');
+                  return (
+                    <button
+                      key={u.id}
+                      type="button"
+                      className="ep-user-row"
+                      onClick={() => openEditUser(u)}
+                      aria-label={'Edit ' + u.name}
+                    >
+                      <span className="ep-user-row-avatar" aria-hidden="true">
+                        {u.name.trim().split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0]).join('').toUpperCase()}
+                      </span>
+                      <span className="ep-user-row-copy">
+                        <strong>{u.name}</strong>
+                        {sub && <small>{sub}</small>}
+                      </span>
+                      <span className="ep-user-row-badge">{roleName}</span>
+                    </button>
+                  );
+                })
+              )}
+            </div>
+          </div>
+
+          {/* A7-7 (Batch 5): the board's full-width "＋ Add user"
+              button at the BOTTOM of the list — opens the same
+              create form as the old header button. */}
+          <div className="ep-board-actions">
+            <button type="button" className="ep-board-btn ep-board-btn--olive" onClick={openCreateUser}>
+              ＋ Add user
+            </button>
           </div>
         </div>
       )}
@@ -1484,6 +1527,11 @@ export default function UserManagement() {
       {/* ================================================================ */}
       {activeTab === 'roles' && (
         <div className="space-y-4">
+          {/* A8-6 (Batch 5): the board's Role & Access subtitle.
+              The editor itself stays the full checklist (locked
+              decision 6) — the board's 7-capability matrix is a
+              summary, not the editor. */}
+          <p className="text-sm text-slate-500">Who can do what — one switch per role, per capability.</p>
           {!showRoleForm ? (
             <>
               {roleTemplates.length > 0 && (
@@ -1741,7 +1789,7 @@ export default function UserManagement() {
                     onClick={handleSaveRole}
                     className="ep-btn ep-btn-primary w-full"
                   >
-                    <Save className="w-4 h-4" /> Save Role
+                    <Save className="w-4 h-4" /> Save changes
                   </button>
               </div>
 

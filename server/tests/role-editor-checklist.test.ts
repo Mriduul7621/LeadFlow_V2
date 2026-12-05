@@ -251,11 +251,15 @@ describe('Role editor checklist — source guards', () => {
     const details = src.indexOf('1. Role Details');
     const visibility = src.indexOf('Data Visibility', details);
     const checklist = src.indexOf('2. Access Checklist');
-    const save = src.indexOf('Save Role', details);
+    // Role Redesign Batch 5 (2026-12-05): the board's button
+    // wording is "Save changes" (audit A8-4) — the positional
+    // assertion (in the Role Details card, before the checklist)
+    // is unchanged.
+    const save = src.indexOf('Save changes', details);
     assert.ok(details >= 0, '1. Role Details must exist');
     assert.ok(visibility > details, 'Data Visibility must live inside Role Details');
     assert.ok(checklist > visibility, '2. Access Checklist must follow Role Details');
-    assert.ok(save > details && save < checklist, 'Save Role must sit in the Role Details card');
+    assert.ok(save > details && save < checklist, 'Save changes must sit in the Role Details card');
     assert.ok(!src.includes('3. Feature Access'), 'the old separate Feature Access panel must be gone');
     assert.ok(!src.includes('4. Action Permissions'), 'the old separate Action Permissions panel must be gone');
     assert.ok(src.includes('Back to Roles'), 'Back to Roles must stay');

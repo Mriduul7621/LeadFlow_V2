@@ -25,6 +25,7 @@ import { toast } from 'sonner';
 import { cn } from '../../../lib/utils';
 import { apiRequest } from '../../shared/api/http';
 import { EnterprisePageHeader } from '../../workspace/components/EnterprisePrimitives';
+import { relativeTimeLabel } from '../../shared/utils/relativeTime';
 
 interface DeleteRequestItem {
   id: string;
@@ -47,13 +48,6 @@ interface DeleteRequestItem {
 }
 
 type StatusFilter = 'pending' | 'approved' | 'rejected' | 'all';
-
-const FILTERS: Array<{ key: StatusFilter; label: string }> = [
-  { key: 'pending', label: 'Pending' },
-  { key: 'approved', label: 'Approved' },
-  { key: 'rejected', label: 'Rejected' },
-  { key: 'all', label: 'All' },
-];
 
 function dhakaDateTime(iso: string | null): string {
   if (!iso) return '—';
@@ -162,29 +156,37 @@ export default function DeleteRequests() {
         )}
       />
 
-      <p className="max-w-prose text-sm leading-6 text-stone-600" style={{ marginBottom: 16 }}>
-        A lead is deleted only when you approve its request here. Approving soft-deletes the lead
-        immediately; rejecting leaves it exactly as it was. {counts.pending} pending · {counts.all} total.
-      </p>
-
-      <div className="flex flex-wrap gap-2" role="tablist" aria-label="Filter delete requests by status" style={{ marginBottom: 16 }}>
-        {FILTERS.map(f => (
+      {/* A12-1/A12-2 (Batch 5): the board's status controls are
+          3 stat tiles (Pending / Approved / Rejected) with no
+          intro line above them. The tiles double as the filter;
+          a small All pill keeps the combined view. */}
+      <div className="ep-delreq-tiles" role="tablist" aria-label="Filter delete requests by status">
+        {([
+          { key: 'pending' as const, label: 'Pending' },
+          { key: 'approved' as const, label: 'Approved' },
+          { key: 'rejected' as const, label: 'Rejected' },
+        ]).map(tile => (
           <button
-            key={f.key}
+            key={tile.key}
             type="button"
             role="tab"
-            aria-selected={filter === f.key}
-            onClick={() => setFilter(f.key)}
-            className={cn(
-              'px-4 py-2 rounded-full text-[11px] font-black uppercase tracking-widest border transition-colors',
-              filter === f.key
-                ? 'bg-[#978C21] text-white border-[#978C21]'
-                : 'bg-white text-stone-500 border-stone-200 hover:border-[#978C21]/50'
-            )}
+            aria-selected={filter === tile.key}
+            onClick={() => setFilter(tile.key)}
+            className={cn('ep-delreq-tile', filter === tile.key && 'active')}
           >
-            {f.label} ({counts[f.key]})
+            <span className="ep-delreq-tile-count">{counts[tile.key]}</span>
+            <span className="ep-delreq-tile-label">{tile.label}</span>
           </button>
         ))}
+        <button
+          type="button"
+          role="tab"
+          aria-selected={filter === 'all'}
+          onClick={() => setFilter('all')}
+          className={cn('ep-delreq-all', filter === 'all' && 'active')}
+        >
+          All ({counts.all})
+        </button>
       </div>
 
       {loading ? (
@@ -237,16 +239,15 @@ export default function DeleteRequests() {
               </div>
 
               <div className="text-xs text-stone-600 space-y-1">
+                {/* A12-4 (Batch 5): the board's byline quotes the
+                    reason inline with a relative time —
+                    'Requested by Sabbir Ahmed • "Duplicate of an
+                    older lead" • 2h ago'. */}
                 <p>
                   Requested by <span className="font-bold text-stone-800">{req.requestedByName || req.requestedByEmployeeId}</span>
-                  {req.requestedByEmployeeId && req.requestedByName ? ` (${req.requestedByEmployeeId})` : ''}
-                  {' · '}{dhakaDateTime(req.requestedAt)}
+                  {req.reason ? <> • &ldquo;{req.reason}&rdquo;</> : ''}
+                  {' • '}{relativeTimeLabel(req.requestedAt)}
                 </p>
-                {req.reason && (
-                  <p className="text-stone-500">
-                    <span className="font-bold text-stone-700">Reason: </span>{req.reason}
-                  </p>
-                )}
                 {req.status !== 'pending' && (
                   <p className="text-stone-500">
                     Reviewed by <span className="font-bold text-stone-700">{req.reviewedByName || '—'}</span>
@@ -323,6 +324,11 @@ export default function DeleteRequests() {
           ))}
         </div>
       )}
+
+      {/* A12-3 (Batch 5): the board's footer note, verbatim. */}
+      <p className="ep-delreq-footnote">
+        Approved requests delete the lead immediately and cannot be undone. Rejected leads stay exactly as they are.
+      </p>
     </div>
   );
 }

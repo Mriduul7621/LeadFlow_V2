@@ -253,7 +253,9 @@ describe('inner pages — every link target is a real App.tsx route', () => {
     // Audit Batch 2 (2026-12-04): 0 — the only site was the dead
     // handleLogout's navigate('/login'); the handler was never
     // wired to any UI and was removed as dead code.
-    'src/modules/settings/pages/Settings.tsx': 0,
+    // Role Redesign Batch 5 (2026-12-05): 1 — the board's
+    // "Account & roles" overview row navigates to /users.
+    'src/modules/settings/pages/Settings.tsx': 1,
   };
 
   for (const [file, expected] of Object.entries(EXPECTED_SITES)) {
