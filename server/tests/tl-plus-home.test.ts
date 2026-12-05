@@ -458,7 +458,7 @@ describe('Enterprise home primitives — KpiCard rendering', () => {
     assert.ok(html.includes('href="/follow-up?bucket=overdue"'), 'the card links to its destination');
     assert.ok(html.includes('aria-label="Overdue: 11"'), 'the link carries a label: value aria-label');
     assert.ok(html.includes('ep-kpi-link'), 'linked cards carry the link class');
-    assert.ok(html.includes('ep-trend warn'), 'a red tone warns on the foot');
+    assert.ok(html.includes('ep-trend ep-kpi-foot warn'), 'a red tone warns on the foot');
   });
 
   it('an unlinked card renders as a plain card with no link and no aria-label', () => {

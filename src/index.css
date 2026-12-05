@@ -1963,6 +1963,11 @@
 .ep-metric { font-size: 27px; font-weight: 800; letter-spacing: -0.8px; margin: 7px 0 4px; line-height: 1.1; }
 .ep-trend { font-size: 11px; color: var(--ep-green); }
 .ep-trend.warn { color: var(--ep-orange); }
+/* Role Redesign Batch 6: board stat tiles are label + number only
+   on phones (audit E3-4 / T3-3) — the KPI foot line is desktop-only. */
+@media (max-width: 720px) {
+  .ep-kpi-foot { display: none; }
+}
 .ep-layout2 {
   display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(280px, 1fr);
   gap: 16px; margin-bottom: 16px;

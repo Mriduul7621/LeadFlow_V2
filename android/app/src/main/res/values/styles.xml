@@ -20,12 +20,18 @@
          the LeadFlow background while the WebView starts. The template's
          `@drawable/splash` full-screen PNGs are deliberately NOT used: they
          are binaries (and Capacitor-branded). The web app's own splash
-         takes over as soon as it loads, so this screen is brief. -->
+         takes over as soon as it loads, so this screen is brief.
+         Role Redesign Batch 6 (2026-12-05, audit 1-6): the background is
+         the board splash's flat cream (#FDFBF7, same as the web splash),
+         and the funnel-mark branding image sits at the bottom centre on
+         API 31+ (windowSplashScreenBrandingImage is a platform attribute;
+         older Android ignores it and shows the icon-only splash). -->
     <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
-        <item name="windowSplashScreenBackground">#F7F7F2</item>
+        <item name="windowSplashScreenBackground">#FDFBF7</item>
         <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_launcher</item>
         <item name="windowSplashScreenIconBackgroundColor">#978C21</item>
         <item name="windowSplashScreenAnimationDuration">1000</item>
+        <item name="android:windowSplashScreenBrandingImage">@drawable/splash_branding</item>
         <item name="postSplashScreenTheme">@style/AppTheme.NoActionBar</item>
     </style>
 </resources>

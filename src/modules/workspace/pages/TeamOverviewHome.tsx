@@ -3,7 +3,6 @@ import { Link } from 'react-router-dom';
 import { X } from 'lucide-react';
 import { useEnterpriseHomeData } from '../hooks/useEnterpriseHomeData';
 import { useAgentHomeLeads } from '../hooks/useAgentHomeLeads';
-import { useAuthStore } from '../../auth/store/authStore';
 import { usePermissions } from '../../shared/hooks/usePermissions';
 import { getSelfPerson, summarizeTeamTotals } from '../../team/services/teamOverviewService';
 import { kpiDrilldownUrl } from '../../team/utils/kpiDrilldown';
@@ -16,12 +15,11 @@ import { dhakaDayStartMs } from '../utils/enterpriseData';
 import {
   atRiskLeads,
   contactedCount,
+  designationShort,
   followUpHealth,
-  isoWeekNumber,
   memberCompletions,
   scopeLeadsByAssignee,
   scopePeople,
-  teamNameFor,
   type AtRiskLead,
 } from '../utils/teamWorkspaceData';
 import type { EnterpriseRole } from '../../../layouts/enterpriseRole';
@@ -107,7 +105,10 @@ const MemberRow: FC<MemberRowProps> = ({ person, pct, followUpsDue }) => (
     <span className="ep-member-copy">
       <strong>{person.name}</strong>
       <small>
-        {person.designation || person.roleName || 'Team member'}
+        {/* T3-6 (Batch 6): the board abbreviates the field
+            designations it shows ("FA" / "UM"); anything else
+            keeps its full real designation. */}
+        {designationShort(person.designation) || person.roleName || 'Team member'}
         {` · ${followUpsDue} follow-up${followUpsDue === 1 ? '' : 's'} due`}
       </small>
     </span>
@@ -162,7 +163,6 @@ const AtRiskRow: FC<AtRiskRowProps> = ({ item }) => {
 
 export function TeamOverviewHome(props: { scope: 'teamLead' | 'manager' | 'admin' }) {
   const { scope } = props;
-  const user = useAuthStore(state => state.user);
   const { canAccess } = usePermissions();
   const data = useEnterpriseHomeData();
   const { callerTeam, metricsLoading, metricsError, forbidden } = data;
@@ -232,8 +232,6 @@ export function TeamOverviewHome(props: { scope: 'teamLead' | 'manager' | 'admin
   const activityMax = Math.max(1, ...activity.map(b => b.count));
   const activityRangeLabel = ACTIVITY_RANGES.find(r => r.value === activityRange)?.label ?? 'This week';
 
-  const teamName = self ? teamNameFor(self, displayRole, user?.name) : '';
-  const weekNumber = isoWeekNumber(new Date());
   const memberCount = people.length;
 
   if (callerTeam.loading || metricsLoading) {
@@ -256,9 +254,12 @@ export function TeamOverviewHome(props: { scope: 'teamLead' | 'manager' | 'admin
 
   return (
     <div className="ep-page">
+      {/* T3-1 (Batch 6): the board's Team Overview carries no
+          subtitle — the title stands alone (the member count
+          stays on the Assigned-leads KPI foot on desktop). */}
       <OverviewHeading
         title="Team Overview"
-        sub={`${teamName} · ${memberCount} member${memberCount === 1 ? '' : 's'} · Week ${weekNumber}`}
+        sub=""
         actions={
           <>
             {/* T3-2 (Batch 3): the Team Lead board's "＋ Add Lead"

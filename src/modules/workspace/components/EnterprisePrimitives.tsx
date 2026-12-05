@@ -88,7 +88,11 @@ export function KpiCard(props: {
     <>
       <div className="ep-metric-label">{props.label}</div>
       <div className="ep-metric">{props.value}</div>
-      <div className={`ep-trend${props.tone === 'orange' || props.tone === 'red' ? ' warn' : ''}`}>
+      {/* Role Redesign Batch 6 (2026-12-05): the board's stat
+          tiles are label + number only (audit E3-4 / T3-3) — the
+          foot line hides on phones via .ep-kpi-foot; desktop
+          keeps the factual sub-line. */}
+      <div className={`ep-trend ep-kpi-foot${props.tone === 'orange' || props.tone === 'red' ? ' warn' : ''}`}>
         {props.foot}
       </div>
     </>
