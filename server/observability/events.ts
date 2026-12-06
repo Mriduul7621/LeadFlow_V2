@@ -45,7 +45,9 @@ export function logAuthLoginSuccess(fields: { userId?: string; role?: string }):
 
 /**
  * Login failed. `reason` is a coarse category only ('invalid_credentials',
- * 'unavailable') — NEVER the submitted employee id / email, which would
+ * 'unavailable', and for Hub exchange 'hub_kid_mismatch' / 'hub_verify_failed'
+ * / 'hub_no_subject' / 'hub_unknown_user' — the API response stays a generic
+ * 401 either way) — NEVER the submitted employee id / email, which would
  * turn logs into a credential-stuffing ledger.
  */
 export function logAuthLoginFailed(fields: { reason: string }): void {

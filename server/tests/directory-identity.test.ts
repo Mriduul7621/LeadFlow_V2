@@ -733,6 +733,15 @@ describe('Directory identity (migration 069 + Phase 4)', () => {
     assert.ok(login.includes('params.get(HUB_TOKEN_PARAM)'), 'login reads the Hub token param');
     assert.ok(login.includes('exchangeHubToken'), 'login exchanges via the server endpoint');
     assert.ok(login.includes('params.delete(HUB_TOKEN_PARAM)'), 'token stripped from the URL');
+    // Hub entry goes STRAIGHT to the dashboard (Mahadi 2026-12-06):
+    // the token is read synchronously on first render, the exchange
+    // runs once behind a "Signing you in…" screen (never the
+    // credential form), and success activates the session (which
+    // navigates to '/'). Failure shows the reason inline + the form.
+    assert.ok(login.includes('hubSigningIn'), 'hub arrival shows the signing-in state, not the form');
+    assert.ok(login.includes('Signing you in…'), 'signing-in screen copy');
+    assert.ok(login.includes('hubExchangeStarted'), 'exchange fires once (no double-mount re-exchange)');
+    assert.ok(login.includes('hubError'), 'exchange failure reason shown inline on the form');
 
     const flow = read('src/modules/auth/services/authFlow.ts');
     assert.ok(flow.includes("'/api/auth/hub-exchange'"), 'exchange endpoint constant');
