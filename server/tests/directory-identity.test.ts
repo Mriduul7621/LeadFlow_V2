@@ -728,6 +728,8 @@ describe('Directory identity (migration 069 + Phase 4)', () => {
 
     const login = read('src/modules/auth/pages/Login.tsx');
     assert.ok(login.includes("const HUB_TOKEN_PARAM = 'hub_token'"), 'login page accepts the Hub hand-off');
+    assert.ok(login.includes("const HUB_FRAGMENT_TOKEN_PARAM = 'hubToken'"), 'login accepts the fragment hand-off (Hub entry, Mahadi 2026-12-06)');
+    assert.ok(login.includes('window.location.hash'), 'login reads the token from the URL fragment');
     assert.ok(login.includes('params.get(HUB_TOKEN_PARAM)'), 'login reads the Hub token param');
     assert.ok(login.includes('exchangeHubToken'), 'login exchanges via the server endpoint');
     assert.ok(login.includes('params.delete(HUB_TOKEN_PARAM)'), 'token stripped from the URL');
