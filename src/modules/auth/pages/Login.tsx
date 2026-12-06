@@ -70,7 +70,8 @@ export default function Login() {
   }, []);
 
   // Agent Hub single sign-in (Phase 4): opened from the Hub with
-  // ?hub_token=...&theme=dark|light. Exchange it for a LeadFlow
+  // the Hub token in the URL fragment (#hubToken=...&theme=...;
+  // legacy ?hub_token= also accepted) — exchanged for a LeadFlow
   // session (server verifies the Hub signature); on any failure
   // fall back to the normal form. The token is stripped from the
   // URL immediately so it never lingers in history or screenshots.
@@ -80,10 +81,17 @@ export default function Login() {
     // (ui-localization-modernization) scans this file for a bare
     // translation call shape, which `params.get('…')` would trip.
     const HUB_TOKEN_PARAM = 'hub_token';
+    const HUB_FRAGMENT_TOKEN_PARAM = 'hubToken';
     const THEME_PARAM = 'theme';
-    const hubToken = params.get(HUB_TOKEN_PARAM);
+    // The Hub now hands the token over in the URL FRAGMENT
+    // (#hubToken=…&theme=…, mirroring the Learning Hub entry) so it
+    // never reaches server logs; the legacy ?hub_token= query shape
+    // is still accepted. Fragment wins when both are present.
+    const fragment = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+    const hubToken = fragment.get(HUB_FRAGMENT_TOKEN_PARAM) || params.get(HUB_TOKEN_PARAM);
     if (!hubToken) return;
-    const theme = params.get(THEME_PARAM) === 'light' ? 'light' : 'dark';
+    const theme =
+      (fragment.get(THEME_PARAM) || params.get(THEME_PARAM)) === 'light' ? 'light' : 'dark';
     params.delete(HUB_TOKEN_PARAM);
     params.delete(THEME_PARAM);
     const query = params.toString();
