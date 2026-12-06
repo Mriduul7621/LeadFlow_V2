@@ -715,11 +715,16 @@
   font-family: "Open Sans", "Inter", ui-sans-serif, system-ui, sans-serif;
 }
 /* Role Redesign Batch 1 (2026-12-05): splash + login rebuilt to
-   the role boards — flat beige canvas (#FDFBF7), funnel app icon,
-   plain ink wordmark, CAPTURE • FOLLOW UP • CONVERT tagline,
-   orange rule, Shanta Life footer. Board tokens: olive #978C21,
-   olive-dark #7E771B, orange #F3702B, ink #3C3C3C, muted #78716C,
-   line #E7E5E4. */
+   the role boards — funnel app icon, plain ink wordmark,
+   CAPTURE • FOLLOW UP • CONVERT tagline, orange rule, Shanta Life
+   footer. Board tokens: olive #978C21, olive-dark #7E771B,
+   orange #F3702B, ink #3C3C3C, muted #78716C, line #E7E5E4.
+   Mahadi (2026-12-06): photo background restored on splash +
+   login (the pre-Batch-1 login-background.png cover, cream
+   fallback #FDFBF7 underneath) and the login form restyled like
+   the Learning Hub login — white rounded card, labels above
+   inputs. Layout fixes from PR #206 stay (centred column, icon
+   sizes, no overflow). */
 .leadflow-splash-screen {
   position: relative;
   display: flex;
@@ -730,7 +735,11 @@
   justify-content: center;
   overflow: hidden;
   isolation: isolate;
-  background: #FDFBF7;
+  background-color: #FDFBF7;
+  background-image: linear-gradient(rgba(255, 255, 255, .16), rgba(255, 255, 255, .16)), url("/login-background.png");
+  background-position: center bottom;
+  background-repeat: no-repeat;
+  background-size: cover;
   cursor: pointer;
 }
 .leadflow-splash-brand {
@@ -803,14 +812,26 @@
   justify-content: flex-start;
   overflow: hidden;
   padding: max(52px, calc(env(safe-area-inset-top) + 34px)) 24px max(22px, env(safe-area-inset-bottom));
-  background: #FDFBF7;
+  background-color: #FDFBF7;
+  background-image: linear-gradient(rgba(255, 255, 255, .16), rgba(255, 255, 255, .16)), url("/login-background.png");
+  background-position: center bottom;
+  background-repeat: no-repeat;
+  background-size: cover;
 }
+/* Learning Hub-style sign-in card (Mahadi, 2026-12-06): white
+   rounded card with a soft lift shadow over the photo
+   background — LH's rounded-3xl + shadow-lift
+   (0 24px 48px -24px rgba(37,41,31,.35)) + 32px padding. */
 .leadflow-login-content {
   position: relative;
   z-index: 2;
   width: 100%;
-  max-width: 360px;
+  max-width: 448px;
   margin: 0 auto;
+  padding: 28px 24px;
+  border-radius: 24px;
+  background: #FFFFFF;
+  box-shadow: 0 24px 48px -24px rgba(37, 41, 31, .35);
 }
 .leadflow-login-brand {
   display: flex;
@@ -827,19 +848,19 @@
   border-radius: 10px;
 }
 .leadflow-login-heading {
-  margin-bottom: 26px;
+  margin-bottom: 24px;
 }
 .leadflow-login-heading h1 {
-  margin: 0 0 6px;
+  margin: 0 0 4px;
   color: #3C3C3C;
-  font-size: 24px;
-  font-weight: 700;
-  line-height: 1.2;
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1.25;
 }
 .leadflow-login-heading p {
   margin: 0;
   color: #78716C;
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 500;
 }
 .leadflow-login-form {
@@ -848,58 +869,57 @@
 .leadflow-credentials-form {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 14px;
 }
-/* Board field: the label sits INSIDE the bordered box, above a
-   borderless input. */
+/* Learning Hub-style field (Mahadi, 2026-12-06): bold label
+   ABOVE a light bordered rounded input — LH's Field + Input
+   (12px label, 44px input, 8px radius, olive focus ring). */
 .leadflow-login-field {
-  display: flex;
+  display: block;
   min-width: 0;
-  flex-direction: column;
-  padding: 9px 12px;
-  border: 1px solid #E7E5E4;
-  border-radius: 10px;
-  background: #FFFFFF;
-  transition: border-color .16s ease, box-shadow .16s ease;
-}
-.leadflow-login-field:focus-within {
-  border-color: #978C21;
-  box-shadow: 0 0 0 3px rgba(151, 140, 33, .12);
 }
 .leadflow-login-field > label {
-  margin-bottom: 2px;
-  color: #78716C;
-  font-size: 10px;
+  display: block;
+  margin-bottom: 6px;
+  color: #3C3C3C;
+  font-size: 12px;
   font-weight: 700;
 }
 .leadflow-login-field input {
   box-sizing: border-box;
   width: 100%;
-  padding: 0;
-  border: 0;
+  height: 44px;
+  padding: 0 12px;
+  border: 1px solid rgba(60, 60, 60, .2);
+  border-radius: 8px;
   outline: none;
-  background: transparent;
+  background: #FFFFFF;
   color: #3C3C3C;
   font-family: inherit;
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 500;
+  transition: border-color .16s ease, box-shadow .16s ease;
+}
+.leadflow-login-field input:focus {
+  border-color: #978C21;
+  box-shadow: 0 0 0 2px rgba(151, 140, 33, .25);
 }
 .leadflow-login-field input::placeholder {
-  color: #A8A29E;
+  color: rgba(60, 60, 60, .35);
   font-weight: 400;
 }
 .leadflow-login-submit {
   display: inline-flex;
   box-sizing: border-box;
   width: 100%;
-  min-height: 46px;
+  min-height: 48px;
   align-items: center;
   justify-content: center;
   gap: 8px;
   margin-top: 4px;
   padding: 11px 16px;
   border: 0;
-  border-radius: 10px;
+  border-radius: 12px;
   background: #978C21;
   color: #FFFFFF;
   font-family: inherit;
@@ -971,10 +991,11 @@
     padding-top: 40px;
   }
   .leadflow-login-heading {
-    margin-bottom: 32px;
+    margin-bottom: 24px;
   }
   .leadflow-login-content {
-    max-width: 380px;
+    max-width: 448px;
+    padding: 32px;
   }
   .leadflow-splash-footer {
     bottom: 34px;

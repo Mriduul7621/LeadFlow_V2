@@ -8,10 +8,14 @@
  *    rule, Shanta Life footer "Developed by Training &
  *    Development Department"; no leaves, no remote footer image.
  *  - Login (rows 1-7..1-13, 1-15): logo mark + LeadFlow header,
- *    board field boxes (label inside), no Lock icon, no Remember
- *    Me, no Forgot Password, "Sign In" submit in board olive
- *    #978C21, board help line + footer. Row 1-14 (Android download
- *    link) is deliberately kept — Mahadi's PR #176 element.
+ *    no Lock icon, no Remember Me, no Forgot Password, "Sign In"
+ *    submit in board olive #978C21, board help line + footer.
+ *    Row 1-14 (Android download link) is deliberately kept —
+ *    Mahadi's PR #176 element. Mahadi (2026-12-06): photo
+ *    background restored (login-background.png cover on splash +
+ *    login) and the form restyled like the Learning Hub login —
+ *    white rounded card, labels above inputs; the two pins below
+ *    follow that decision, layout fixes from PR #206 unchanged.
  *  - Shell (audit §S0): mobile header = plain row (page title +
  *    bell circle + olive avatar), avatar is the drawer trigger
  *    (same toggle id), no hamburger, no eyebrow anywhere,
@@ -82,16 +86,33 @@ describe('Redesign Batch 1 — login (audit 1-7..1-13, 1-15)', () => {
     const c = css();
     const submit = c.slice(c.indexOf('.leadflow-login-submit {'), c.indexOf('.leadflow-login-submit {') + 500);
     assert.match(submit, /background:\s*#978C21/, 'submit uses board olive #978C21');
-    assert.ok(!c.includes('login-background.png'), 'flat board canvas (no photo background)');
+    // Mahadi (2026-12-06): photo background restored — splash and
+    // login both carry the login-background.png cover.
+    assert.ok(c.includes('url("/login-background.png")'), 'photo background restored (Mahadi 2026-12-06)');
+    const loginScreen = c.slice(c.indexOf('.leadflow-login-screen {'), c.indexOf('.leadflow-login-screen {') + 700);
+    assert.match(loginScreen, /background-size:\s*cover/, 'login photo covers the screen');
+    const splashScreen = c.slice(c.indexOf('.leadflow-splash-screen {'), c.indexOf('.leadflow-splash-screen {') + 700);
+    assert.match(splashScreen, /background-size:\s*cover/, 'splash photo covers the screen');
+    // Learning Hub-style white card over the photo.
+    const card = c.slice(c.indexOf('.leadflow-login-content {'), c.indexOf('.leadflow-login-content {') + 500);
+    assert.match(card, /background:\s*#FFFFFF/, 'white sign-in card (LH style)');
+    assert.match(card, /border-radius:\s*24px/, 'card rounded-3xl (LH style)');
+    assert.match(card, /box-shadow:\s*0 24px 48px -24px/, 'card lift shadow (LH style)');
   });
 
-  it('board field boxes: label inside the bordered box', () => {
+  it('Learning Hub-style fields: label above a bordered input', () => {
     const c = css();
-    const field = c.slice(c.indexOf('.leadflow-login-field {'), c.indexOf('.leadflow-login-field {') + 400);
-    assert.match(field, /border:\s*1px solid #E7E5E4/, 'field box border');
-    assert.match(field, /border-radius:\s*10px/, 'field box radius');
-    const input = c.slice(c.indexOf('.leadflow-login-field input {'), c.indexOf('.leadflow-login-field input {') + 300);
-    assert.match(input, /border:\s*0/, 'input is borderless inside the box');
+    // Mahadi (2026-12-06): LH-style fields replace the Batch 1
+    // label-inside-the-box — label above, input carries the border.
+    const label = c.slice(c.indexOf('.leadflow-login-field > label {'), c.indexOf('.leadflow-login-field > label {') + 300);
+    assert.match(label, /display:\s*block/, 'label sits above the input (LH style)');
+    assert.match(label, /font-size:\s*12px/, 'label 12px bold (LH style)');
+    const input = c.slice(c.indexOf('.leadflow-login-field input {'), c.indexOf('.leadflow-login-field input {') + 600);
+    assert.match(input, /height:\s*44px/, 'input 44px tall (LH style)');
+    assert.match(input, /border:\s*1px solid/, 'input carries the border (LH style)');
+    assert.match(input, /border-radius:\s*8px/, 'input radius (LH style)');
+    const field = c.slice(c.indexOf('.leadflow-login-field {'), c.indexOf('.leadflow-login-field {') + 200);
+    assert.ok(!/border:/.test(field), 'field wrapper itself is borderless (LH style)');
   });
 });
 
