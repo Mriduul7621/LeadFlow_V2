@@ -32,9 +32,44 @@ const setupSchema = z.object({
   path: ["confirmPassword"],
 });
 
+// Agent Hub hand-off params (Phase 4): the Hub token rides in the
+// URL FRAGMENT (#hubToken=…&theme=…; legacy ?hub_token= accepted).
+// Param names via constants: the English-only source guard
+// (ui-localization-modernization) scans this file for a bare
+// translation call shape, which a literal `params.get('…')` trips.
+const HUB_TOKEN_PARAM = 'hub_token';
+const HUB_FRAGMENT_TOKEN_PARAM = 'hubToken';
+const HUB_THEME_PARAM = 'theme';
+
 export default function Login() {
   const navigate = useNavigate();
   const [showSplash, setShowSplash] = React.useState(true);
+  // Agent Hub single sign-in (Phase 4): opened from the Hub with
+  // the Hub token in the URL fragment (#hubToken=...&theme=...;
+  // legacy ?hub_token= also accepted) — exchanged for a LeadFlow
+  // session (server verifies the Hub signature); on any failure
+  // fall back to the normal form. Read synchronously on first
+  // render so a Hub arrival NEVER flashes the credential form
+  // (Mahadi 2026-12-06: the form appeared with browser-autofilled
+  // credentials and he had to click Sign In — the exchange must
+  // run behind a "Signing you in…" screen and land straight on
+  // the dashboard, like the Learning Hub entry).
+  const [hubEntry] = React.useState<{ token: string; theme: 'dark' | 'light' } | null>(() => {
+    const params = new URLSearchParams(window.location.search);
+    // The Hub hands the token over in the URL FRAGMENT
+    // (#hubToken=…&theme=…, mirroring the Learning Hub entry) so it
+    // never reaches server logs; the legacy ?hub_token= query shape
+    // is still accepted. Fragment wins when both are present.
+    const fragment = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+    const hubToken = fragment.get(HUB_FRAGMENT_TOKEN_PARAM) || params.get(HUB_TOKEN_PARAM);
+    if (!hubToken) return null;
+    const theme =
+      (fragment.get(HUB_THEME_PARAM) || params.get(HUB_THEME_PARAM)) === 'light' ? 'light' : 'dark';
+    return { token: hubToken, theme };
+  });
+  const [hubSigningIn, setHubSigningIn] = React.useState(hubEntry !== null);
+  const [hubError, setHubError] = React.useState<string | null>(null);
+  const hubExchangeStarted = React.useRef(false);
   const [isFirstTimeSetup, setIsFirstTimeSetup] = React.useState(false);
   const [checkingSetup, setCheckingSetup] = React.useState(true);
   const isAuthenticated = useAuthStore(state => state.isAuthenticated);
@@ -69,50 +104,49 @@ export default function Login() {
     checkUserCount();
   }, []);
 
-  // Agent Hub single sign-in (Phase 4): opened from the Hub with
-  // the Hub token in the URL fragment (#hubToken=...&theme=...;
-  // legacy ?hub_token= also accepted) — exchanged for a LeadFlow
-  // session (server verifies the Hub signature); on any failure
-  // fall back to the normal form. The token is stripped from the
-  // URL immediately so it never lingers in history or screenshots.
+  // Hub entry: exchange the token immediately on mount (once —
+  // the ref guard keeps a StrictMode double-mount from exchanging
+  // twice), behind the "Signing you in…" screen, and land straight
+  // on the dashboard via activateSession. The token is stripped
+  // from the URL immediately so it never lingers in history or
+  // screenshots. A transient failure (network / 5xx — e.g. a cold
+  // start) retries once; a rejected token (400/401) falls back to
+  // the normal form with the reason shown inline, never a loop.
   React.useEffect(() => {
+    if (!hubEntry || hubExchangeStarted.current) return;
+    hubExchangeStarted.current = true;
     const params = new URLSearchParams(window.location.search);
-    // Param names via constants: the English-only source guard
-    // (ui-localization-modernization) scans this file for a bare
-    // translation call shape, which `params.get('…')` would trip.
-    const HUB_TOKEN_PARAM = 'hub_token';
-    const HUB_FRAGMENT_TOKEN_PARAM = 'hubToken';
-    const THEME_PARAM = 'theme';
-    // The Hub now hands the token over in the URL FRAGMENT
-    // (#hubToken=…&theme=…, mirroring the Learning Hub entry) so it
-    // never reaches server logs; the legacy ?hub_token= query shape
-    // is still accepted. Fragment wins when both are present.
-    const fragment = new URLSearchParams(window.location.hash.replace(/^#/, ''));
-    const hubToken = fragment.get(HUB_FRAGMENT_TOKEN_PARAM) || params.get(HUB_TOKEN_PARAM);
-    if (!hubToken) return;
-    const theme =
-      (fragment.get(THEME_PARAM) || params.get(THEME_PARAM)) === 'light' ? 'light' : 'dark';
     params.delete(HUB_TOKEN_PARAM);
-    params.delete(THEME_PARAM);
+    params.delete(HUB_THEME_PARAM);
     const query = params.toString();
     window.history.replaceState(null, '', `${window.location.pathname}${query ? `?${query}` : ''}`);
-    setShowSplash(false);
-    exchangeHubToken(hubToken, theme)
-      .then(session =>
-        activateSession(session, {
-          navigate,
-          welcome: user => toast.success(`Welcome back, ${user.name}!`),
-          afterAuthentication: warmUpAfterAuthentication,
-        })
-      )
-      .catch(err => {
-        console.error('Hub sign-in failed:', err);
-        toast.error(
-          err instanceof ApiError
-            ? err.message
-            : 'Hub sign-in failed. Please sign in with your LeadFlow credentials.'
-        );
-      });
+    const attempt = (isRetry: boolean) => {
+      exchangeHubToken(hubEntry.token, hubEntry.theme)
+        .then(session =>
+          activateSession(session, {
+            navigate,
+            welcome: user => toast.success(`Welcome back, ${user.name}!`),
+            afterAuthentication: warmUpAfterAuthentication,
+          })
+        )
+        .catch(err => {
+          const status = err instanceof ApiError ? err.status : 0;
+          const transient = status === 0 || status >= 500;
+          if (!isRetry && transient) {
+            window.setTimeout(() => attempt(true), 1500);
+            return;
+          }
+          console.error('Hub sign-in failed:', err);
+          const message =
+            err instanceof ApiError
+              ? err.message
+              : 'Hub sign-in failed. Please sign in with your LeadFlow credentials.';
+          setHubError(message);
+          setHubSigningIn(false);
+          toast.error(message);
+        });
+    };
+    attempt(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -189,7 +223,24 @@ export default function Login() {
   return (
     <div id="login-page-container" className="leadflow-auth-root">
       <AnimatePresence mode="wait" initial={false}>
-        {showSplash ? (
+        {hubSigningIn ? (
+          <motion.section key="hub-signing-in" className="leadflow-splash-screen" initial={{ opacity: 1 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.3 }} aria-label="Signing you in from Agent Hub">
+            {/* Hub entry (Mahadi 2026-12-06): while the Hub token
+                exchanges, show only this — never the credential
+                form. Success navigates straight to the dashboard;
+                failure swaps to the normal form with the reason. */}
+            <div className="leadflow-splash-brand">
+              <img src="/icon.svg" alt="" className="leadflow-splash-icon" />
+              <div className="leadflow-wordmark" aria-label="LeadFlow">LeadFlow</div>
+              <p className="leadflow-tagline">Signing you in…</p>
+              <span className="leadflow-spinner" aria-hidden="true" />
+            </div>
+            <div className="leadflow-splash-footer">
+              <img src="/shanta-life-logo.png" alt="Shanta Life" className="leadflow-splash-footer-logo" />
+              <span>Developed by Training &amp; Development Department</span>
+            </div>
+          </motion.section>
+        ) : showSplash ? (
           <motion.section key="splash" className="leadflow-splash-screen" initial={{ opacity: 1 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.3 }} onClick={() => setShowSplash(false)} aria-label="LeadFlow splash screen">
             {/* Role Redesign Batch 1 (2026-12-05): the boards'
                 splash — funnel app icon, plain LeadFlow wordmark,
@@ -222,6 +273,7 @@ export default function Login() {
                 <p>{isFirstTimeSetup ? 'Set up your Lead Management System' : 'Sign in to your Lead Management System'}</p>
               </div>
               <div className="leadflow-login-form">
+                {hubError && <p className="leadflow-field-error" role="alert">{hubError}</p>}
                 {isFirstTimeSetup ? (
                   <form onSubmit={handleSetupSubmit(onSetupSubmit)} className="leadflow-credentials-form">
                     <div className="leadflow-login-field"><label htmlFor="setup-full-name">Full Name</label><input id="setup-full-name" {...registerSetup('fullName')} type="text" placeholder="Enter your full name" autoComplete="name" />{setupErrors.fullName && <p className="leadflow-field-error">{setupErrors.fullName.message as string}</p>}</div>

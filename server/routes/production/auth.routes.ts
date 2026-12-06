@@ -457,19 +457,24 @@ router.post('/auth/hub-exchange', async (req, res) => {
   }
   const expectedKid = clean(process.env.HUB_KID);
   if (expectedKid && hubTokenKid(hubToken) !== expectedKid) {
-    logAuthLoginFailed({ reason: 'invalid_credentials' });
+    // Distinct internal log reason (response stays generic): a kid
+    // mismatch means HUB_KID and the Hub's signing kid disagree.
+    logAuthLoginFailed({ reason: 'hub_kid_mismatch' });
     return sendJson(res, 401, { success: false, message: 'Invalid credentials' });
   }
   let claims: any;
   try {
     claims = jwt.verify(hubToken, publicKey, { algorithms: ['RS256'], issuer: HUB_ISSUER });
   } catch {
-    logAuthLoginFailed({ reason: 'invalid_credentials' });
+    // Distinct internal log reason (response stays generic): the
+    // signature/issuer/expiry check failed — HUB_PUBLIC_KEY_PEM
+    // likely does not match the Hub's signing key.
+    logAuthLoginFailed({ reason: 'hub_verify_failed' });
     return sendJson(res, 401, { success: false, message: 'Invalid credentials' });
   }
   const sub = clean(claims?.sub);
   if (!sub) {
-    logAuthLoginFailed({ reason: 'invalid_credentials' });
+    logAuthLoginFailed({ reason: 'hub_no_subject' });
     return sendJson(res, 401, { success: false, message: 'Invalid credentials' });
   }
 
@@ -487,7 +492,7 @@ router.post('/auth/hub-exchange', async (req, res) => {
         String((item as any).officialEmail || '').toLowerCase() === sub.toLowerCase()
     );
     if (!user || user.status === 'Inactive' || user.isActive === false) {
-      logAuthLoginFailed({ reason: 'invalid_credentials' });
+      logAuthLoginFailed({ reason: 'hub_unknown_user' });
       return sendJson(res, 401, { success: false, message: 'Invalid credentials' });
     }
     const token = signToken(
@@ -510,7 +515,7 @@ router.post('/auth/hub-exchange', async (req, res) => {
     );
     const user = result.rows[0];
     if (!user || user.is_active === false || String(user.account_status || '').toUpperCase() === 'INACTIVE') {
-      logAuthLoginFailed({ reason: 'invalid_credentials' });
+      logAuthLoginFailed({ reason: 'hub_unknown_user' });
       return sendJson(res, 401, { success: false, message: 'Invalid credentials' });
     }
     const role = user.role_code || 'EMPLOYEE';
