@@ -52,13 +52,10 @@ export default function IntroFlow({ onDone }: { onDone: () => void }) {
     <section className="lf-intro" aria-label="LeadFlow intro">
       <img className="lf-intro-photo" src={INTRO_IMAGES[index]} alt="" aria-hidden="true" />
       <div className="lf-intro-top">
-        <span className="lf-intro-badge">LEADFLOW</span>
-        <div className="lf-intro-top-right">
-          <button type="button" className="lf-intro-skip" onClick={finish}>
-            {t('skip')}
-          </button>
-          <LanguagePill />
-        </div>
+        <button type="button" className="lf-intro-skip" onClick={finish}>
+          {t('skip')}
+        </button>
+        <LanguagePill />
       </div>
       <div className="lf-intro-spacer" aria-hidden="true" />
       <div className="lf-intro-copy">

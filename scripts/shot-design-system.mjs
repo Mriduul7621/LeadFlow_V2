@@ -29,7 +29,7 @@ const introImg = fs.readFileSync(path.join(ROOT, 'src/design/introImages.ts'), '
 const introHtml = page(`
 <section class="lf-intro" aria-label="LeadFlow intro">
   <img class="lf-intro-photo" src="${introImg}" alt="" />
-  <div class="lf-intro-top"><span class="lf-intro-badge">LEADFLOW</span><div class="lf-intro-top-right"><button class="lf-intro-skip">Skip</button>${langPill}</div></div>
+  <div class="lf-intro-top"><button class="lf-intro-skip">Skip</button>${langPill}</div>
   <div class="lf-intro-spacer"></div>
   <div class="lf-intro-copy">
     <h1>Every Lead, Followed Up</h1>

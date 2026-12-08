@@ -3054,11 +3054,6 @@ a.ep-atrisk-row:hover strong { color: var(--ep-deep); }
   position: relative; z-index: 2; display: flex; justify-content: space-between;
   align-items: center; padding: calc(18px + env(safe-area-inset-top)) 20px 0;
 }
-.lf-intro-badge {
-  background: rgba(255,255,255,0.18); border: 1px solid rgba(255,255,255,0.35);
-  backdrop-filter: blur(6px); border-radius: 999px; padding: 7px 16px;
-  font-size: 12px; font-weight: 800; letter-spacing: 2.5px;
-}
 .lf-intro-icon {
   position: relative; z-index: 1; flex: 1; display: grid; place-items: center;
 }
@@ -3114,7 +3109,6 @@ a.ep-atrisk-row:hover strong { color: var(--ep-deep); }
 /* Intro photo + skip (Mahadi 2026-12-09) */
 .lf-intro-photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 22%; }
 .lf-intro-spacer { flex: 1; position: relative; z-index: 1; }
-.lf-intro-top-right { display: flex; align-items: center; gap: 10px; }
 .lf-intro-skip {
   background: rgba(255,255,255,0.18); border: 1px solid rgba(255,255,255,0.35);
   backdrop-filter: blur(6px); color: #fff; border-radius: 999px;
