@@ -13,7 +13,8 @@ import { initializeAuthSession } from './modules/auth/services/authFlow';
 import ChunkErrorBoundary from './modules/shared/components/ChunkErrorBoundary';
 import { Toaster } from 'sonner';
 import { useSessionTimeout } from './modules/shared/hooks/useSessionTimeout';
-import AndroidPromoPopup from './native/AndroidPromoPopup';
+import AppPushCards from './design/AppPushCards';
+import IntroFlow, { isIntroDone } from './design/IntroFlow';
 import { registerAppNavigator } from './native/appNavigation';
 
 /**
@@ -283,6 +284,16 @@ registerAppNavigator((path: string) => {
 });
 
 export default function App() {
+  // First-launch intro (design system, Mahadi 2026-12-09): shown
+  // once after install, before login; completion remembered. A Hub
+  // hand-off arrival skips it so SSO lands straight on the
+  // dashboard (the intro still shows on the next plain launch).
+  const [introDone, setIntroDone] = React.useState<boolean>(() => {
+    const params = new URLSearchParams(window.location.search);
+    const fragment = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+    if (fragment.get('hubToken') || params.get('hub_token')) return true;
+    return isIntroDone();
+  });
   // 15-minute idle tracker (it defers itself until auth initialization
   // settles, so a stale localStorage timestamp can never race the startup
   // session validation into a premature logout).
@@ -298,11 +309,15 @@ export default function App() {
     void initializeAuthSession();
   }, []);
 
+  if (!introDone) {
+    return <IntroFlow onDone={() => setIntroDone(true)} />;
+  }
+
   return (
     <>
       <RouterProvider router={router} />
       <Toaster position="top-right" richColors expand={true} />
-      <AndroidPromoPopup />
+      <AppPushCards />
     </>
   );
 }

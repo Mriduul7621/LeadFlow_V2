@@ -8,7 +8,9 @@ import { registerPushServiceWorker } from './modules/notifications/services/push
 import { installFollowUpOutboxSync } from './modules/leads/services/followUpSync';
 import { initAndroidBackButton } from './native/backButton';
 import { initPushNotifications } from './native/pushNotifications';
+import { initTheme } from './design/theme';
 
+initTheme();
 installAuthenticatedFetch();
 
 // Android back button (Capacitor shell only — inert in the browser):

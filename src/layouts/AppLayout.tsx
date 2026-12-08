@@ -31,6 +31,8 @@ import { resolveFeatureRouteAccess } from './featureRouteAccess';
 import { UserAvatar } from '../modules/shared/components/UserAvatar';
 import { buildEnterpriseBottomNavTabs, buildEnterpriseNavGroups, enterpriseActivePath, enterpriseBottomNavActivePath, enterpriseLabelForPath } from './enterpriseNav';
 import EnterpriseBottomNav from './EnterpriseBottomNav';
+import LanguagePill from '../design/LanguagePill';
+import ThemeToggle from '../design/ThemeToggle';
 import { ENTERPRISE_ROLE_LABELS, type EnterpriseRole } from './enterpriseRole';
 import { useEnterpriseRole } from './useEnterpriseRole';
 import {
@@ -689,6 +691,8 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
                 Connection degraded
               </span>
             )}
+            <ThemeToggle />
+            <LanguagePill />
             <DhakaClock className="ep-topbar-clock" />
             <div className="relative">
               <button

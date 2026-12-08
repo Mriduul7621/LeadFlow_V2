@@ -15,6 +15,7 @@ import { User } from '../../shared/types';
 import { preloadLeadStatuses, invalidateLeadStatusCache } from '../../workflow/utils/leadStatusMeta';
 import { waitForShellStartup } from '../../shared/api/startupPriority';
 import AndroidAppDownloadLink from '../../../native/AndroidAppDownloadLink';
+import LanguagePill from '../../../design/LanguagePill';
 
 const loginSchema = z.object({
   username: z.string().min(3, 'Employee ID or FA Code is required'),
@@ -261,6 +262,7 @@ export default function Login() {
           </motion.section>
         ) : (
           <motion.section key="login" className="leadflow-login-screen" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.25 }}>
+            <LanguagePill className="lf-login-lang" />
             <div className="leadflow-login-content">
               {/* Role Redesign Batch 1 (2026-12-05): the boards'
                   login header — app icon + LeadFlow, top-left. */}

@@ -114,7 +114,7 @@ describe('Android download promo — the download URL', () => {
   });
 
   it('the constant is the only download URL the web app uses', () => {
-    const popup = read('src/native/AndroidPromoPopup.tsx');
+    const popup = read('src/design/AppPushCards.tsx');
     const link = read('src/native/AndroidAppDownloadLink.tsx');
     assert.ok(popup.includes('ANDROID_APK_DOWNLOAD_URL'), 'the popup reads the constant');
     assert.ok(link.includes('ANDROID_APK_DOWNLOAD_URL'), 'the login link reads the constant');
@@ -127,23 +127,24 @@ describe('Android download promo — the download URL', () => {
     );
   });
 
-  it('the popup is mounted in App and the link is on the login page', () => {
-    assert.ok(read('src/App.tsx').includes('<AndroidPromoPopup />'), 'App mounts the popup once, outside the router');
+  it('the push cards are mounted in App and the link is on the login page', () => {
+    assert.ok(read('src/App.tsx').includes('<AppPushCards />'), 'App mounts the push cards once, outside the router');
     assert.ok(
       read('src/modules/auth/pages/Login.tsx').includes('<AndroidAppDownloadLink />'),
       'the login page carries the fallback link',
     );
   });
 
-  it('the popup dismisses on Download and on close', () => {
-    const popup = read('src/native/AndroidPromoPopup.tsx');
-    assert.ok(popup.includes('dismissAndroidPromo'), 'the popup writes the dismissal flag');
-    assert.ok(popup.includes('onClick={dismiss}'), 'both the Download button and the close control dismiss');
-    assert.ok(popup.includes('Get the Android App'), 'the popup title is the agreed English line');
-    assert.ok(
-      popup.includes('Install the app for one-tap access from your home screen.'),
-      'the popup subtitle is the agreed English line',
-    );
+  it('the download card is minimal with a per-visit Later (Mahadi 2026-12-09)', () => {
+    // Supersedes the one-time popup: the card shows on EVERY
+    // mobile-web visit; "Later" dismisses this visit only
+    // (in-memory), so no permanent dismissal flag is written.
+    const popup = read('src/design/AppPushCards.tsx');
+    assert.ok(popup.includes('setLaterClicked(true)'), 'Later dismisses for this visit');
+    assert.ok(!popup.includes('dismissAndroidPromo'), 'no permanent dismissal — the card returns next visit');
+    assert.ok(popup.includes("t('getLeadFlowApp')"), 'the card title comes from the dictionary');
+    assert.ok(popup.includes("t('downloadApp')"), 'the button label comes from the dictionary');
+    assert.ok(popup.includes("t('later')"), 'the Later label comes from the dictionary');
   });
 
   it('the workflow publishes the friendly-named asset the route redirects to', () => {

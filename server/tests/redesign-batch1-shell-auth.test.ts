@@ -154,10 +154,11 @@ describe('Redesign Batch 1 — shell (audit §S0)', () => {
     const nav = stripComments(read('src/layouts/EnterpriseBottomNav.tsx'));
     assert.ok(nav.includes('ep-bottomnav-chip'), 'icon chip hook');
     const c = css();
-    assert.match(c, /\.ep-bottomnav-tab\.active \.ep-bottomnav-chip\s*\{\s*background:\s*#F2F1DC/,
-      'active chip takes the board olive tint');
-    assert.match(c, /\.ep-bottomnav-tab\.active\s*\{\s*color:\s*#978C21/,
-      'active tab turns board olive');
+    // Design system (Mahadi 2026-12-09): active = peach chip + orange.
+    assert.match(c, /\.ep-bottomnav-tab\.active \.ep-bottomnav-chip\s*\{\s*background:\s*#FDEBDD/,
+      'active chip takes the design-system peach tint');
+    assert.match(c, /\.ep-bottomnav-tab\.active\s*\{\s*color:\s*#F37021/,
+      'active tab turns design-system orange');
   });
 });
 

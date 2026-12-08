@@ -146,7 +146,7 @@ describe('Hub-style header — shell structure (source guards)', () => {
     assert.match(topbar, /height:\s*70px/, 'the topbar is 70px tall like the sample');
     const active = c.slice(c.indexOf('.ep-navitem.active {'), c.indexOf('.ep-navitem.active {') + 200);
     assert.match(active, /background:\s*var\(--ep-soft\)/, 'the active nav item uses the soft background');
-    assert.match(active, /color:\s*var\(--ep-deep\)/, 'the active nav item uses the deep text colour');
+    assert.match(active, /color:\s*var\(--ep-orange\)/, 'the active nav item uses the design-system orange on peach (Mahadi 2026-12-09)');
   });
 
   it('the mobile rules turn the sidebar into a drawer at 720px', () => {

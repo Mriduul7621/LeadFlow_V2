@@ -731,6 +731,21 @@ export const translations = {
     followUpHealth: "Follow-up Health",
     salesPipeline: "Sales Pipeline",
     todayTomorrow: "Today & Tomorrow",
+    // Design system (Mahadi 2026-12-09): intro + app cards
+    intro1Title: "Every Lead, Followed Up",
+    intro1Sub: "No lead forgotten, every follow-up on time.",
+    intro2Title: "Your Team at a Glance",
+    intro2Sub: "Hierarchy, targets and activity in one view.",
+    intro3Title: "Meetings Without the Chase",
+    intro3Sub: "Calendar, reminders and notes together.",
+    intro4Title: "Grow With Your Team",
+    intro4Sub: "Recruitment and business, tracked daily.",
+    getLeadFlowApp: "Get the LeadFlow App",
+    downloadApp: "Download App",
+    later: "Later",
+    updateRequired: "Update Required",
+    updateNow: "Update Now",
+    skip: "Skip",
   },
   bn: {
     // Nav & Sidebar
@@ -1462,6 +1477,20 @@ export const translations = {
     followUpHealth: "ফলো-আপ হেলথ",
     salesPipeline: "সেলস পাইপলাইন",
     todayTomorrow: "আজ ও আগামীকাল",
+    intro1Title: "প্রতিটি লিড, ফলো-আপে",
+    intro1Sub: "কোনো লিড হারাবে না, প্রতিটি ফলো-আপ সময়মতো।",
+    intro2Title: "আপনার টিম এক নজরে",
+    intro2Sub: "হায়ারার্কি, টার্গেট আর অ্যাক্টিভিটি এক ভিউতে।",
+    intro3Title: "মিটিং, তাড়া ছাড়াই",
+    intro3Sub: "ক্যালেন্ডার, রিমাইন্ডার আর নোট একসঙ্গে।",
+    intro4Title: "টিমের সঙ্গে এগিয়ে যান",
+    intro4Sub: "রিক্রুটমেন্ট আর বিজনেস, প্রতিদিন ট্র্যাক করা।",
+    getLeadFlowApp: "LeadFlow অ্যাপটি নিন",
+    downloadApp: "অ্যাপ ডাউনলোড",
+    later: "পরে",
+    updateRequired: "আপডেট প্রয়োজন",
+    updateNow: "এখনই আপডেট করুন",
+    skip: "এড়িয়ে যান",
   }
 };
 
