@@ -4,7 +4,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { ShieldCheck } from 'lucide-react';
 import { useAuthStore } from '../store/authStore';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { localDb } from '../../../services/localDb';
 import { userService } from '../../users/services/userService';
@@ -139,7 +139,7 @@ export default function Login() {
           console.error('Hub sign-in failed:', err);
           const message =
             err instanceof ApiError
-              ? err.message
+              ? `Hub sign-in failed. ${err.message} Please sign in with your LeadFlow credentials.`
               : 'Hub sign-in failed. Please sign in with your LeadFlow credentials.';
           setHubError(message);
           setHubSigningIn(false);
@@ -202,7 +202,10 @@ export default function Login() {
   };
 
   const onSubmit = async (data: any) => {
-    const empId = data.username.toUpperCase().trim();
+    // Email login is case-insensitive (Mahadi 2026-12-09): emails
+    // normalize to lowercase; codes keep their existing shape.
+    const rawId = String(data.username || '').trim();
+    const empId = rawId.includes('@') ? rawId.toLowerCase() : rawId.toUpperCase();
     try {
       const session = await loginWithCredentials(empId, data.password);
       await activateSession(session, {
@@ -289,6 +292,11 @@ export default function Login() {
                     <div className="leadflow-login-field"><label htmlFor="employee-password">Password</label><input id="employee-password" {...register('password')} type="password" placeholder="Enter your password" autoComplete="current-password" />{errors.password && <p className="leadflow-field-error">{errors.password.message as string}</p>}</div>
                     <button type="submit" disabled={isSubmitting || checkingSetup} className="leadflow-login-submit" id="form-submit-btn">{isSubmitting ? <span className="leadflow-spinner" /> : 'Sign In'}</button>
                   </form>
+                )}
+                {!isFirstTimeSetup && (
+                  <p className="leadflow-login-help">
+                    <Link to="/login/forgot">Forgot password?</Link>
+                  </p>
                 )}
                 <p className="leadflow-login-help">First time here? Your admin creates your account.</p>
                 <AndroidAppDownloadLink />

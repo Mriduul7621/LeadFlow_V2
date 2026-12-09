@@ -153,8 +153,8 @@ export default function ProfileSettings() {
     }
     // DZ-4: mirrors the Danger Zone security policy's default
     // minimum (8); the server enforces the live value.
-    if (newPassword.length < 8) {
-      toast.error('Use at least 8 characters for your new password.');
+    if (!/^\d{6}$/.test(newPassword) && newPassword.length < 8) {
+      toast.error('Use a 6-digit PIN or at least 8 characters for your new password.');
       return;
     }
     if (newPassword !== confirmPassword) {
@@ -163,10 +163,13 @@ export default function ProfileSettings() {
     }
     setSavingPassword(true);
     try {
-      await apiRequest('/api/auth/change-password', {
+      const result = await apiRequest<{ token?: string }>('/api/auth/change-password', {
         method: 'POST',
         ...jsonBody({ userId: user.id, currentPassword, newPassword }),
       });
+      // Older sessions are revoked server-side; keep this one alive
+      // with the fresh token.
+      if (result?.token && user) login(user, result.token, isOfflineMode);
       setCurrentPassword('');
       setNewPassword('');
       setConfirmPassword('');

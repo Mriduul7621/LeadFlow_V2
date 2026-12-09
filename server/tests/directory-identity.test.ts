@@ -58,7 +58,7 @@ import { JWT_SECRET as SERVER_JWT_SECRET } from '../routes/production/shared.js'
  *   6. Hub exchange — RS256 Hub token (iss shanta-life-agent-hub)
  *      verified against HUB_PUBLIC_KEY_PEM; mints a LeadFlow
  *      session with entry='hub' + theme; wrong issuer / tampered /
- *      unknown sub -> generic 401; unset key env -> 503; session
+ *      unknown sub -> auto-provisioned (identity unification); unset key env -> 503; session
  *      echoes entry/theme. Client source guards pin the Hub-entry
  *      hiding (hubEntry.ts + AppLayout + Login hub_token).
  *
@@ -403,7 +403,7 @@ describe('Directory identity (migration 069 + Phase 4)', () => {
     const { MIGRATION_IDS } = await import('../database/runMigrations.js');
     assert.ok(MIGRATION_IDS.includes('069_directory_identity'));
     assert.ok(MIGRATION_IDS.indexOf('069_directory_identity') > MIGRATION_IDS.indexOf('068_lead_targets'));
-    assert.equal(MIGRATION_IDS[MIGRATION_IDS.length - 1], '071_sheet_sync_tables');
+    assert.equal(MIGRATION_IDS[MIGRATION_IDS.length - 1], '072_identity_unification');
     const runner = read('server/database/runMigrations.ts');
     assert.ok(runner.includes('id !== "069_directory_identity"'), '069 excluded from adoption ids');
   });
@@ -688,7 +688,7 @@ describe('Directory identity (migration 069 + Phase 4)', () => {
     assert.equal(session.body.data.theme, 'light');
   });
 
-  it('Hub exchange fails closed: wrong issuer, tampered, unknown sub, unset key', async () => {
+  it('Hub exchange fails closed: wrong issuer, tampered, unset key; unknown sub auto-provisions', async () => {
     await syncDirectory({ readRange: fixtureReader });
 
     const wrongIssuer = await request(app)
@@ -701,11 +701,13 @@ describe('Directory identity (migration 069 + Phase 4)', () => {
     const bad = await request(app).post('/api/auth/hub-exchange').send({ hubToken: tampered });
     assert.equal(bad.status, 401);
 
+    // Identity unification (Mahadi 2026-12-09): a Hub person with
+    // no LeadFlow row is auto-provisioned, not refused.
     const unknown = await request(app)
       .post('/api/auth/hub-exchange')
       .send({ hubToken: hubToken({ sub: 'GHOST001' }) });
-    assert.equal(unknown.status, 401);
-    assert.equal(unknown.body.message, 'Invalid credentials');
+    assert.equal(unknown.status, 200);
+    assert.equal(unknown.body.entry, 'hub');
 
     delete process.env.HUB_PUBLIC_KEY_PEM;
     const unconfigured = await request(app)

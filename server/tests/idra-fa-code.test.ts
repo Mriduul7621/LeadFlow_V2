@@ -419,7 +419,7 @@ describe('IDRA FA Code (migration 064)', () => {
       MIGRATION_IDS.indexOf('064_users_idra_fa_code') > MIGRATION_IDS.indexOf('063_users_add_employee'),
       '064 runs after 063',
     );
-    assert.equal(MIGRATION_IDS[MIGRATION_IDS.length - 1], '071_sheet_sync_tables', '071 is the migration tail');
+    assert.equal(MIGRATION_IDS[MIGRATION_IDS.length - 1], '072_identity_unification', '072 is the migration tail');
     const runner = read('server/database/runMigrations.ts');
     assert.ok(runner.includes('064_users_idra_fa_code'), 'runner names migration 064');
     assert.ok(

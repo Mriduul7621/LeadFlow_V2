@@ -7,6 +7,8 @@
  *
  *     permission definition missing   -> the code is absent (callers treat
  *                                        an absent code as deny)
+ *     Hub default floor allows        -> allow (floor: LeadFlow
+ *                                        cannot deny below it)
  *     per-user override row exists    -> its is_allowed wins
  *     else role grant row exists      -> its is_allowed
  *     else                            -> deny (fail closed)
@@ -23,6 +25,7 @@ export interface PermissionSheetRow {
   permission_code?: unknown;
   is_allowed?: unknown;
   user_override?: unknown;
+  hub_allowed?: unknown;
 }
 
 /**
@@ -40,7 +43,7 @@ export function buildPermissionSheet(
     const code = String(row?.permission_code ?? '').trim();
     if (!code) continue;
     const hasOverride = row?.user_override !== null && row?.user_override !== undefined;
-    sheet[code] = hasOverride ? Boolean(row.user_override) : Boolean(row?.is_allowed);
+    sheet[code] = row?.hub_allowed === true ? true : hasOverride ? Boolean(row.user_override) : Boolean(row?.is_allowed);
   }
   return sheet;
 }

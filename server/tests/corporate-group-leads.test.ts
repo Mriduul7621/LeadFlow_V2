@@ -528,11 +528,14 @@ process.env.JWT_SECRET = JWT_SECRET;
     // 070 (RLS advisory) follows 069.
     const idx070 = runner.indexOf('070_rls_advisory');
     assert.ok(idx070 > idx069, '070 must come after 069');
-    // 071 (sheet sync tables) is the tail now.
+    // 071 (sheet sync tables) follows 070; 072 (identity
+    // unification) is the tail now.
     const idx071 = runner.indexOf('071_sheet_sync_tables');
     assert.ok(idx071 > idx070, '071 must come after 070');
-    const tail = runner.slice(idx071);
-    assert.ok(!/0(7[2-9]|[89]\d\d)_/.test(tail), 'no migration after 071');
+    const idx072 = runner.indexOf('072_identity_unification');
+    assert.ok(idx072 > idx071, '072 must come after 071');
+    const tail = runner.slice(idx072);
+    assert.ok(!/0(7[3-9]|[89]\d\d)_/.test(tail), 'no migration after 072');
   });
 
   /* ---- Autocomplete: service + endpoint ---- */

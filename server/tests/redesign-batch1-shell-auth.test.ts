@@ -8,7 +8,7 @@
  *    rule, Shanta Life footer "Developed by Training &
  *    Development Department"; no leaves, no remote footer image.
  *  - Login (rows 1-7..1-13, 1-15): logo mark + LeadFlow header,
- *    no Lock icon, no Remember Me, no Forgot Password, "Sign In"
+ *    no Lock icon, no Remember Me, Forgot password link (identity unification), "Sign In"
  *    submit in board olive #978C21, board help line + footer.
  *    Row 1-14 (Android download link) is deliberately kept —
  *    Mahadi's PR #176 element. Mahadi (2026-12-06): photo
@@ -69,11 +69,14 @@ describe('Redesign Batch 1 — login (audit 1-7..1-13, 1-15)', () => {
     assert.ok(l.includes('leadflow-login-brand-icon'), 'brand icon hook');
   });
 
-  it('no Lock icon, no Remember Me, no Forgot Password; CTA is Sign In', () => {
+  it('no Lock icon, no Remember Me; Forgot password link present; CTA is Sign In', () => {
     const l = login();
     assert.ok(!l.includes('leadflow-password-wrap'), 'password wrap retired');
     assert.ok(!l.includes('Remember Me'), 'Remember Me retired (board has none)');
-    assert.ok(!l.includes('Forgot Password'), 'Forgot Password retired (board has none)');
+    // Identity unification (Mahadi 2026-12-09) supersedes the board:
+    // forgot from any app, one password everywhere.
+    assert.ok(l.includes('Forgot password?'), 'Forgot password link (identity unification)');
+    assert.ok(l.includes('/login/forgot'), 'forgot route linked from login');
     assert.ok(l.includes("'Sign In'"), 'board CTA label');
     assert.ok(!l.includes("'Login'"), 'old CTA label retired');
   });

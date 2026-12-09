@@ -81,6 +81,7 @@ import { up as leadTargets } from "./migrations/068_lead_targets.js";
 import { up as directoryIdentity } from "./migrations/069_directory_identity.js";
 import { up as rlsAdvisory } from "./migrations/070_rls_advisory.js";
 import { up as sheetSyncTables } from "./migrations/071_sheet_sync_tables.js";
+import { up as identityUnification } from "./migrations/072_identity_unification.js";
 
 import {
   loadLedger,
@@ -217,6 +218,7 @@ const migrations: Migration[] = [
     { id: "069_directory_identity", name: "Directory Identity: field/payroll/email identifiers + C_LEVEL role + sync runs", run: directoryIdentity },
     { id: "070_rls_advisory", name: "RLS Advisory: enable row level security on the 15 flagged public tables", run: rlsAdvisory },
     { id: "071_sheet_sync_tables", name: "Sheet Sync: policy + corporate-client mirror tables + sync state", run: sheetSyncTables },
+    { id: "072_identity_unification", name: "Identity Unification: token_version + credential_source + Hub access floor", run: identityUnification },
 
 ];
 
@@ -256,7 +258,7 @@ export async function runMigrations(): Promise<MigrationRunResult> {
     if (ledger.createdNow && ledger.applied.size === 0) {
         // First boot with the ledger: adopt an already-current legacy
         // database instead of replaying 226 round trips of DDL.
-        // Migrations 061, 062, 064, 065, 066, 067, 068, 069, 070 and 071 have no adoption sentinel (the
+        // Migrations 061, 062, 064, 065, 066, 067, 068, 069, 070, 071 and 072 have no adoption sentinel (the
         // sentinels are the leads/roadshows/users tables + the 041
         // index), so legacy adoption must leave them pending and run
         // them once after adopting the pre-existing schema baseline.
@@ -273,14 +275,16 @@ export async function runMigrations(): Promise<MigrationRunResult> {
         // 070 only enables row level security on 15 existing tables
         // (existence-guarded, no-op when already enabled);
         // 071 only creates the three empty sheet-sync tables with
-        // RLS enabled (IF NOT EXISTS).
-        const adoptionIds = MIGRATION_IDS.filter(id => id !== "061_rm_role_grant_scope" && id !== "062_lead_delete_requests" && id !== "064_users_idra_fa_code" && id !== "065_leads_corporate_client" && id !== "066_drop_fine_permissions" && id !== "067_stage_rules_next_action" && id !== "068_lead_targets" && id !== "069_directory_identity" && id !== "070_rls_advisory" && id !== "071_sheet_sync_tables");
+        // RLS enabled (IF NOT EXISTS);
+        // 072 only adds defaulted/nullable users columns + the empty
+        // hub_access_defaults table with RLS enabled (IF NOT EXISTS).
+        const adoptionIds = MIGRATION_IDS.filter(id => id !== "061_rm_role_grant_scope" && id !== "062_lead_delete_requests" && id !== "064_users_idra_fa_code" && id !== "065_leads_corporate_client" && id !== "066_drop_fine_permissions" && id !== "067_stage_rules_next_action" && id !== "068_lead_targets" && id !== "069_directory_identity" && id !== "070_rls_advisory" && id !== "071_sheet_sync_tables" && id !== "072_identity_unification");
         result.adopted = await tryAdoptLegacySchema(adoptionIds);
         if (result.adopted) {
             console.log(
                 `✅ Schema ledger adopted ${adoptionIds.length} existing migrations; pending post-adoption migrations will now run`
             );
-            // Do not return: migrations 061, 062, 064, 065, 066, 067, 068, 069, 070 and 071 intentionally
+            // Do not return: migrations 061, 062, 064, 065, 066, 067, 068, 069, 070, 071 and 072 intentionally
             // remain unrecorded. The locked pending pass below re-reads
             // the ledger and runs them.
         }

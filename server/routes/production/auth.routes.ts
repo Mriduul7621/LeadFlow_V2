@@ -32,6 +32,23 @@ import {
   logAuthLoginSuccess,
 } from '../../observability/events.js';
 import {
+  hubCredentialChange,
+  hubCredentialForgot,
+  hubCredentialVerify,
+  isHubCredentialConfigured,
+  normalizeHubIdentifier,
+  provisionIdentityBestEffort,
+  type HubIdentity,
+} from '../../services/HubCredentialService.js';
+import {
+  bumpTokenVersion,
+  deriveHubLeadflowRole,
+  identitySchema,
+  isHubDeactivated,
+  syncHubAccessFromIdentity,
+  upsertHubAccessDefault,
+} from '../../services/HubAccessService.js';
+import {
   EMPLOYEE_ID_RE,
   USER_SELECT,
   adminExistsInDb,
@@ -120,6 +137,151 @@ function hubTokenKid(token: string): string | null {
     const header = JSON.parse(Buffer.from(String(token).split('.')[0] || '', 'base64url').toString('utf8'));
     return typeof header?.kid === 'string' ? header.kid : null;
   } catch {
+    return null;
+  }
+}
+
+/* ====================================================================
+   IDENTITY UNIFICATION (072, Mahadi 2026-12-09)
+   One password everywhere: verify/change/forgot delegate to the
+   LH credential RPCs; local bcrypt is a flagged fallback only
+   (ADMIN master, legacy/local accounts, RPC unavailable — never
+   a bypass of an authoritative LH invalid/locked/inactive answer
+   for a unified user).
+==================================================================== */
+
+function isAdminRoleCode(role: unknown): boolean {
+  const code = normalizeRole(String(role || ''));
+  return code === 'ADMIN' || code === 'SUPERADMIN';
+}
+
+/** The identifier LeadFlow presents to the LH RPCs for a known row. */
+function hubIdentifierForUser(user: any, fallback: string): string {
+  return String(user?.field_code || user?.payroll_id || user?.official_email || user?.employee_id || fallback || '').trim();
+}
+
+/**
+ * After a successful unified verify/change: classify the account
+ * unified, sync must-change, refresh the Hub floor, and revoke
+ * older sessions when the credential changed in another app
+ * (credential_updated_at moved). Returns the token_version the
+ * new session must carry.
+ */
+async function syncUnifiedIdentity(
+  pool: { query: Function },
+  user: any,
+  identity: HubIdentity,
+  mustChange: boolean,
+  source: string
+): Promise<number> {
+  let tv = Number(user?.token_version) || 0;
+  try {
+    const schema = await identitySchema(pool as any);
+    if (schema.tokenVersion) {
+      const stored = user?.credential_updated_at
+        ? new Date(user.credential_updated_at).toISOString()
+        : null;
+      const incoming = identity.credential_updated_at
+        ? new Date(identity.credential_updated_at).toISOString()
+        : null;
+      if (stored && incoming && stored !== incoming) {
+        // Changed in LH / Agent Hub since this device last
+        // verified: every older LeadFlow session dies.
+        const bumped = await bumpTokenVersion(user.id, {
+          credentialSource: 'unified',
+          credentialUpdatedAt: incoming,
+        });
+        if (bumped !== null) tv = bumped;
+      } else {
+        await pool.query(
+          `UPDATE users SET credential_source = 'unified',
+                  credential_updated_at = COALESCE($2::timestamptz, credential_updated_at),
+                  updated_at = NOW()
+            WHERE id = $1`,
+          [user.id, incoming]
+        );
+      }
+    }
+    await pool.query(
+      `UPDATE users SET must_change_password = $2, updated_at = NOW() WHERE id = $1`,
+      [user.id, mustChange]
+    ).catch(() => undefined);
+    if (!mustChange) {
+      await pool.query(`UPDATE users SET password_is_temp = FALSE WHERE id = $1`, [user.id])
+        .catch(() => undefined);
+    }
+  } catch (error: any) {
+    console.warn('[identity] unified sync bookkeeping failed:', error?.message || error);
+  }
+  await syncHubAccessFromIdentity(user.id, user.employee_id, identity, source, user.role_code);
+  return tv;
+}
+
+/**
+ * Auto-provision a LeadFlow row for a person who exists in the
+ * shared store / Hub but not yet in LeadFlow (created in another
+ * app). Role derives from the Hub default; the local password is
+ * a random locked hash — the credential lives in LH. Returns the
+ * fresh USER_SELECT row or null.
+ */
+async function provisionLeadFlowUserFromIdentity(
+  pool: { query: Function },
+  identity: HubIdentity,
+  mustChange: boolean
+): Promise<any | null> {
+  const employeeId = String(identity.payroll_employee_id || identity.employee_id || '').trim().toUpperCase();
+  if (!employeeId || !EMPLOYEE_ID_RE.test(employeeId)) return null;
+  const roleCode = deriveHubLeadflowRole({
+    leadflowRole: identity.leadflow_role,
+    designation: identity.designation,
+    hasSubordinates: identity.has_subordinates,
+    roles: identity.roles,
+  });
+  const roleId = await resolveRoleId(roleCode);
+  if (!roleId) return null;
+  const lockedHash = await bcrypt.hash(`locked-${Date.now()}-${Math.random()}`, 10);
+  const withIdentity = await hasIdentityColumns(pool as any);
+  try {
+    const inserted = withIdentity
+      ? await pool.query(
+          `INSERT INTO users (employee_id, full_name, email, phone, password, role_id, designation,
+                              is_active, account_status, must_change_password, password_is_temp,
+                              field_code, payroll_id, official_email, created_at, updated_at)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,TRUE,'ACTIVE',$8,$8,$9,$10,$3,NOW(),NOW())
+           RETURNING id`,
+          [
+            employeeId,
+            identity.name || employeeId,
+            identity.official_email ? identity.official_email.toLowerCase() : null,
+            identity.mobile || null,
+            lockedHash,
+            roleId,
+            identity.designation || roleCode,
+            mustChange,
+            identity.employee_id ? String(identity.employee_id).toUpperCase() : null,
+            identity.payroll_employee_id ? String(identity.payroll_employee_id).toUpperCase() : null,
+          ]
+        )
+      : await pool.query(
+          `INSERT INTO users (employee_id, full_name, email, phone, password, role_id, designation,
+                              is_active, account_status, must_change_password, created_at, updated_at)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,TRUE,'ACTIVE',$8,NOW(),NOW())
+           RETURNING id`,
+          [
+            employeeId,
+            identity.name || employeeId,
+            identity.official_email ? identity.official_email.toLowerCase() : null,
+            identity.mobile || null,
+            lockedHash,
+            roleId,
+            identity.designation || roleCode,
+            mustChange,
+          ]
+        );
+    const fresh = await pool.query(`${USER_SELECT} WHERE u.id = $1 LIMIT 1`, [inserted.rows[0].id]);
+    return fresh.rows[0] || null;
+  } catch (error: any) {
+    console.warn('[identity] LeadFlow auto-provision failed:', error?.message || error);
     return null;
   }
 }
@@ -335,14 +497,10 @@ router.post('/auth/login', async (req, res) => {
     const pool = getPool();
     // Same projection as GET /auth/session below: the profile the client
     // caches at login is then byte-identical to the one startup validation
-    // compares it against, so a cold reload of an unchanged account needs no
-    // state rewrite (and therefore no re-run of the [user] effects that
-    // re-fetch roles/notifications/dashboard data).
-    // 064: the login identifier is the Employee ID, the email, or
-    // the IDRA FA Code — one account, three ways to name it.
-    // 069: the directory identifiers (field Code, Payroll ID,
-    // official email) name the same account too — any identifier
-    // the person has works (unified identity, Mahadi 2026-12-06).
+    // compares it against. 064/069: Employee ID, email, IDRA FA Code,
+    // field Code, Payroll ID and official email all name the account.
+    // Email matching is case-insensitive (LOWER); codes stay exact
+    // at the RPC layer (normalizeHubIdentifier).
     const withIdentity = await hasIdentityColumns(pool);
     const result = await pool.query(
       `${USER_SELECT}
@@ -351,76 +509,145 @@ router.post('/auth/login', async (req, res) => {
       [loginId]
     );
     perf.span('db.userLookup');
-    const user = result.rows[0];
-    if (!user) {
-      logAuthLoginFailed({ reason: 'invalid_credentials' });
+    let user = result.rows[0];
+
+    const finishLogin = async (row: any, tv: number) => {
+      void clearFailedLoginAttempts(row.id);
+      void pool.query('UPDATE users SET last_login = NOW() WHERE id = $1', [row.id])
+        .catch(() => undefined);
+      const role = row.role_code || 'EMPLOYEE';
+      const token = signToken(
+        { id: row.id, employeeId: row.employee_id, role, email: row.email, name: row.full_name, tv },
+        { expiresInDays: await getTokenLifetimeDays() }
+      );
+      logAuthLoginSuccess({ userId: row.id, role });
       perf.finish(res);
-      return sendJson(res, 401, { success: false, message: 'Invalid credentials' });
-    }
-    // A9 (DZ-4): per-account lockout, using the migration-022 columns
-    // and the live policy (default ON, 10 failures → 30 min). Checked
-    // BEFORE the password, so a locked account cannot be brute-forced
-    // further and a correct password does not shorten the lock. The
-    // answer is 423 — not 401 — so the legitimate owner learns the
-    // account is locked and when it opens; the per-IP limiter (A8)
-    // stays as the other layer. When lockout is disabled this whole
-    // check is skipped and the columns are left untouched.
-    const lockout = await getLockoutConfig();
-    if (lockout.enabled) {
-      const state = checkAccountLockout(user);
-      if (state.locked) {
-        logAuthLoginFailed({ reason: 'account_locked' });
+      const sessionRow = await withMembershipDepartments(pool, row);
+      return sendJson(res, 200, { token, user: mapUserRow(sessionRow, sessionRow.manager_employee_id) });
+    };
+
+    // Flagged local path: ADMIN master, legacy/local accounts, and
+    // the RPC-unavailable fallback. DZ-4 lockout (10 -> 30) applies
+    // here; unified users inherit the shared LH 5 -> 15 lockout.
+    const localLogin = async (): Promise<any> => {
+      if (!user) {
+        logAuthLoginFailed({ reason: 'invalid_credentials' });
         perf.finish(res);
-        return sendJson(res, 423, {
-          success: false,
-          error: 'account_locked',
-          message: 'This account is temporarily locked after too many failed sign-in attempts. Please try again later.',
-          lockedUntil: state.lockedUntil,
-        });
+        return sendJson(res, 401, { success: false, message: 'Invalid credentials' });
       }
-    }
-    const valid = user.password && String(user.password).startsWith('$2')
-      ? await bcrypt.compare(password, user.password)
-      : user.password === password;
-    perf.span('auth.bcryptVerify');
-    if (!valid) {
-      logAuthLoginFailed({ reason: 'invalid_credentials' });
-      // The failure is counted (one atomic UPDATE); the attempt that
-      // reaches the threshold locks the account and answers 423 at
-      // once instead of a misleading 401.
-      let lockedNow: string | null = null;
+      const lockout = await getLockoutConfig();
       if (lockout.enabled) {
-        const recorded = await recordFailedLoginAttempt(user.id, lockout);
-        lockedNow = recorded?.justLocked ? recorded.lockedUntil : null;
+        const state = checkAccountLockout(user);
+        if (state.locked) {
+          logAuthLoginFailed({ reason: 'account_locked' });
+          perf.finish(res);
+          return sendJson(res, 423, {
+            success: false,
+            error: 'account_locked',
+            message: 'This account is temporarily locked after too many failed sign-in attempts. Please try again later.',
+            lockedUntil: state.lockedUntil,
+          });
+        }
       }
-      perf.finish(res);
-      if (lockedNow) {
-        return sendJson(res, 423, {
-          success: false,
-          error: 'account_locked',
-          message: 'This account is temporarily locked after too many failed sign-in attempts. Please try again later.',
-          lockedUntil: lockedNow,
-        });
+      const valid = user.password && String(user.password).startsWith('$2')
+        ? await bcrypt.compare(password, user.password)
+        : user.password === password;
+      perf.span('auth.bcryptVerify');
+      if (!valid) {
+        logAuthLoginFailed({ reason: 'invalid_credentials' });
+        let lockedNow: string | null = null;
+        if (lockout.enabled) {
+          const recorded = await recordFailedLoginAttempt(user.id, lockout);
+          lockedNow = recorded?.justLocked ? recorded.lockedUntil : null;
+        }
+        perf.finish(res);
+        if (lockedNow) {
+          return sendJson(res, 423, {
+            success: false,
+            error: 'account_locked',
+            message: 'This account is temporarily locked after too many failed sign-in attempts. Please try again later.',
+            lockedUntil: lockedNow,
+          });
+        }
+        return sendJson(res, 401, { success: false, message: 'Invalid credentials' });
       }
-      return sendJson(res, 401, { success: false, message: 'Invalid credentials' });
+      return finishLogin(user, Number(user.token_version) || 0);
+    };
+
+    // ADMIN master stays on the flagged local credential until it
+    // is provisioned into the shared store (break-glass).
+    if (user && isAdminRoleCode(user.role_code)) {
+      return localLogin();
     }
-    // A successful login clears the counter (and any expired lock) —
-    // best-effort, like the last_login bookkeeping below.
-    void clearFailedLoginAttempts(user.id);
-    // last_login is bookkeeping: its semantics are preserved (the update is
-    // still issued for every successful login) but it no longer delays the
-    // authenticated response — authentication is already confirmed.
-    void pool.query('UPDATE users SET last_login = NOW() WHERE id = $1', [user.id])
-      .catch(() => undefined);
-    const role = user.role_code || 'EMPLOYEE';
-    // A5 (DZ-4): newly issued tokens carry the policy lifetime.
-    const token = signToken({ id: user.id, employeeId: user.employee_id, role, email: user.email, name: user.full_name }, { expiresInDays: await getTokenLifetimeDays() });
-    logAuthLoginSuccess({ userId: user.id, role });
-    perf.finish(res);
-    // The session profile carries the caller's own memberships: the client
-    // mirrors the server's FullTeam scope from this payload.
-    const sessionRow = await withMembershipDepartments(pool, user);
-    return sendJson(res, 200, { token, user: mapUserRow(sessionRow, sessionRow.manager_employee_id) });
+
+    if (isHubCredentialConfigured()) {
+      const verified = await hubCredentialVerify(loginId, password);
+      perf.span('auth.hubVerify');
+      if (verified.available) {
+        const body = verified.body;
+        if (body.ok === true && body.identity) {
+          const identity = body.identity as HubIdentity;
+          if (!user) {
+            // Created in another app: provision the LeadFlow row
+            // from the shared identity instead of refusing.
+            user = await provisionLeadFlowUserFromIdentity(
+              pool, identity, body.must_change_credential === true
+            );
+            if (!user) {
+              logAuthLoginFailed({ reason: 'invalid_credentials' });
+              perf.finish(res);
+              return sendJson(res, 401, { success: false, message: 'Invalid credentials' });
+            }
+          }
+          const tv = await syncUnifiedIdentity(
+            pool, user, identity, body.must_change_credential === true, 'unified-login'
+          );
+          user.must_change_password = body.must_change_credential === true;
+          return finishLogin(user, tv);
+        }
+        if (body.code === 'locked') {
+          logAuthLoginFailed({ reason: 'account_locked' });
+          perf.finish(res);
+          return sendJson(res, 423, {
+            success: false,
+            error: 'account_locked',
+            message: 'This account is temporarily locked after too many failed sign-in attempts. Please try again later.',
+            lockedUntil: body.locked_until || null,
+          });
+        }
+        if (body.code === 'inactive') {
+          if (user) {
+            await upsertHubAccessDefault({
+              userId: user.id,
+              employeeId: user.employee_id,
+              leadflowRoleCode: deriveHubLeadflowRole({ designation: user.designation }),
+              isActive: false,
+              source: 'unified-login',
+              targetRoleCode: user.role_code,
+            });
+          }
+          logAuthLoginFailed({ reason: 'invalid_credentials' });
+          perf.finish(res);
+          return sendJson(res, 401, { success: false, message: 'Invalid credentials' });
+        }
+        // invalid_credential: authoritative for unified users —
+        // never bypass with the local hash. Legacy/local accounts
+        // (not yet classified unified) still get their local check.
+        if (!user || user.credential_source === 'unified') {
+          logAuthLoginFailed({ reason: 'invalid_credentials' });
+          perf.finish(res);
+          return sendJson(res, 401, { success: false, message: 'Invalid credentials' });
+        }
+        console.warn('[identity] LH verify invalid for unclassified account — flagged local fallback check');
+        return localLogin();
+      }
+      // RPC unavailable (0127 not run / LH outage): flagged local
+      // fallback so nobody is locked out by an infrastructure gap.
+      console.warn(`[identity] LH credential RPC unavailable (${(verified as { reason?: string }).reason}) — flagged local fallback login`);
+      return localLogin();
+    }
+
+    return localLogin();
   } catch (error: any) {
     perf.finish(res);
     return sendJson(res, dbErrorStatus(error), { success: false, message: error?.message || 'Login failed' });
@@ -443,7 +670,8 @@ router.post('/auth/login', async (req, res) => {
  * Fail closed everywhere: unset key env -> 503; bad signature /
  * wrong issuer / kid mismatch / unknown or inactive person -> one
  * generic 401 (no enumeration). The Hub token is never logged.
- * No account is created here — the directory sync provisions.
+ * Identity unification: an unknown Hub person is auto-provisioned
+ * from the claims (role-derived Hub floor) instead of refused.
  */
 router.post('/auth/hub-exchange', async (req, res) => {
   const hubToken = clean(req.body?.hubToken || req.body?.token);
@@ -513,14 +741,77 @@ router.post('/auth/hub-exchange', async (req, res) => {
        LIMIT 1`,
       [sub]
     );
-    const user = result.rows[0];
+    let user = result.rows[0];
+    if (!user) {
+      // Identity unification: a Hub person with no LeadFlow row is
+      // auto-provisioned from the Hub claims (role-derived floor)
+      // instead of the old hub_unknown_user 401 — created in any
+      // app means access in all apps. The shared-store provision
+      // is best-effort (mobile may be unknown from claims alone).
+      const claimName = clean(claims?.name) || sub;
+      const claimRole = clean(claims?.role);
+      const identity: HubIdentity = {
+        employee_id: sub,
+        payroll_employee_id: null,
+        official_email: sub.includes('@') ? sub.toLowerCase() : null,
+        name: claimName,
+        mobile: '',
+        designation: null,
+        org_rank: null,
+        tier_rank: null,
+        supervisor_id: null,
+        is_active: true,
+        is_stub: false,
+        leadflow_role: deriveHubLeadflowRole({ hubRole: claimRole }),
+        agent_hub_role: claimRole || null,
+        has_subordinates: false,
+        roles: claimRole ? [claimRole] : [],
+        credential_updated_at: null,
+      };
+      user = await provisionLeadFlowUserFromIdentity(pool, identity, false);
+      if (user) {
+        await provisionIdentityBestEffort(
+          {
+            employee_id: sub.includes('@') ? undefined : sub,
+            full_name: claimName,
+            mobile: clean(claims?.mobile || claims?.phone),
+            official_email: identity.official_email || undefined,
+            leadflow_role: identity.leadflow_role || undefined,
+            agent_hub_role: claimRole || undefined,
+          },
+          'hub-exchange'
+        );
+        await syncHubAccessFromIdentity(user.id, user.employee_id, identity, 'hub-exchange', user.role_code);
+      }
+    }
     if (!user || user.is_active === false || String(user.account_status || '').toUpperCase() === 'INACTIVE') {
       logAuthLoginFailed({ reason: 'hub_unknown_user' });
       return sendJson(res, 401, { success: false, message: 'Invalid credentials' });
     }
+    if (await isHubDeactivated(user.id)) {
+      logAuthLoginFailed({ reason: 'hub_deactivated' });
+      return sendJson(res, 401, { success: false, message: 'Invalid credentials' });
+    }
+    // Refresh the Hub floor from the claim role on every entry so
+    // a Hub-side role change converges without a separate sync.
+    const claimRole = clean(claims?.role);
+    if (claimRole) {
+      await upsertHubAccessDefault({
+        userId: user.id,
+        employeeId: user.employee_id,
+        hubRole: claimRole,
+        leadflowRoleCode: deriveHubLeadflowRole({
+          hubRole: claimRole,
+          designation: user.designation,
+        }),
+        isActive: true,
+        source: 'hub-exchange',
+        targetRoleCode: user.role_code,
+      });
+    }
     const role = user.role_code || 'EMPLOYEE';
     const token = signToken(
-      { id: user.id, employeeId: user.employee_id, role, email: user.email, name: user.full_name, entry: 'hub', theme },
+      { id: user.id, employeeId: user.employee_id, role, email: user.email, name: user.full_name, entry: 'hub', theme, tv: Number(user.token_version) || 0 },
       { expiresInDays: await getTokenLifetimeDays() }
     );
     logAuthLoginSuccess({ userId: user.id, role });
@@ -850,6 +1141,166 @@ router.delete('/auth/profile-photo', requireAuth, async (req, res) => {
   return sendJson(res, 200, { success: true, data: { avatarUrl: '' } });
 });
 
+
+/* ------------------------------------------------------------------ */
+/* Credential change delegation (identity unification)                 */
+/* ------------------------------------------------------------------ */
+
+const HUB_CHANGE_ERRORS: Record<string, { status: number; message: string }> = {
+  invalid_credential: { status: 401, message: 'Current password is incorrect' },
+  locked: { status: 423, message: 'This account is temporarily locked after too many failed attempts. Please try again later.' },
+  inactive: { status: 401, message: 'Invalid credentials' },
+  same_password: { status: 400, message: 'New password must be different from the current one.' },
+  invalid_format: { status: 400, message: 'Your PIN must be exactly 6 digits.' },
+  weak_password: { status: 400, message: 'Password must be at least 8 characters with at least one letter and one digit.' },
+  no_email: { status: 400, message: 'No official email is on file for this account. Please contact an administrator.' },
+  email_taken: { status: 409, message: 'That official email is already in use by another account.' },
+};
+
+/**
+ * Delegate a credential change to the LH store (write LH first —
+ * one password everywhere). Returns a handled response payload,
+ * or null when the RPC layer is unavailable and the caller must
+ * apply the flagged local fallback. On success the local hash is
+ * refreshed as the fallback cache, flags clear, and token_version
+ * bumps so every older LeadFlow session is revoked.
+ */
+async function delegateCredentialChange(
+  pool: { query: Function },
+  user: any,
+  current: string,
+  newCredential: string
+): Promise<{ status: number; body: Record<string, any> } | null> {
+  if (!isHubCredentialConfigured() || isAdminRoleCode(user?.role_code)) return null;
+  const result = await hubCredentialChange(hubIdentifierForUser(user, ''), current, newCredential);
+  if (!result.available) {
+    console.warn(`[identity] LH credential change unavailable (${(result as { reason?: string }).reason}) — flagged local fallback change`);
+    return null;
+  }
+  const body = result.body;
+  if (body.ok !== true) {
+    const mapped = HUB_CHANGE_ERRORS[String(body.code || '')]
+      || { status: 400, message: 'Password change failed. Please try again.' };
+    return { status: mapped.status, body: { success: false, message: mapped.message, code: body.code, lockedUntil: body.locked_until || undefined } };
+  }
+  const hashed = await bcrypt.hash(newCredential, 10);
+  await pool.query(
+    `UPDATE users SET password = $1, must_change_password = FALSE, updated_at = NOW() WHERE id = $2`,
+    [hashed, user.id]
+  ).catch(() => undefined);
+  const newTv = await bumpTokenVersion(user.id, {
+    credentialSource: 'unified',
+    credentialUpdatedAt: body.credential_updated_at || body.identity?.credential_updated_at || null,
+    clearMustChange: true,
+  });
+  void clearFailedLoginAttempts(user.id);
+  try { await revokeDangerZoneUnlocks(user.id); } catch { /* best-effort re-lock */ }
+  if (body.identity) {
+    await syncHubAccessFromIdentity(user.id, user.employee_id, body.identity, 'credential-change', user.role_code);
+  }
+  // Fresh token for THIS session; every older session is revoked
+  // by the version bump above.
+  const token = signToken(
+    { id: user.id, employeeId: user.employee_id, role: user.role_code || 'EMPLOYEE', email: user.email, name: user.full_name, tv: newTv ?? (Number(user.token_version) || 0) },
+    { expiresInDays: await getTokenLifetimeDays() }
+  );
+  return { status: 200, body: { success: true, message: 'Password updated successfully', token } };
+}
+
+/** PIN track sets a 6-digit PIN; password track follows policy. */
+function credentialLengthOk(newCredential: string, minLength: number): boolean {
+  return /^\d{6}$/.test(newCredential) || newCredential.length >= minLength;
+}
+
+/**
+ * POST /auth/forgot-password — identifier + DOB + new credential,
+ * delegated to the LH forgot RPC (DOB checked LH-side only;
+ * LeadFlow stores no DOB). Generic failure for unknown/wrong-DOB
+ * (no enumeration); format refusals are named only after the DOB
+ * match is proven LH-side. Success revokes LeadFlow sessions
+ * (token_version bump) exactly like a change.
+ */
+router.post('/auth/forgot-password', async (req, res) => {
+  const identifier = clean(req.body?.identifier || req.body?.employeeId || req.body?.email);
+  const dobRaw = clean(req.body?.dob || req.body?.dateOfBirth);
+  const newCredential = String(req.body?.newPassword || req.body?.newCredential || '');
+  // Dates enter dd/mm/yyyy (Mahadi date rule); ISO also accepted.
+  let dobIso = '';
+  const dmy = dobRaw.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+  const iso = dobRaw.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (dmy) dobIso = `${dmy[3]}-${dmy[2]}-${dmy[1]}`;
+  else if (iso) dobIso = dobRaw;
+  const dobDate = dobIso ? new Date(`${dobIso}T00:00:00Z`) : null;
+  if (!identifier || !dobDate || Number.isNaN(dobDate.getTime()) || dobDate.toISOString().slice(0, 10) !== dobIso || !newCredential) {
+    return sendJson(res, 400, { success: false, message: 'Employee ID or email, date of birth (dd/mm/yyyy) and a new password or PIN are required.' });
+  }
+  if (!useDb()) {
+    if (!demoModeAllowed()) return sendJson(res, 503, { success: false, message: 'Database is not configured.' });
+    return sendJson(res, 503, { success: false, message: 'Forgot password is not available in demo mode. Please contact an administrator.' });
+  }
+  if (!isHubCredentialConfigured()) {
+    return sendJson(res, 503, { success: false, message: 'Forgot password is not configured yet. Please contact an administrator.' });
+  }
+  try {
+    const result = await hubCredentialForgot(normalizeHubIdentifier(identifier), dobIso, newCredential);
+    if (!result.available) {
+      return sendJson(res, 503, { success: false, message: 'Forgot password is temporarily unavailable. Please try again later.' });
+    }
+    const body = result.body;
+    if (body.ok !== true) {
+      if (body.code === 'locked') {
+        return sendJson(res, 423, {
+          success: false,
+          error: 'account_locked',
+          message: 'Too many failed attempts. Please try again later.',
+          lockedUntil: body.locked_until || null,
+        });
+      }
+      const named = HUB_CHANGE_ERRORS[String(body.code || '')];
+      if (named && body.code !== 'invalid_credential' && body.code !== 'inactive') {
+        return sendJson(res, named.status, { success: false, message: named.message, code: body.code });
+      }
+      // reset_failed / anything else: one generic answer.
+      return sendJson(res, 400, {
+        success: false,
+        message: 'We could not reset the password. Please check your ID or email and date of birth, then try again.',
+      });
+    }
+    // Success: revoke LeadFlow sessions + refresh the local
+    // fallback hash; provision the row if this person only
+    // existed in the shared store until now.
+    const pool = getPool();
+    const identity = body.identity as HubIdentity | undefined;
+    let user: any = null;
+    if (identity) {
+      const withIdentity = await hasIdentityColumns(pool);
+      const found = await pool.query(
+        `${USER_SELECT} WHERE ${loginIdentifierWhere(withIdentity)} LIMIT 1`,
+        [identity.employee_id || identifier]
+      );
+      user = found.rows[0] || await provisionLeadFlowUserFromIdentity(pool, identity, false);
+    }
+    if (user) {
+      const hashed = await bcrypt.hash(newCredential, 10);
+      await pool.query(
+        `UPDATE users SET password = $1, must_change_password = FALSE, updated_at = NOW() WHERE id = $2`,
+        [hashed, user.id]
+      ).catch(() => undefined);
+      await bumpTokenVersion(user.id, {
+        credentialSource: 'unified',
+        credentialUpdatedAt: body.credential_updated_at || identity?.credential_updated_at || null,
+        clearMustChange: true,
+      });
+      void clearFailedLoginAttempts(user.id);
+      try { await revokeDangerZoneUnlocks(user.id); } catch { /* best-effort re-lock */ }
+      if (identity) await syncHubAccessFromIdentity(user.id, user.employee_id, identity, 'forgot-password', user.role_code);
+    }
+    return sendJson(res, 200, { success: true, message: 'Password reset successfully. Please sign in with your new password.' });
+  } catch (error: any) {
+    return sendJson(res, dbErrorStatus(error), { success: false, message: 'Forgot password failed. Please try again.' });
+  }
+});
+
 router.post('/auth/change-password', requireAuth, async (req, res) => {
   const { userId, currentPassword, newPassword } = req.body || {};
   if (!userId || !currentPassword || !newPassword) {
@@ -858,8 +1309,8 @@ router.post('/auth/change-password', requireAuth, async (req, res) => {
   // A1 (DZ-4): the Danger Zone security policy's minimum (default 8,
   // code floor 5) — one value for every password set.
   const minLength = await getPasswordMinLength();
-  if (String(newPassword).length < minLength) {
-    return sendJson(res, 400, { success: false, message: `New password must be at least ${minLength} characters` });
+  if (!credentialLengthOk(String(newPassword), minLength)) {
+    return sendJson(res, 400, { success: false, message: `New password must be at least ${minLength} characters (or a 6-digit PIN)` });
   }
   // Self-service only: one authenticated user must not rotate another
   // user's password. Admins use POST /users/:id/reset-password.
@@ -888,11 +1339,20 @@ router.post('/auth/change-password', requireAuth, async (req, res) => {
 
   try {
     const pool = getPool();
-    const result = await pool.query('SELECT * FROM users WHERE id::text = $1 OR employee_id = $1 LIMIT 1', [String(userId)]);
+    const result = await pool.query(
+      `SELECT u.*, r.role_code FROM users u LEFT JOIN roles r ON r.id = u.role_id
+        WHERE u.id::text = $1 OR u.employee_id = $1 LIMIT 1`,
+      [String(userId)]
+    );
     const user = result.rows[0];
     if (!user) {
       return sendJson(res, 404, { success: false, message: 'User not found' });
     }
+    // Identity unification: write through to the LH store first
+    // (one password everywhere). Null = RPC unavailable / ADMIN
+    // break-glass -> flagged local path below.
+    const delegated = await delegateCredentialChange(pool, user, String(currentPassword), String(newPassword));
+    if (delegated) return sendJson(res, delegated.status, delegated.body);
     const ok = user.password && String(user.password).startsWith('$2')
       ? await bcrypt.compare(currentPassword, user.password)
       : user.password === currentPassword;
@@ -904,6 +1364,7 @@ router.post('/auth/change-password', requireAuth, async (req, res) => {
       `UPDATE users SET password = $1, must_change_password = FALSE, updated_at = NOW() WHERE id = $2`,
       [hashed, user.id]
     );
+    const newTv = await bumpTokenVersion(user.id, { clearMustChange: true });
     // A successful change proves the password, so any lockout counter
     // on the account is cleared with it (best-effort).
     void clearFailedLoginAttempts(user.id);
@@ -911,7 +1372,11 @@ router.post('/auth/change-password', requireAuth, async (req, res) => {
     // Danger Zone unlock the user holds. Best-effort — it must never
     // fail the password change it rides along with.
     try { await revokeDangerZoneUnlocks(user.id); } catch { /* best-effort re-lock */ }
-    return sendJson(res, 200, { success: true, message: 'Password updated successfully' });
+    const token = signToken(
+      { id: user.id, employeeId: user.employee_id, role: user.role_code || 'EMPLOYEE', email: user.email, name: user.full_name, tv: newTv ?? (Number(user.token_version) || 0) },
+      { expiresInDays: await getTokenLifetimeDays() }
+    );
+    return sendJson(res, 200, { success: true, message: 'Password updated successfully', token });
   } catch (error: any) {
     return sendJson(res, dbErrorStatus(error), { success: false, message: error?.message || 'Password update failed' });
   }
@@ -944,12 +1409,12 @@ router.post('/auth/change-password', requireAuth, async (req, res) => {
  */
 router.post('/auth/change-required-password', requireAuth, async (req: any, res) => {
   const newPassword = String(req.body?.newPassword ?? req.body?.password ?? '');
-  // A1 (DZ-4): the forced change follows the same policy minimum as
-  // every other password set (default 8, code floor 5) — the old
-  // hardcoded 6 is gone, so one value governs all four flows.
+  // Identity unification: the forced change delegates to the LH
+  // store, which verifies the CURRENT (temporary) credential.
+  const currentPassword = String(req.body?.currentPassword ?? '');
   const minLength = await getPasswordMinLength();
-  if (newPassword.length < minLength) {
-    return sendJson(res, 400, { success: false, message: `Password must be at least ${minLength} characters` });
+  if (!credentialLengthOk(newPassword, minLength)) {
+    return sendJson(res, 400, { success: false, message: `Password must be at least ${minLength} characters (or a 6-digit PIN)` });
   }
 
   // The caller's identity comes from the verified bearer token, never from
@@ -986,8 +1451,8 @@ router.post('/auth/change-required-password', requireAuth, async (req: any, res)
   try {
     const pool = getPool();
     const result = await pool.query(
-      `SELECT * FROM users
-       WHERE id::text = $1 OR UPPER(employee_id) = UPPER($2) OR UPPER(email) = UPPER($3)
+      `SELECT u.*, r.role_code FROM users u LEFT JOIN roles r ON r.id = u.role_id
+       WHERE u.id::text = $1 OR UPPER(u.employee_id) = UPPER($2) OR UPPER(u.email) = UPPER($3)
        LIMIT 1`,
       [claimId || claimEmployeeId || claimEmail, claimEmployeeId || claimId, claimEmail || claimId]
     );
@@ -999,11 +1464,31 @@ router.post('/auth/change-required-password', requireAuth, async (req: any, res)
       return sendJson(res, 409, { success: false, message: 'No forced password change is required.' });
     }
 
-    const hashed = await bcrypt.hash(newPassword, 10);
-    await pool.query(
-      `UPDATE users SET password = $1, must_change_password = FALSE, updated_at = NOW() WHERE id = $2`,
-      [hashed, user.id]
-    );
+    // Unified accounts change in the LH store (current = the temp
+    // credential they just signed in with). A unified user without
+    // a current credential cannot be delegated — ask for it.
+    let delegatedToken: string | null = null;
+    if (currentPassword) {
+      const delegated = await delegateCredentialChange(pool, user, currentPassword, newPassword);
+      if (delegated && delegated.status !== 200) {
+        return sendJson(res, delegated.status, delegated.body);
+      }
+      delegatedToken = delegated?.body?.token || null;
+    } else if (user.credential_source === 'unified' && isHubCredentialConfigured()) {
+      return sendJson(res, 400, {
+        success: false,
+        message: 'Enter your current (temporary) password to set a new one.',
+        code: 'current_password_required',
+      });
+    }
+    if (!delegatedToken) {
+      const hashed = await bcrypt.hash(newPassword, 10);
+      await pool.query(
+        `UPDATE users SET password = $1, must_change_password = FALSE, updated_at = NOW() WHERE id = $2`,
+        [hashed, user.id]
+      );
+      await bumpTokenVersion(user.id, { clearMustChange: true });
+    }
 
     // A successful forced change clears any lockout counter with it (best-effort).
     void clearFailedLoginAttempts(user.id);
@@ -1025,7 +1510,11 @@ router.post('/auth/change-required-password', requireAuth, async (req: any, res)
 
     const fresh = await pool.query(`${USER_SELECT} WHERE u.id = $1`, [user.id]);
     const row = fresh.rows[0] || user;
-    return sendJson(res, 200, { success: true, data: mapUserRow(row, row.manager_employee_id) });
+    const token = delegatedToken || signToken(
+      { id: row.id, employeeId: row.employee_id, role: row.role_code || 'EMPLOYEE', email: row.email, name: row.full_name, tv: Number(row.token_version) || 0 },
+      { expiresInDays: await getTokenLifetimeDays() }
+    );
+    return sendJson(res, 200, { success: true, data: { ...mapUserRow(row, row.manager_employee_id), token } });
   } catch (error: any) {
     return sendJson(res, dbErrorStatus(error), { success: false, message: error?.message || 'Password change failed' });
   }

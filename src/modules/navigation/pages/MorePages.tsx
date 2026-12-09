@@ -305,7 +305,7 @@ export function HelpPage() {
           <h2 className="text-sm font-semibold text-stone-800">Your password</h2>
           <p className="mt-1 text-sm leading-6 text-stone-600">
             Change your password from <Link to="/settings" className="font-semibold text-[#756c1b]">Profile &amp; Settings</Link>.
-            If you forget your password, ask your workspace administrator to reset it — there is no self-service reset.
+            If you forget your password, use Forgot password on the sign-in screen — your ID or email plus date of birth resets it for every Shanta Life app.
           </p>
         </section>
         <section className="px-4 py-5 sm:px-5" style={{ borderTop: '1px solid #f0f0eb' }}>
