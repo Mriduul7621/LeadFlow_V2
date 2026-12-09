@@ -7,6 +7,7 @@ import { useCallerTeam } from '../hooks/useCallerTeam';
 import { getSelfPerson, summarizeTeamTotals, type TeamOverviewPerson } from '../services/teamOverviewService';
 import { useAgentHomeLeads } from '../../workspace/hooks/useAgentHomeLeads';
 import { usePermissions } from '../../shared/hooks/usePermissions';
+import { resolveEmbeddedHubMode } from '../../auth/services/hubEntry';
 import { useEnterpriseDisplayRole } from '../../../layouts/enterpriseDisplayRole';
 import { leadService, type FollowUpQueueItem } from '../../leads/services/leadService';
 import { getLeadStatusColorClasses } from '../../workflow/utils/leadStatusMeta';
@@ -397,7 +398,7 @@ export default function TeamOverview() {
             <Link to="/team/organogram" className="ep-btn">
               <Network className="w-3.5 h-3.5" /> Organogram
             </Link>
-            {canAddUser && (
+            {canAddUser && !resolveEmbeddedHubMode() && (
               <Link to="/users/team" className="ep-btn ep-btn-primary">
                 <UserPlus className="w-3.5 h-3.5" /> Invite member
               </Link>

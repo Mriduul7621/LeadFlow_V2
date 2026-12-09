@@ -32,7 +32,9 @@ describe('Redesign Batch 5 — A3 Team Overview (Admin)', () => {
     const h = teamHome();
     assert.ok(h.includes('＋ Add user'), 'Add user button exists');
     assert.ok(
-      h.includes("scope === 'admin' ? (\n        <div className=\"ep-board-actions\">"),
+      // Embedded Hub mode hides it (Hub owns User Management,
+      // Mahadi 2026-12-10); standalone slot unchanged.
+      h.includes("scope === 'admin' && !resolveEmbeddedHubMode() ? (\n        <div className=\"ep-board-actions\">"),
       'Admin Add user renders in the board-actions slot at the bottom'
     );
     assert.ok(!h.includes('ep-btn ep-btn-primary" to="/users"'), 'no header Add user link');

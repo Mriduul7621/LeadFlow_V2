@@ -116,3 +116,47 @@ export function isHubEmbeddedSession(storage: SessionStorageLike | null = defaul
     return false;
   }
 }
+
+/**
+ * Embedded Hub-controlled pages (Mahadi, 2026-12-10): in embedded
+ * mode the Hub owns profile / settings / user management. Those
+ * destinations leave the nav AND direct URL access redirects home
+ * — never a blank or "controlled by Hub" placeholder page. A
+ * sign-in failure inside the embedded flow likewise never strands
+ * the user on a LeadFlow fail/login screen: it routes back to
+ * Agent Hub home with at most a brief notice. "Back to Agent Hub"
+ * always lands directly on Hub home, no intermediate page.
+ *
+ * Embedded mode is the session-scoped marker above (set on Hub
+ * hand-off arrival and on hub-entry login), NOT the token claim
+ * alone: a later direct standalone open shows everything normally
+ * even with a persisted hub-entry token restored, while an
+ * in-embed password change (reissued token, no entry claim) stays
+ * embedded because the marker survives.
+ */
+export const AGENT_HUB_HOME_URL = 'https://agenthub-sli.vercel.app/';
+
+export function resolveEmbeddedHubMode(
+  storage: SessionStorageLike | null = defaultSessionStorage(),
+): boolean {
+  return isHubEmbeddedSession(storage);
+}
+
+/** Nav items visible in the current mode (Hub-owned hidden embedded). */
+export function visibleNavItems<T extends { path: string }>(items: T[], embedded: boolean): T[] {
+  return embedded ? items.filter(item => !isHubOwnedPath(item.path)) : items;
+}
+
+/** Direct URL to a Hub-owned page in embedded mode → LeadFlow home. */
+export function hubOwnedRouteRedirect(pathname: string, embedded: boolean): '/' | null {
+  return embedded && isHubOwnedPath(pathname) ? '/' : null;
+}
+
+/**
+ * Embedded auth failure (hub-exchange rejected, invalid/expired
+ * session, sign-out inside the embed) → Agent Hub home directly.
+ * Standalone keeps the normal LeadFlow login (null).
+ */
+export function embeddedAuthFailureTarget(embedded: boolean): string | null {
+  return embedded ? AGENT_HUB_HOME_URL : null;
+}
