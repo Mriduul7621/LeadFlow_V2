@@ -84,16 +84,21 @@ import {
 import type { FcmPublishInput } from '../../services/FcmService.js';
 import { getLeadBulkImportMaxRows } from '../../services/OperationsSettingsService.js';
 import {
-  lookupPolicy,
   isTermPolicy,
   PolicyLookupError,
 } from '../../services/PolicyLookupService.js';
 import {
   CORPORATE_SOURCE,
-  listCorporateClients,
   matchCorporateCode,
-  searchCorporateClients,
 } from '../../services/CorporateClientsService.js';
+// Sheet → DB sync (071): reads serve from the synced Postgres
+// mirror after an automated Drive-modifiedTime check, falling
+// back to the live sheet read until a sync has succeeded.
+import {
+  listCorporateClientsSynced as listCorporateClients,
+  lookupPolicySynced as lookupPolicy,
+  searchCorporateClientsSynced as searchCorporateClients,
+} from '../../services/SheetSyncService.js';
 import {
   computeCorporateSummary,
   parseCorporatePeriod,

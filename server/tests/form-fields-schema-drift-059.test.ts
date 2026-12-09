@@ -386,6 +386,6 @@ describe('059 — form_fields schema drift repair', () => {
   it('059 is registered (070 is now the migration tail)', () => {
     assert.ok(MIGRATION_IDS.includes('059_form_fields_timestamps'));
     assert.ok(MIGRATION_IDS.includes('058_user_designation_backfill'));
-    assert.equal(MIGRATION_IDS[MIGRATION_IDS.length - 1], '070_rls_advisory');
+    assert.equal(MIGRATION_IDS[MIGRATION_IDS.length - 1], '071_sheet_sync_tables');
   });
 });

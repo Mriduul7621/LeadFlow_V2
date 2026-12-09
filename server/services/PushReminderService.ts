@@ -57,6 +57,7 @@ import {
 } from './OverdueEscalationService.js';
 import { getNotificationSettings } from './NotificationSettingsService.js';
 import { publishToUserTopic } from './FcmService.js';
+import { ensureSheetSynced } from './SheetSyncService.js';
 
 /* ====================================================================
    Configuration (VAPID + cron secret)
@@ -645,6 +646,18 @@ export interface DailyPushRunSummary {
     deduped: number;
     skippedNoLeader: number;
   };
+  /**
+   * Sheet → DB sync backstop (Mahadi, 2026-12-09): the daily
+   * forced sync of the policy/corporate sheet mirror riding this
+   * morning run — no new cron entry. Read paths already sync on
+   * change (Drive modifiedTime); this guarantees at least one
+   * pull a day even if nobody opens a lookup page.
+   */
+  sheetSync: {
+    status: string;
+    policyRowCount: number;
+    corporateRowCount: number;
+  };
 }
 
 /**
@@ -659,6 +672,7 @@ export async function runDailyPushReminders(now: Date = new Date()): Promise<Dai
     fcmSent: 0, fcmFailed: 0,
     sla: { enabled: false, breached: 0, alerted: 0, escalated: 0, deduped: 0 },
     overdueEscalation: { scanned: 0, escalated: 0, deduped: 0, skippedNoLeader: 0 },
+    sheetSync: { status: 'not-run', policyRowCount: 0, corporateRowCount: 0 },
   };
 
   // First-contact SLA breach detection rides this existing morning
@@ -695,6 +709,23 @@ export async function runDailyPushReminders(now: Date = new Date()): Promise<Dai
     };
   } catch (error: any) {
     console.warn(`[push-reminders] overdue escalation failed: ${error?.message || 'unknown error'}`);
+  }
+
+  // Sheet → DB sync backstop (Mahadi, 2026-12-09) rides this
+  // same morning run — no new cron. Forced pull regardless of
+  // the read-path throttle/modifiedTime check; a sync failure
+  // never breaks the push run (last-good mirror keeps serving,
+  // error recorded in sheet_sync_state).
+  try {
+    const syncRun = await ensureSheetSynced({ force: true, now });
+    summary.sheetSync = {
+      status: syncRun.status,
+      policyRowCount: syncRun.policyRowCount ?? 0,
+      corporateRowCount: syncRun.corporateRowCount ?? 0,
+    };
+  } catch (error: any) {
+    summary.sheetSync = { status: 'error', policyRowCount: 0, corporateRowCount: 0 };
+    console.warn(`[push-reminders] sheet sync failed: ${error?.message || 'unknown error'}`);
   }
 
   // DZ-1 (Honest Settings): the "Daily Push Summary" toggle in
