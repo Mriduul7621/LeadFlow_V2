@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuthStore } from '../../auth/store/authStore';
+import { AGENT_HUB_HOME_URL, resolveEmbeddedHubMode } from '../../auth/services/hubEntry';
 import { DIAGNOSTICS_ADMIN_ROLES } from '../../auth/components/AdminRoute';
 import { usePermissions } from '../../shared/hooks/usePermissions';
 import type { SystemNotification } from '../../shared/types';
@@ -304,7 +305,11 @@ export function HelpPage() {
         <section className="px-4 py-5 sm:px-5">
           <h2 className="text-sm font-semibold text-stone-800">Your password</h2>
           <p className="mt-1 text-sm leading-6 text-stone-600">
-            Change your password from <Link to="/settings" className="font-semibold text-[#756c1b]">Profile &amp; Settings</Link>.
+            {resolveEmbeddedHubMode() ? (
+              <>Change your password from <a href={AGENT_HUB_HOME_URL} className="font-semibold text-[#756c1b]">Agent Hub</a>.</>
+            ) : (
+              <>Change your password from <Link to="/settings" className="font-semibold text-[#756c1b]">Profile &amp; Settings</Link>.</>
+            )}
             If you forget your password, use Forgot password on the sign-in screen — your ID or email plus date of birth resets it for every Shanta Life app.
           </p>
         </section>

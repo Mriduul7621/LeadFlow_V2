@@ -725,7 +725,7 @@ describe('Directory identity (migration 069 + Phase 4)', () => {
 
     const layout = read('src/layouts/AppLayout.tsx');
     assert.ok(layout.includes('readHubEntryClaims(token)'), 'shell reads entry claims off the session token');
-    assert.ok(layout.includes('!isHubOwnedPath(item.path)'), 'sidebar hides Hub-owned destinations');
+    assert.ok(layout.includes('visibleNavItems(group.items, hubEntry)'), 'sidebar hides Hub-owned destinations');
     assert.ok(layout.includes('!hubEntry && ('), 'profile chip / gear hidden in Hub mode');
 
     const login = read('src/modules/auth/pages/Login.tsx');
@@ -739,11 +739,12 @@ describe('Directory identity (migration 069 + Phase 4)', () => {
     // the token is read synchronously on first render, the exchange
     // runs once behind a "Signing you in…" screen (never the
     // credential form), and success activates the session (which
-    // navigates to '/'). Failure shows the reason inline + the form.
+    // navigates to '/'). Failure shows a brief notice and returns
+    // to Agent Hub home (Mahadi 2026-12-10) — never a stranded form.
     assert.ok(login.includes('hubSigningIn'), 'hub arrival shows the signing-in state, not the form');
     assert.ok(login.includes('Signing you in…'), 'signing-in screen copy');
     assert.ok(login.includes('hubExchangeStarted'), 'exchange fires once (no double-mount re-exchange)');
-    assert.ok(login.includes('hubError'), 'exchange failure reason shown inline on the form');
+    assert.ok(login.includes('hubError'), 'exchange failure brief notice before returning to Hub (Mahadi 2026-12-10)');
 
     const flow = read('src/modules/auth/services/authFlow.ts');
     assert.ok(flow.includes("'/api/auth/hub-exchange'"), 'exchange endpoint constant');

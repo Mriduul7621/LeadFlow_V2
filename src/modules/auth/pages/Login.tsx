@@ -15,6 +15,7 @@ import { preloadLeadStatuses, invalidateLeadStatusCache } from '../../workflow/u
 import { waitForShellStartup } from '../../shared/api/startupPriority';
 import AndroidAppDownloadLink from '../../../native/AndroidAppDownloadLink';
 import LanguagePill from '../../../design/LanguagePill';
+import { AGENT_HUB_HOME_URL } from '../services/hubEntry';
 
 const loginSchema = z.object({
   username: z.string().min(3, 'Employee ID or FA Code is required'),
@@ -137,18 +138,29 @@ export default function Login() {
             return;
           }
           console.error('Hub sign-in failed:', err);
+          // Embedded flow (Mahadi 2026-12-10): never strand the
+          // user on a LeadFlow sign-in fail screen — brief notice,
+          // then straight back to Agent Hub home (button below for
+          // an immediate return). Standalone login is untouched.
           const message =
             err instanceof ApiError
-              ? `Hub sign-in failed. ${err.message} Please sign in with your LeadFlow credentials.`
-              : 'Hub sign-in failed. Please sign in with your LeadFlow credentials.';
+              ? `Hub sign-in failed. ${err.message}`
+              : 'Hub sign-in failed.';
           setHubError(message);
           setHubSigningIn(false);
-          toast.error(message);
         });
     };
     attempt(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  React.useEffect(() => {
+    if (!hubError) return;
+    const timer = window.setTimeout(() => {
+      window.location.assign(AGENT_HUB_HOME_URL);
+    }, 2500);
+    return () => window.clearTimeout(timer);
+  }, [hubError]);
 
   React.useEffect(() => {
     const timer = window.setTimeout(() => setShowSplash(false), 1700);
@@ -242,6 +254,22 @@ export default function Login() {
               <span>Developed by Training &amp; Development Department</span>
             </div>
           </section>
+        ) : hubError ? (
+          <section key="hub-failed" className="leadflow-splash-screen lf-fade-in" aria-label="Hub sign-in failed">
+            <div className="leadflow-splash-brand">
+              <img src="/icon.svg" alt="" className="leadflow-splash-icon" />
+              <div className="leadflow-wordmark" aria-label="LeadFlow">LeadFlow</div>
+              <p className="leadflow-tagline" role="alert">{hubError}</p>
+              <p className="leadflow-tagline">Returning to Agent Hub…</p>
+              <a href={AGENT_HUB_HOME_URL} className="leadflow-login-submit" style={{ textAlign: 'center', textDecoration: 'none' }}>
+                Back to Agent Hub
+              </a>
+            </div>
+            <div className="leadflow-splash-footer">
+              <img src="/shanta-life-logo.png" alt="Shanta Life" className="leadflow-splash-footer-logo" />
+              <span>Developed by Training &amp; Development Department</span>
+            </div>
+          </section>
         ) : showSplash ? (
           <section key="splash" className="leadflow-splash-screen lf-fade-in" onClick={() => setShowSplash(false)} aria-label="LeadFlow splash screen">
             {/* Role Redesign Batch 1 (2026-12-05): the boards'
@@ -276,7 +304,6 @@ export default function Login() {
                 <p>{isFirstTimeSetup ? 'Set up your Lead Management System' : 'Sign in to your Lead Management System'}</p>
               </div>
               <div className="leadflow-login-form">
-                {hubError && <p className="leadflow-field-error" role="alert">{hubError}</p>}
                 {isFirstTimeSetup ? (
                   <form onSubmit={handleSetupSubmit(onSetupSubmit)} className="leadflow-credentials-form">
                     <div className="leadflow-login-field"><label htmlFor="setup-full-name">Full Name</label><input id="setup-full-name" {...registerSetup('fullName')} type="text" placeholder="Enter your full name" autoComplete="name" />{setupErrors.fullName && <p className="leadflow-field-error">{setupErrors.fullName.message as string}</p>}</div>

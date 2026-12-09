@@ -10,10 +10,11 @@ import {
   CircleHelp,
   Info,
   Settings,
+  ArrowLeft,
 } from 'lucide-react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../modules/auth/store/authStore';
-import { applyHubEntryDom, isHubOwnedPath, readHubEntryClaims } from '../modules/auth/services/hubEntry';
+import { AGENT_HUB_HOME_URL, applyHubEntryDom, isHubOwnedPath, readHubEntryClaims, resolveEmbeddedHubMode, visibleNavItems } from '../modules/auth/services/hubEntry';
 import { unregisterPush } from '../native/pushNotifications';
 import { SystemNotification, RolePermission } from '../modules/shared/types';
 import { cn } from '../lib/utils';
@@ -88,7 +89,11 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   // hide them here and render in the Hub's theme (Addenda 1+3).
   // Standalone entry is untouched.
   const hubClaims = readHubEntryClaims(token);
-  const hubEntry = hubClaims.entry === 'hub';
+  // Embedded mode is the session-scoped marker (Mahadi
+  // 2026-12-10): a direct standalone open shows profile /
+  // settings / user management normally even with a persisted
+  // hub-entry token restored; the claim still drives the theme.
+  const [hubEntry] = useState(() => resolveEmbeddedHubMode());
   useEffect(() => {
     applyHubEntryDom(hubClaims);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -514,7 +519,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       })
         // Hub-entry mode: the Hub owns profile/settings/user
         // management — those destinations leave the nav entirely.
-        .map(group => hubEntry ? { ...group, items: group.items.filter(item => !isHubOwnedPath(item.path)) } : group)
+        .map(group => ({ ...group, items: visibleNavItems(group.items, hubEntry) }))
         .filter(group => group.items.length > 0);
   const activePath = enterpriseActivePath(sidebarGroups, location.pathname);
   const crumbLabel = enterpriseLabelForPath(sidebarGroups, location.pathname);
@@ -544,6 +549,12 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     // expired session keeps its device subscription).
     void unregisterPush();
     logout();
+    // Sign-out inside the embed returns to Agent Hub home —
+    // never a stranded LeadFlow login screen (Mahadi 2026-12-10).
+    if (hubEntry) {
+      window.location.assign(AGENT_HUB_HOME_URL);
+      return;
+    }
     navigate('/login');
   };
 
@@ -623,6 +634,11 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           </nav>
         )}
         <div className="ep-sidefoot">
+          {hubEntry && (
+            <a href={AGENT_HUB_HOME_URL} className="ep-sidefoot-link">
+              <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" /> Back to Agent Hub
+            </a>
+          )}
           <Link to="/help" className="ep-sidefoot-link">
             <CircleHelp className="h-3.5 w-3.5" aria-hidden="true" /> Help
           </Link>
@@ -876,6 +892,16 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
                     <p className="text-xs text-stone-500 mt-1 truncate">{user.email}</p>
                     <span className="inline-flex mt-2 px-2 py-0.5 bg-[#978C21]/10 text-[#978C21] rounded-full text-[11px] font-bold border border-[#978C21]/20">{user.role}</span>
                   </div>
+                  {hubEntry && (
+                    <a
+                      href={AGENT_HUB_HOME_URL}
+                      className="w-full px-5 py-3 flex items-center gap-3 text-stone-700 hover:bg-stone-50 text-sm font-semibold transition-colors text-left"
+                      role="menuitem"
+                    >
+                      <ArrowLeft className="w-4 h-4" />
+                      Back to Agent Hub
+                    </a>
+                  )}
                   <button
                     onClick={handleLogout}
                     className="w-full px-5 py-3 flex items-center gap-3 text-red-600 hover:bg-red-50 text-sm font-semibold transition-colors text-left"

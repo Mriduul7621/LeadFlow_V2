@@ -1,7 +1,12 @@
 import React from 'react';
-import { Navigate } from 'react-router-dom';
+import { Navigate, useLocation } from 'react-router-dom';
 import { useAuthStore } from '../store/authStore';
 import AppLayout from '../../../layouts/AppLayout';
+import {
+  embeddedAuthFailureTarget,
+  hubOwnedRouteRedirect,
+  resolveEmbeddedHubMode,
+} from '../services/hubEntry';
 
 /**
  * ProtectedRoute.tsx
@@ -74,6 +79,19 @@ export default function ProtectedRoute({ children }: { children: React.ReactNode
   const isInitialized = useAuthStore(state => state.isInitialized);
   const isAuthenticated = useAuthStore(state => state.isAuthenticated);
   const user = useAuthStore(state => state.user);
+  const location = useLocation();
+  // Embedded via Agent Hub (Mahadi 2026-12-10): Hub-owned pages
+  // (profile/settings/user management) redirect home on direct
+  // URL access — never a blank/"controlled by Hub" page — and an
+  // invalid/expired session returns to Agent Hub home instead of
+  // stranding the user on a LeadFlow sign-in screen.
+  const [embeddedHub] = React.useState(() => resolveEmbeddedHubMode());
+  const hubReturnTarget = embeddedAuthFailureTarget(embeddedHub);
+  React.useEffect(() => {
+    if (hubReturnTarget && isInitialized && !isAuthenticated) {
+      window.location.assign(hubReturnTarget);
+    }
+  }, [hubReturnTarget, isInitialized, isAuthenticated]);
 
   const access = resolveProtectedAccess({
     isInitialized,
@@ -95,7 +113,23 @@ export default function ProtectedRoute({ children }: { children: React.ReactNode
     );
   }
 
-  if (access === 'unauthenticated') return <Navigate to="/login" replace />;
+  if (access === 'unauthenticated') {
+    if (hubReturnTarget) {
+      return (
+        <div
+          data-testid="hub-returning"
+          className="min-h-screen bg-white flex items-center justify-center"
+          role="status"
+        >
+          <p className="text-sm font-semibold text-stone-600">Returning to Agent Hub…</p>
+        </div>
+      );
+    }
+    return <Navigate to="/login" replace />;
+  }
+
+  const hubOwnedRedirect = hubOwnedRouteRedirect(location.pathname, embeddedHub);
+  if (hubOwnedRedirect) return <Navigate to={hubOwnedRedirect} replace />;
 
   return <AppLayout>{children}</AppLayout>;
 }

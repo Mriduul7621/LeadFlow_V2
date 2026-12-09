@@ -4,6 +4,7 @@ import { X } from 'lucide-react';
 import { useEnterpriseHomeData } from '../hooks/useEnterpriseHomeData';
 import { useAgentHomeLeads } from '../hooks/useAgentHomeLeads';
 import { usePermissions } from '../../shared/hooks/usePermissions';
+import { resolveEmbeddedHubMode } from '../../auth/services/hubEntry';
 import { getSelfPerson, summarizeTeamTotals } from '../../team/services/teamOverviewService';
 import { kpiDrilldownUrl } from '../../team/utils/kpiDrilldown';
 import { EnterpriseErrorPanel } from '../components/EnterpriseErrorPanel';
@@ -477,7 +478,7 @@ export function TeamOverviewHome(props: { scope: 'teamLead' | 'manager' | 'admin
       {/* A3-2 (Batch 5): the Admin board's full-width "＋ Add
           user" button at the BOTTOM of the screen (to /users,
           where the create form lives). */}
-      {scope === 'admin' ? (
+      {scope === 'admin' && !resolveEmbeddedHubMode() ? (
         <div className="ep-board-actions">
           <Link className="ep-board-btn ep-board-btn--olive" to="/users">
             ＋ Add user
