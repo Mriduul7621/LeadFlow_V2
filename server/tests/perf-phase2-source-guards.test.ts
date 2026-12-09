@@ -118,7 +118,9 @@ describe('Performance Phase 2 — route-level code splitting', () => {
     const lazyPages = (app.match(/<LazyPage page=/g) || []).length;
     assert.ok(routeCount >= 18, `the original 18 gated page routes must all remain, saw ${routeCount}`);
     assert.equal(routeCount, protectedElements, 'every ProtectedRoute element must use the FeatureGate + LazyPage chain');
-    assert.equal(routeCount, lazyPages, 'every LazyPage render must sit behind ProtectedRoute + FeatureGate');
+    // Identity unification: /login/forgot is the one public LazyPage
+    // (like /login itself); every other LazyPage sits behind both gates.
+    assert.equal(routeCount, lazyPages - 1, 'every gated LazyPage render must sit behind ProtectedRoute + FeatureGate (forgot page is public)');
     const lazyPage = app.slice(app.indexOf('function LazyPage'));
     assert.ok(lazyPage.includes('<Suspense fallback='), 'LazyPage must use a Suspense boundary');
     assert.ok(lazyPage.includes('RouteFallback'), 'LazyPage must fall back to the compact placeholder');

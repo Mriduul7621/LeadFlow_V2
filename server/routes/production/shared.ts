@@ -25,6 +25,7 @@ import { storedTimestampIso } from '../../utils/businessTime.js';
 import { getRequestMemo } from '../../utils/requestAuthz.js';
 import { logAuthTokenRejected } from '../../observability/events.js';
 import { DEFAULT_STATUS_DICTIONARY } from '../leadImport.js';
+import { identitySchema } from '../../services/HubAccessService.js';
 
 export const IS_PRODUCTION = process.env.NODE_ENV === 'production' || !!process.env.VERCEL;
 
@@ -111,7 +112,7 @@ export function logRejectedTokenIfPresent(req: any): void {
   }
 }
 
-export function requireAuth(req: any, res: any, next: any): void {
+export async function requireAuth(req: any, res: any, next: any): Promise<void> {
   const user = getAuthUser(req);
   if (!user) {
     logRejectedTokenIfPresent(req);
@@ -119,6 +120,49 @@ export function requireAuth(req: any, res: any, next: any): void {
     return;
   }
   req.currentUser = user;
+  // Identity unification (072): JWTs carry `tv` (users.token_version
+  // at mint time). A credential change/forgot/reset in ANY app bumps
+  // the version, so older LeadFlow sessions die here instead of
+  // surviving until JWT expiry. Hub deactivation (floor row
+  // is_active=false) also ends the session. Probe-gated: a database
+  // without 072 keeps the pre-072 signature-only behaviour, and a
+  // missing user row still passes to the route gates (they decide),
+  // so only a positive mismatch/inactive/deactivated answer rejects.
+  // Legacy tokens without `tv` read as version 0.
+  if (useDb() && user.id) {
+    try {
+      const pool = getPool();
+      const schema = await identitySchema(pool);
+      if (schema.tokenVersion) {
+        const result = await pool.query(
+          schema.hubDefaults
+            ? `SELECT u.token_version, u.is_active, u.account_status,
+                      had.is_active AS hub_is_active
+                 FROM users u
+                 LEFT JOIN hub_access_defaults had ON had.user_id = u.id
+                WHERE u.id::text = $1 LIMIT 1`
+            : `SELECT token_version, is_active, account_status, NULL AS hub_is_active
+                 FROM users WHERE id::text = $1 LIMIT 1`,
+          [String(user.id)]
+        );
+        const row = result.rows[0];
+        if (row) {
+          const claimVersion = Number(user.tv) || 0;
+          const dbVersion = Number(row.token_version) || 0;
+          const inactive = row.is_active === false
+            || String(row.account_status || '').toUpperCase() === 'INACTIVE'
+            || row.hub_is_active === false;
+          if (claimVersion !== dbVersion || inactive) {
+            res.status(401).json({ success: false, message: 'Your session is no longer valid. Please log in again.' });
+            return;
+          }
+        }
+      }
+    } catch {
+      // A probe/lookup failure must not lock everyone out; the
+      // route-level DB gates still fail closed on their own reads.
+    }
+  }
   next();
 }
 
@@ -650,10 +694,14 @@ function callerMemo(caller: CallerDbInfo): CallerAuthzMemo {
 
 /** Check if caller has a specific permission code (admin bypass).
  *
- * Resolution semantics (unchanged from the previous sequential lookups):
+ * Resolution semantics:
  *   ADMIN/SUPERADMIN            -> allow
  *   permission definition missing -> deny (fail closed)
- *   user override row exists     -> its is_allowed wins (precedence)
+ *   Hub default floor allows     -> allow (Mahadi 2026-12-09:
+ *                                   Hub default is a FLOOR —
+ *                                   LeadFlow extra access adds on
+ *                                   top, nothing denies below it)
+ *   user override row exists     -> its is_allowed wins
  *   else role grant row exists   -> its is_allowed
  *   else                         -> deny (fail closed)
  *   DB error                     -> deny (fail closed)
@@ -683,15 +731,28 @@ export async function hasPermissionCode(caller: CallerDbInfo | null, permissionC
       // Zero rows => the permission definition does not exist.
       // Row presence is detected via the NOT NULL composite-PK column
       // (neither grant table has a surrogate id column).
+      const schema = await identitySchema(pool);
       const result = await pool.query(
-        `SELECT
-           up.permission_id IS NOT NULL  AS has_user_override,
-           up.is_allowed             AS user_override_allowed,
-           rp.permission_id IS NOT NULL  AS has_role_grant,
-           rp.is_allowed             AS role_grant_allowed
-         FROM (SELECT id FROM permissions WHERE permission_code = $3 LIMIT 1) p
-         LEFT JOIN user_permissions up ON up.permission_id = p.id AND up.user_id = $1
-         LEFT JOIN role_permissions rp ON rp.permission_id = p.id AND rp.role_id = $2`,
+        schema.hubDefaults
+          ? `SELECT
+               up.permission_id IS NOT NULL  AS has_user_override,
+               up.is_allowed             AS user_override_allowed,
+               rp.permission_id IS NOT NULL  AS has_role_grant,
+               rp.is_allowed             AS role_grant_allowed,
+               COALESCE(had.is_active AND (had.grant_codes ? $3::text), FALSE) AS hub_floor_allowed
+             FROM (SELECT id FROM permissions WHERE permission_code = $3 LIMIT 1) p
+             LEFT JOIN user_permissions up ON up.permission_id = p.id AND up.user_id = $1
+             LEFT JOIN role_permissions rp ON rp.permission_id = p.id AND rp.role_id = $2
+             LEFT JOIN hub_access_defaults had ON had.user_id = $1`
+          : `SELECT
+               up.permission_id IS NOT NULL  AS has_user_override,
+               up.is_allowed             AS user_override_allowed,
+               rp.permission_id IS NOT NULL  AS has_role_grant,
+               rp.is_allowed             AS role_grant_allowed,
+               FALSE AS hub_floor_allowed
+             FROM (SELECT id FROM permissions WHERE permission_code = $3 LIMIT 1) p
+             LEFT JOIN user_permissions up ON up.permission_id = p.id AND up.user_id = $1
+             LEFT JOIN role_permissions rp ON rp.permission_id = p.id AND rp.role_id = $2`,
         [caller.id, caller.role_id || null, permissionCode]
       );
       if (result.rows.length === 0) {
@@ -700,6 +761,12 @@ export async function hasPermissionCode(caller: CallerDbInfo | null, permissionC
         return false;
       }
       const row = result.rows[0];
+      // Hub floor first: a Hub-default allow cannot be denied by a
+      // LeadFlow override or role row (existing deny data is kept;
+      // the floor wins and the effective-access screen names it).
+      if (row.hub_floor_allowed === true) {
+        return true;
+      }
       if (row.has_user_override) {
         return row.user_override_allowed === true;
       }

@@ -9,6 +9,9 @@
  * The precedence below is NOT invented here: it is the exact rule the
  * security boundary already enforces in `hasPermissionCode()` —
  *
+ *     0. the Hub default floor allows      -> ALLOW (Mahadi 2026-12-09:
+ *        Hub default is a floor LeadFlow cannot deny below; extra
+ *        access only adds on top)
  *     1. a per-user override row exists    -> its value wins (ALLOW or DENY)
  *     2. else a role grant row exists      -> its value
  *     3. else                              -> DENY (fail closed)
@@ -28,7 +31,7 @@
  *     ("explicit deny overrides allow"), listed separately.
  */
 
-export type PermissionSource = 'user-override' | 'role-grant' | 'deny-default';
+export type PermissionSource = 'hub-default' | 'user-override' | 'role-grant' | 'deny-default';
 
 export interface EffectivePermissionRow {
   code: string;
@@ -42,6 +45,10 @@ export interface EffectivePermissionRow {
   roleAllowed: boolean | null;
   /** The layer above (null = no override row = follow the role). */
   overrideAllowed: boolean | null;
+  /** Hub default floor allows this code (cannot be denied below). */
+  hubAllowed: boolean;
+  /** A local deny that the floor overrides — kept data, floor wins. */
+  denyBelowFloor: boolean;
   /** An override that agrees with the role — it changes nothing today. */
   overrideIsNoop: boolean;
 }
@@ -50,6 +57,8 @@ export interface EffectiveAccess {
   permissions: EffectivePermissionRow[];
   /** Explicit deny that beats a role allow — "does not do what it looks like". */
   deniedOverAllow: string[];
+  /** Local denies the Hub floor overrides (floor wins, data kept). */
+  deniedBelowFloor: string[];
   /** Overrides that exist but agree with the role (no-op today, trap tomorrow). */
   noopOverrides: string[];
   warnings: string[];
@@ -60,6 +69,7 @@ export interface EffectiveAccess {
     roleGrants: number;
     overridesAllow: number;
     overridesDeny: number;
+    hubFloor: number;
   };
 }
 
@@ -72,6 +82,8 @@ export interface RawPermissionRow {
   /** Null when no override row exists. */
   user_override?: unknown;
   has_role_grant?: unknown;
+  /** Hub floor: grant_codes contains the code and row is active. */
+  hub_allowed?: unknown;
 }
 
 const hasValue = (v: unknown) => v !== null && v !== undefined;
@@ -84,6 +96,7 @@ export function resolveEffectivePermissions(rows: RawPermissionRow[] | null | un
   const permissions: EffectivePermissionRow[] = [];
   const deniedOverAllow: string[] = [];
   const noopOverrides: string[] = [];
+  const deniedBelowFloorList: string[] = [];
 
   for (const row of Array.isArray(rows) ? rows : []) {
     const code = String(row?.permission_code ?? '').trim();
@@ -98,9 +111,17 @@ export function resolveEffectivePermissions(rows: RawPermissionRow[] | null | un
     const hasRoleGrant = row.has_role_grant === undefined ? row.is_allowed === true : row.has_role_grant === true;
     const roleAllowed = hasRoleGrant ? row.is_allowed === true : null;
 
+    const hubAllowed = row.hub_allowed === true;
+    // Local decision first (override -> role -> deny), then the
+    // Hub floor: a floor allow overrides any local deny (deny data
+    // is preserved and surfaced, floor wins — Mahadi 2026-12-09).
+    const localAllowed = hasOverride ? overrideAllowed === true : roleAllowed === true;
     let allowed: boolean;
     let source: PermissionSource;
-    if (hasOverride) {
+    if (hubAllowed && !localAllowed) {
+      allowed = true;
+      source = 'hub-default';
+    } else if (hasOverride) {
       allowed = overrideAllowed === true;
       source = 'user-override';
     } else if (roleAllowed !== null) {
@@ -116,7 +137,9 @@ export function resolveEffectivePermissions(rows: RawPermissionRow[] | null | un
 
     const overrideIsNoop = hasOverride && roleAllowed !== null && overrideAllowed === roleAllowed;
     if (overrideIsNoop) noopOverrides.push(code);
-    if (hasOverride && overrideAllowed === false && roleAllowed === true) deniedOverAllow.push(code);
+    if (hasOverride && overrideAllowed === false && roleAllowed === true && !hubAllowed) deniedOverAllow.push(code);
+    const denyBelowFloor = hubAllowed && ((hasOverride && overrideAllowed === false) || (!hasOverride && roleAllowed === false));
+    if (denyBelowFloor) deniedBelowFloorList.push(code);
 
     permissions.push({
       code,
@@ -126,6 +149,8 @@ export function resolveEffectivePermissions(rows: RawPermissionRow[] | null | un
       source,
       roleAllowed,
       overrideAllowed,
+      hubAllowed,
+      denyBelowFloor,
       overrideIsNoop,
     });
   }
@@ -135,11 +160,12 @@ export function resolveEffectivePermissions(rows: RawPermissionRow[] | null | un
     allowed: permissions.filter(p => p.allowed).length,
     denied: permissions.filter(p => !p.allowed).length,
     roleGrants: permissions.filter(p => p.roleAllowed === true).length,
+    hubFloor: permissions.filter(p => p.hubAllowed).length,
     overridesAllow: permissions.filter(p => p.overrideAllowed === true).length,
     overridesDeny: permissions.filter(p => p.overrideAllowed === false).length,
   };
 
-  return { permissions, deniedOverAllow, noopOverrides, warnings: [], summary };
+  return { permissions, deniedOverAllow, deniedBelowFloor: deniedBelowFloorList, noopOverrides, warnings: [], summary };
 }
 
 /**
@@ -183,6 +209,11 @@ export function buildAccessWarnings(input: {
     warnings.push(
       `Explicit deny overrides the role grant for: ${effective.deniedOverAllow.join(', ')}. ` +
       'Deny wins over allow — the role says yes, this person is refused.'
+    );
+  }
+  if (effective.deniedBelowFloor.length > 0) {
+    warnings.push(
+      `Hub default floor allows these despite a LeadFlow deny (Hub default cannot be denied below; the deny rows are kept but the floor wins): ${effective.deniedBelowFloor.join(', ')}.`
     );
   }
   if (effective.noopOverrides.length > 0) {

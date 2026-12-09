@@ -802,8 +802,8 @@ export default function Settings({ variant = 'system' }: { variant?: SettingsVar
     }
     // DZ-4: mirrors the Danger Zone security policy's default
     // minimum (8); the server enforces the live value.
-    if (newPassword.length < 8) {
-      toast.error('New password must be at least 8 characters');
+    if (!/^\d{6}$/.test(newPassword) && newPassword.length < 8) {
+      toast.error('Use a 6-digit PIN or a password of at least 8 characters');
       return;
     }
     if (newPassword !== confirmPassword) {
@@ -823,11 +823,12 @@ export default function Settings({ variant = 'system' }: { variant?: SettingsVar
         }),
       });
 
+      const body = await res.json().catch(() => ({}));
       if (!res.ok) {
-        const body = await res.json().catch(() => ({}));
-        toast.error(body.error || 'Current password is incorrect');
+        toast.error(body.message || body.error || 'Current password is incorrect');
         return;
       }
+      if (body?.token && user) login(user, body.token, isOfflineMode);
 
       toast.success('Security password updated successfully');
       setCurrentPassword('');

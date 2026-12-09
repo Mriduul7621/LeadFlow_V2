@@ -45,6 +45,7 @@ interface Props {
 }
 
 const SOURCE_LABEL: Record<EffectiveAccessPermission['source'], string> = {
+  'hub-default': 'Hub default (floor)',
   'user-override': 'Person override',
   'role-grant': 'Role grant',
   'deny-default': 'Denied by default',

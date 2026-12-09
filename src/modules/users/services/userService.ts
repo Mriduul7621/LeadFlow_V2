@@ -256,14 +256,18 @@ export const userService = {
    * Access — and can never target another user. Returns the authoritative
    * updated profile (with `mustChangePassword: false`) for the store.
    */
-  async changeRequiredPassword(newPassword: string): Promise<User> {
-    const saved = await apiRequest<User>('/api/auth/change-required-password', {
+  async changeRequiredPassword(newPassword: string, currentPassword?: string): Promise<User> {
+    const saved = await apiRequest<User & { token?: string }>('/api/auth/change-required-password', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ newPassword }),
+      body: JSON.stringify({ newPassword, currentPassword }),
     });
-    cacheUser(saved);
-    return saved;
+    // The change revokes older sessions (token_version bump); the
+    // server returns a fresh token for this session.
+    const { token, ...user } = saved as User & { token?: string };
+    if (token) useAuthStore.getState().login(user as User, token);
+    cacheUser(user as User);
+    return user as User;
   },
 
   async resetPassword(userId: string, password: string): Promise<{ success: boolean }> {

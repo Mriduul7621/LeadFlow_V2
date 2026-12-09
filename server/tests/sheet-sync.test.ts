@@ -212,7 +212,7 @@ describe('Sheet → DB sync (071)', () => {
       assert.equal(row.relrowsecurity, true, `${row.relname} must have RLS enabled (070 rule)`);
     }
     const { MIGRATION_IDS } = await import('../database/runMigrations.js');
-    assert.equal(MIGRATION_IDS[MIGRATION_IDS.length - 1], '071_sheet_sync_tables');
+    assert.equal(MIGRATION_IDS[MIGRATION_IDS.length - 1], '072_identity_unification');
     assert.ok(
       MIGRATION_IDS.indexOf('071_sheet_sync_tables') > MIGRATION_IDS.indexOf('070_rls_advisory'),
       '071 must come after 070',

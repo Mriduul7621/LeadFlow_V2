@@ -74,6 +74,8 @@ import {
   type ImportMode,
 } from '../userBulkImport.js';
 import { getUserBulkImportMaxRows } from '../../services/OperationsSettingsService.js';
+import { provisionIdentityBestEffort } from '../../services/HubCredentialService.js';
+import { bumpTokenVersion, identitySchema } from '../../services/HubAccessService.js';
 import {
   USER_UNLOCK_AUDIT_ACTION,
   clearFailedLoginAttempts,
@@ -1652,6 +1654,22 @@ async function createUserHandler(
     const fresh = await pool.query(`${USER_SELECT} WHERE u.id = $1`, [row.id]);
     const freshRow = fresh.rows[0] || row;
     const roleCode = await roleCodeOf(freshRow.role_id);
+    // Identity unification: a person created in LeadFlow must exist
+    // in the shared store (same credential opens LH / Agent Hub).
+    // Best-effort after commit — never fails the create.
+    await provisionIdentityBestEffort(
+      {
+        employee_id: freshRow.field_code || freshRow.employee_id,
+        payroll_employee_id: freshRow.payroll_id || undefined,
+        full_name: freshRow.full_name,
+        mobile: freshRow.phone || '',
+        designation: freshRow.designation || undefined,
+        official_email: freshRow.official_email || (String(freshRow.email || '').endsWith('@leadflow.local') ? undefined : freshRow.email),
+        supervisor_id: freshRow.manager_employee_id || undefined,
+        leadflow_role: roleCode,
+      },
+      'leadflow-create'
+    );
     const created = await withMembershipDepartments(pool, freshRow);
     const mapped = mapUserRow({ ...created, role_code: roleCode, role_name: roleCode });
     return sendJson(res, 201, { success: true, data: mapped });
@@ -2278,6 +2296,30 @@ router.post('/users/:id/reset-password', requireAuth, requireAdmin, async (req, 
       'UPDATE users SET password = $1, must_change_password = TRUE, updated_at = NOW() WHERE id = $2',
       [hash, found.rows[0].id]
     );
+    // Identity unification: an admin reset is a LeadFlow-local
+    // break-glass temp (the LH contract has no admin-reset RPC;
+    // unified users should use forgot). Mark the account local so
+    // the temp signs in, revoke older sessions, and link the
+    // shared identity. The forced change then re-unifies via the
+    // change delegation when the person knows a current credential,
+    // or stays local until forgot/provision completes it.
+    await bumpTokenVersion(found.rows[0].id, { credentialSource: 'local' });
+    const targetRow = await getPool().query(
+      'SELECT employee_id, full_name, phone, designation, email FROM users WHERE id = $1 LIMIT 1',
+      [found.rows[0].id]
+    ).catch(() => ({ rows: [] as any[] }));
+    if (targetRow.rows[0]) {
+      await provisionIdentityBestEffort(
+        {
+          employee_id: targetRow.rows[0].employee_id,
+          full_name: targetRow.rows[0].full_name,
+          mobile: targetRow.rows[0].phone || '',
+          designation: targetRow.rows[0].designation || undefined,
+          official_email: String(targetRow.rows[0].email || '').endsWith('@leadflow.local') ? undefined : targetRow.rows[0].email,
+        },
+        'admin-reset'
+      );
+    }
     // A9 (DZ-4): an admin reset restores access — a locked account
     // with a fresh temporary password must be able to sign in, so
     // the lockout counter is cleared with the reset (best-effort).
@@ -2960,6 +3002,26 @@ router.post('/users/bulk/commit', requireAuth, async (req: any, res) => {
 
     await client.query('COMMIT');
 
+    // Identity unification: bulk-created people provision into the
+    // shared store (best-effort, fire-and-forget so a 1,000-row
+    // import never waits on the RPC layer; idempotent link).
+    void (async () => {
+      for (const row of succeededRows.values()) {
+        if (row.action !== 'Create') continue;
+        await provisionIdentityBestEffort(
+          {
+            employee_id: row.employeeId,
+            full_name: row.fullName,
+            mobile: row.normalized?.phone || '',
+            designation: row.normalized?.designation || undefined,
+            official_email: row.email || undefined,
+            supervisor_id: row.managerInput || undefined,
+          },
+          'bulk-import'
+        );
+      }
+    })().catch(() => undefined);
+
     // Final counters must match committed DB state
     const finalCreated = Array.from(succeededRows.values()).filter(r => r.action === 'Create').length;
     const finalUpdated = Array.from(succeededRows.values()).filter(r => r.action === 'Update').length;
@@ -3046,13 +3108,28 @@ router.get('/users/:id/effective-access', requireAuth, requireAdmin, async (req,
     const user = userResult.rows[0];
     if (!user) return sendJson(res, 404, { success: false, message: 'User not found' });
 
+    const schema = await identitySchema(pool);
     const rows = await pool.query(
-      `SELECT p.permission_code, p.module_name, p.action_name,
+      schema.hubDefaults
+        ? `SELECT p.permission_code, p.module_name, p.action_name,
               COALESCE(rp.is_allowed, FALSE) AS is_allowed,
               (rp.permission_id IS NOT NULL) AS has_role_grant,
               up.is_allowed AS user_override,
               up.reason AS override_reason,
-              up.updated_at AS override_updated_at
+              up.updated_at AS override_updated_at,
+              COALESCE(had.is_active AND (had.grant_codes ? p.permission_code::text), FALSE) AS hub_allowed
+         FROM permissions p
+         LEFT JOIN role_permissions rp ON rp.permission_id = p.id AND rp.role_id = $2
+         LEFT JOIN user_permissions up ON up.permission_id = p.id AND up.user_id = $1
+         LEFT JOIN hub_access_defaults had ON had.user_id = $1
+         ORDER BY p.module_name, p.action_name, p.permission_code`
+        : `SELECT p.permission_code, p.module_name, p.action_name,
+              COALESCE(rp.is_allowed, FALSE) AS is_allowed,
+              (rp.permission_id IS NOT NULL) AS has_role_grant,
+              up.is_allowed AS user_override,
+              up.reason AS override_reason,
+              up.updated_at AS override_updated_at,
+              FALSE AS hub_allowed
          FROM permissions p
          LEFT JOIN role_permissions rp ON rp.permission_id = p.id AND rp.role_id = $2
          LEFT JOIN user_permissions up ON up.permission_id = p.id AND up.user_id = $1
@@ -3125,6 +3202,53 @@ router.get('/users/:id/effective-access', requireAuth, requireAdmin, async (req,
     });
   } catch (error: any) {
     return sendJson(res, dbErrorStatus(error), { success: false, message: error?.message || 'Effective access fetch failed' });
+  }
+});
+
+router.get('/users/:id/permissions', requireAuth, async (req, res) => {
+  if (!useDb()) {
+    if (!demoModeAllowed()) return sendJson(res, 503, { success: false, message: 'Database is not configured.' });
+    return sendJson(res, 200, { success: true, data: [] });
+  }
+  try {
+    const pool = getPool();
+    const uuid = asUuid(req.params.id);
+    const userResult = await pool.query(
+      'SELECT id, employee_id, role_id FROM users WHERE id::text = $1 OR UPPER(employee_id) = UPPER($1) OR id = $2 LIMIT 1',
+      [req.params.id, uuid || null]
+    );
+    const target = userResult.rows[0];
+    if (!target) return sendJson(res, 404, { success: false, message: 'User not found' });
+    // Own sheet, or an admin reviewing someone else's — never a
+    // colleague's matrix.
+    if (!isSelfRef(req, target.id) && !isSelfRef(req, target.employee_id) && !(await callerIsAdmin(req))) {
+      return sendJson(res, 403, { success: false, message: 'You can only read your own permission sheet.' });
+    }
+    const schema = await identitySchema(pool);
+    const rows = await pool.query(
+      schema.hubDefaults
+        ? `SELECT p.permission_code,
+                  COALESCE(rp.is_allowed, FALSE) AS is_allowed,
+                  up.is_allowed AS user_override,
+                  COALESCE(had.is_active AND (had.grant_codes ? p.permission_code::text), FALSE) AS hub_allowed
+             FROM permissions p
+             LEFT JOIN role_permissions rp ON rp.permission_id = p.id AND rp.role_id = $2
+             LEFT JOIN user_permissions up ON up.permission_id = p.id AND up.user_id = $1
+             LEFT JOIN hub_access_defaults had ON had.user_id = $1
+             ORDER BY p.permission_code`
+        : `SELECT p.permission_code,
+                  COALESCE(rp.is_allowed, FALSE) AS is_allowed,
+                  up.is_allowed AS user_override,
+                  FALSE AS hub_allowed
+             FROM permissions p
+             LEFT JOIN role_permissions rp ON rp.permission_id = p.id AND rp.role_id = $2
+             LEFT JOIN user_permissions up ON up.permission_id = p.id AND up.user_id = $1
+             ORDER BY p.permission_code`,
+      [target.id, target.role_id]
+    );
+    return sendJson(res, 200, { success: true, data: rows.rows });
+  } catch (error: any) {
+    return sendJson(res, dbErrorStatus(error), { success: false, message: error?.message || 'Permission sheet fetch failed' });
   }
 });
 

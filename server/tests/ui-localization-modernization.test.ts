@@ -80,10 +80,11 @@ describe('UI English-only & Design Modernization — source guards', () => {
     assert.ok(visible.includes('Set up your Lead Management System'), 'first-time setup subtitle must be English');
     assert.ok(visible.includes('Employee ID'), 'Login must label Employee ID in English');
     assert.ok(visible.includes('Password'), 'Login must label Password in English');
-    // Role Redesign Batch 1 (2026-12-05): the board login has no
-    // Remember Me / Forgot Password row and its CTA reads "Sign In".
+    // Role Redesign Batch 1 (2026-12-05): no Remember Me row, CTA
+    // "Sign In". Identity unification (Mahadi 2026-12-09) adds the
+    // Forgot password link back — one password, reset from any app.
     assert.ok(!visible.includes('Remember Me'), 'Login must not carry the retired Remember Me option');
-    assert.ok(!visible.includes('Forgot Password'), 'Login must not carry the retired Forgot Password button');
+    assert.ok(visible.includes('Forgot password?'), 'Login must carry the Forgot password link (identity unification)');
     assert.ok(visible.includes('Sign In'), 'Login CTA must be the board\'s English "Sign In"');
     assert.ok(visible.includes('Shanta Life Insurance'), 'footer must be English');
   });
@@ -109,7 +110,7 @@ describe('UI English-only & Design Modernization — source guards', () => {
     assert.ok(visible.includes('For security, create a new password before continuing.'), 'forced reset must show For security copy');
     assert.ok(visible.includes('New Password'), 'forced reset must have New Password');
     assert.ok(visible.includes('Confirm Password'), 'forced reset must have Confirm Password');
-    assert.ok(visible.includes('Minimum 6 characters'), 'forced reset must show Minimum 6 characters');
+    assert.ok(visible.includes('Minimum 8 characters, or 6-digit PIN'), 'forced reset must show the PIN/password minimum');
     assert.ok(visible.includes('Re-enter new password'), 'forced reset must show Re-enter new password');
     assert.ok(visible.includes('Updating password...'), 'forced reset must show Updating password...');
     assert.ok(visible.includes('Update Password & Continue'), 'forced reset must show Update Password & Continue');

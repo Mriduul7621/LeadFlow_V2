@@ -3,6 +3,7 @@ import { randomBytes } from 'node:crypto';
 import { getPool } from '../database/connection.js';
 import { recomputeReportingChains } from '../database/reportingChains.js';
 import { readGoogleSheetRange } from './PolicyLookupService.js';
+import { provisionIdentityBestEffort } from './HubCredentialService.js';
 
 /**
  * DirectorySyncService — LeadFlow follows the Employee Directory
@@ -764,6 +765,30 @@ export async function syncDirectory(options: { readRange?: SheetReader } = {}): 
   }
 
   await recordSyncRun(report).catch(() => undefined);
+
+  // Identity unification: directory people provision/link into the
+  // shared LH store so one credential opens every app. Best-effort
+  // fire-and-forget (the LH sheet-sync provisions the same sheet;
+  // this is the link insurance, idempotent create-or-link).
+  if (report.status === 'completed') {
+    void (async () => {
+      for (const person of people) {
+        await provisionIdentityBestEffort(
+          {
+            employee_id: person.fieldCode || person.rbmCode || undefined,
+            payroll_employee_id: person.payrollId || undefined,
+            full_name: person.fullName,
+            mobile: person.phone || '',
+            designation: person.designation || person.tier || undefined,
+            official_email: person.officialEmail || undefined,
+            supervisor_id: person.supervisorKey || undefined,
+            leadflow_role: roles.get(person) || undefined,
+          },
+          'directory-sync'
+        );
+      }
+    })().catch(() => undefined);
+  }
   return report;
 }
 

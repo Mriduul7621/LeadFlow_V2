@@ -222,6 +222,7 @@ export const AUTH_SENSITIVE_PATHS = [
   '/api/auth/bootstrap-admin',
   '/api/auth/change-password',
   '/api/auth/change-required-password',
+  '/api/auth/forgot-password',
   '/api/users/:id/reset-password',
 ];
 

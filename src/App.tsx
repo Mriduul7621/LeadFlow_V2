@@ -6,6 +6,7 @@ import {
   useLocation
 } from 'react-router-dom';
 import Login from './modules/auth/pages/Login';
+const ForgotPassword = lazy(() => import('./modules/auth/pages/ForgotPassword'));
 import ProtectedRoute from './modules/auth/components/ProtectedRoute';
 import AdminRoute from './modules/auth/components/AdminRoute';
 import FeatureGate from './modules/auth/components/FeatureGate';
@@ -121,6 +122,10 @@ const router = createBrowserRouter([
   {
     path: '/login',
     element: <Login />,
+  },
+  {
+    path: '/login/forgot',
+    element: <LazyPage page={<ForgotPassword />} />,
   },
   {
     path: '/',

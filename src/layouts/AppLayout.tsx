@@ -121,6 +121,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   // paints correctly on the first frame; the effect below still
   // revalidates (session-cache TTL rules unchanged).
   const [rolesPermissions, setRolesPermissions] = useState<RolePermission[]>(() => readCachedRoles());
+  const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [pwResetLoading, setPwResetLoading] = useState(false);
@@ -379,10 +380,10 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     const handleForcedPasswordReset = async (e: React.FormEvent) => {
       e.preventDefault();
       const trimmed = newPassword.trim();
-      // DZ-4: mirrors the Danger Zone security policy's default
-      // minimum (8); the server enforces the live value.
-      if (trimmed.length < 8) {
-        toast.error("Security policy requires password to be at least 8 characters.");
+      // Identity unification: PIN track sets a 6-digit PIN,
+      // password track follows the policy minimum (8).
+      if (!/^\d{6}$/.test(trimmed) && trimmed.length < 8) {
+        toast.error("Use a 6-digit PIN or a password of at least 8 characters.");
         return;
       }
       if (trimmed !== confirmPassword.trim()) {
@@ -394,8 +395,9 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         // Dedicated forced first-login flow (POST /api/auth/change-required-password):
         // self-only, no users.edit / admin / Settings capability required. The
         // server returns the authoritative profile with mustChangePassword=false.
-        const updatedUser = await userService.changeRequiredPassword(trimmed);
+        const updatedUser = await userService.changeRequiredPassword(trimmed, currentPassword.trim());
         useAuthStore.getState().setUser(updatedUser);
+        setCurrentPassword('');
         setNewPassword('');
         setConfirmPassword('');
         toast.success("Password updated successfully. Welcome to LeadFlow.");
@@ -424,13 +426,25 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
 
           <form onSubmit={handleForcedPasswordReset} className="space-y-4">
             <div className="space-y-2">
-              <label className="text-sm font-medium text-stone-600">New Password</label>
+              <label className="text-sm font-medium text-stone-600">Current (Temporary) Password</label>
+              <input
+                type="password"
+                required
+                value={currentPassword}
+                onChange={(e) => setCurrentPassword(e.target.value)}
+                placeholder="The temporary password you signed in with"
+                autoComplete="current-password"
+                className="w-full px-4 py-3 bg-[#FFFCF8] border border-stone-200 focus:border-[#978C21] outline-none text-sm rounded-[10px] transition-all"
+              />
+            </div>
+            <div className="space-y-2">
+              <label className="text-sm font-medium text-stone-600">New Password or 6-digit PIN</label>
               <input
                 type="password"
                 required
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
-                placeholder="Minimum 6 characters"
+                placeholder="Minimum 8 characters, or 6-digit PIN"
                 className="w-full px-4 py-3 bg-[#FFFCF8] border border-stone-200 focus:border-[#978C21] outline-none text-sm rounded-[10px] transition-all"
               />
             </div>

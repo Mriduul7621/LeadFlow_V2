@@ -125,9 +125,9 @@ describe('Branding + About/Help — source guards', () => {
     // (SecurityPolicyService: threshold 10, 30 minutes, enabled).
     assert.ok(visible.includes('10 failed sign-in attempts'), 'Help must state the 10-attempt lockout threshold');
     assert.ok(visible.includes('locked for 30 minutes'), 'Help must state the 30-minute lockout');
-    // Forgot password has no self-service reset in LeadFlow (the login
-    // page's Forgot Password button tells the user to contact the admin).
-    assert.ok(visible.includes('no self-service reset'), 'Help must say there is no self-service reset');
+    // Identity unification (Mahadi 2026-12-09): self-service forgot
+    // exists (ID/email + date of birth, every app).
+    assert.ok(visible.includes('Forgot password on the sign-in screen'), 'Help must point at the self-service forgot flow');
     assert.ok(
       visible.includes('Contact your workspace administrator if a page or action is unavailable for your role.'),
       'Help must keep the closing administrator line',

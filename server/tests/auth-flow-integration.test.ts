@@ -833,7 +833,7 @@ describe('Authentication flow — login contract, startup validation, navigation
       .map(line => line.trim())
       .filter(line => line.startsWith('element: <'))
       .filter(
-        line => !line.includes('<ProtectedRoute>') && !line.includes('<Login />') && !line.includes('<Navigate to="/"')
+        line => !line.includes('<ProtectedRoute>') && !line.includes('<Login />') && !line.includes('<ForgotPassword') && !line.includes('<Navigate to="/"')
       );
     assert.deepEqual(offenders, [], 'every authenticated route renders through ProtectedRoute');
     const guarded = (appSource.match(/element: <ProtectedRoute>/g) || []).length;

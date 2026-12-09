@@ -224,9 +224,11 @@ export interface EffectiveAccessPermission {
   module: string;
   action: string;
   allowed: boolean;
-  source: 'user-override' | 'role-grant' | 'deny-default';
+  source: 'hub-default' | 'user-override' | 'role-grant' | 'deny-default';
   roleAllowed: boolean | null;
   overrideAllowed: boolean | null;
+  hubAllowed?: boolean;
+  denyBelowFloor?: boolean;
   overrideIsNoop: boolean;
   overrideReason?: string | null;
   overrideUpdatedAt?: string | null;
@@ -251,6 +253,7 @@ export interface EffectiveAccess {
     roleGrants: number;
     overridesAllow: number;
     overridesDeny: number;
+    hubFloor?: number;
   };
 }
 

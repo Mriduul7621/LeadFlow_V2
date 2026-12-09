@@ -382,6 +382,6 @@ describe('migration 045 — default role access', () => {
       MIGRATION_IDS.indexOf('061_rm_role_grant_scope') < MIGRATION_IDS.indexOf('063_users_add_employee'),
       '061 must run before 063'
     );
-    assert.equal(MIGRATION_IDS[MIGRATION_IDS.length - 1], '071_sheet_sync_tables', '071 is the migration tail');
+    assert.equal(MIGRATION_IDS[MIGRATION_IDS.length - 1], '072_identity_unification', '072 is the migration tail');
   });
 });
