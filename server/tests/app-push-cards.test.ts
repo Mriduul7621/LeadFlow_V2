@@ -8,6 +8,8 @@
  */
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 
 import {
   compareVersions,
@@ -17,6 +19,12 @@ import {
   shouldShowDownloadCard,
   type DownloadCardVisibility,
 } from '../../src/design/appCards';
+import {
+  clearHubEmbeddedSession,
+  isHubEmbeddedSession,
+  markHubEmbeddedSession,
+  type SessionStorageLike,
+} from '../../src/modules/auth/services/hubEntry';
 
 const ANDROID_UA =
   'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36';
@@ -69,6 +77,17 @@ describe('download push card visibility', () => {
       true,
     );
   });
+
+  it('embedded via Agent Hub never shows the download card (Hub owns updating)', () => {
+    assert.equal(shouldShowDownloadCard({ ...base, embeddedHub: true }), false);
+    assert.equal(
+      shouldShowDownloadCard({ ...base, userAgent: IPHONE_UA, embeddedHub: true }),
+      false,
+    );
+    // Standalone (no embedded signal) is unchanged.
+    assert.equal(shouldShowDownloadCard({ ...base, embeddedHub: false }), true);
+    assert.equal(shouldShowDownloadCard(base), true);
+  });
 });
 
 describe('version compare', () => {
@@ -105,5 +124,94 @@ describe('force update', () => {
     assert.equal(shouldForceUpdate({ isNative: false, installedVersion: '1.0.0', config }), false, 'web never force-blocks');
     assert.equal(shouldForceUpdate({ isNative: true, installedVersion: 'unknown', config }), false);
     assert.equal(shouldForceUpdate({ isNative: true, installedVersion: '1.0.0', config: null }), false);
+  });
+
+  it('embedded via Agent Hub never force-blocks, even below minVersion in-app', () => {
+    assert.equal(
+      shouldForceUpdate({ isNative: true, installedVersion: '1.0.0', config, embeddedHub: true }),
+      false,
+    );
+    // Standalone in-app below minVersion still forces.
+    assert.equal(
+      shouldForceUpdate({ isNative: true, installedVersion: '1.0.0', config, embeddedHub: false }),
+      true,
+    );
+  });
+});
+
+describe('hub embedded-session marker', () => {
+  function fakeStorage(): SessionStorageLike & { map: Map<string, string> } {
+    const map = new Map<string, string>();
+    return {
+      map,
+      getItem: (k) => map.get(k) ?? null,
+      setItem: (k, v) => void map.set(k, v),
+      removeItem: (k) => void map.delete(k),
+    };
+  }
+
+  it('marks, reads back, and clears within one browser session', () => {
+    const storage = fakeStorage();
+    assert.equal(isHubEmbeddedSession(storage), false);
+    markHubEmbeddedSession(storage);
+    assert.equal(isHubEmbeddedSession(storage), true);
+    clearHubEmbeddedSession(storage);
+    assert.equal(isHubEmbeddedSession(storage), false);
+  });
+
+  it('does not leak into a fresh standalone session', () => {
+    const embeddedSession = fakeStorage();
+    markHubEmbeddedSession(embeddedSession);
+    // A later direct open is a new browser session: empty
+    // sessionStorage, so the cards show again per policy — even
+    // though a persisted hub-entry token may be restored.
+    const freshStandaloneSession = fakeStorage();
+    assert.equal(isHubEmbeddedSession(freshStandaloneSession), false);
+    assert.equal(
+      shouldShowDownloadCard({ ...base, embeddedHub: isHubEmbeddedSession(freshStandaloneSession) }),
+      true,
+    );
+    assert.equal(
+      shouldShowDownloadCard({ ...base, embeddedHub: isHubEmbeddedSession(embeddedSession) }),
+      false,
+    );
+  });
+
+  it('fails open when storage is unavailable', () => {
+    assert.equal(isHubEmbeddedSession(null), false);
+    markHubEmbeddedSession(null);
+    clearHubEmbeddedSession(null);
+    const throwing: SessionStorageLike = {
+      getItem: () => { throw new Error('blocked'); },
+      setItem: () => { throw new Error('blocked'); },
+      removeItem: () => { throw new Error('blocked'); },
+    };
+    assert.equal(isHubEmbeddedSession(throwing), false);
+    markHubEmbeddedSession(throwing);
+    clearHubEmbeddedSession(throwing);
+  });
+});
+
+describe('embedded suppression wiring (source pins)', () => {
+  const read = (rel: string) =>
+    readFileSync(fileURLToPath(new URL(`../../${rel}`, import.meta.url)), 'utf8');
+
+  it('App marks the embedded session synchronously on Hub hand-off arrival', () => {
+    const app = read('src/App.tsx');
+    assert.ok(app.includes('markHubEmbeddedSession()'), 'hubToken arrival marks embedded session');
+  });
+
+  it('authStore marks embedded on a hub-entry session, never clears on reissue', () => {
+    const store = read('src/modules/auth/store/authStore.ts');
+    assert.ok(store.includes("readHubEntryClaims(token).entry === 'hub'"));
+    assert.ok(store.includes('markHubEmbeddedSession()'));
+    assert.ok(!store.includes('clearHubEmbeddedSession'), 'logout/reissue must not end embedded mode');
+  });
+
+  it('AppPushCards renders nothing and skips checks when embedded', () => {
+    const cards = read('src/design/AppPushCards.tsx');
+    assert.ok(cards.includes('isHubEmbeddedSession()'));
+    assert.ok(cards.includes('if (embeddedHub) return null;'));
+    assert.ok(cards.includes('embeddedHub,'), 'decision logic receives the embedded signal');
   });
 });

@@ -12,6 +12,11 @@
  *    is below the remote config's minVersion, a blocking card with
  *    no dismiss — it clears only after updating. On web the download
  *    card already covers it (fresh install = latest).
+ *  - Embedded via Agent Hub (Mahadi update policy, 2026-12-09):
+ *    NEITHER card shows — update push reaches LeadFlow only through
+ *    the Hub, so the Hub owns updating in embedded mode. Standalone
+ *    behaviour is unchanged. The embedded signal is the
+ *    session-scoped marker in modules/auth/services/hubEntry.ts.
  *
  * Deliberately free of React/Capacitor imports so node:test can pin
  * the logic (server/tests/app-push-cards.test.ts). Components pass
@@ -30,6 +35,8 @@ export interface DownloadCardVisibility {
   maxTouchPoints: number;
   /** Dismissed with "Later" during THIS visit (in-memory only). */
   dismissedThisVisit: boolean;
+  /** Entered embedded via Agent Hub — Hub owns updating, no card. */
+  embeddedHub?: boolean;
 }
 
 /** True for phone/tablet browsers (Android, iPhone, iPad, generic Mobile). */
@@ -38,6 +45,7 @@ export function isMobileBrowser(userAgent: string): boolean {
 }
 
 export function shouldShowDownloadCard(v: DownloadCardVisibility): boolean {
+  if (v.embeddedHub) return false;
   if (v.isNative || v.isStandalone) return false;
   if (v.dismissedThisVisit) return false;
   if (isMobileBrowser(v.userAgent)) return true;
@@ -97,7 +105,10 @@ export function shouldForceUpdate(input: {
   isNative: boolean;
   installedVersion: unknown;
   config: VersionConfig | null;
+  /** Entered embedded via Agent Hub — Hub owns updating, no card. */
+  embeddedHub?: boolean;
 }): boolean {
+  if (input.embeddedHub) return false;
   if (!input.isNative || !input.config) return false;
   const cmp = compareVersions(input.installedVersion, input.config.minVersion);
   return cmp !== null && cmp < 0;

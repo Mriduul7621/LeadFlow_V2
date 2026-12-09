@@ -11,6 +11,7 @@ import ProtectedRoute from './modules/auth/components/ProtectedRoute';
 import AdminRoute from './modules/auth/components/AdminRoute';
 import FeatureGate from './modules/auth/components/FeatureGate';
 import { initializeAuthSession } from './modules/auth/services/authFlow';
+import { markHubEmbeddedSession } from './modules/auth/services/hubEntry';
 import ChunkErrorBoundary from './modules/shared/components/ChunkErrorBoundary';
 import { Toaster } from 'sonner';
 import { useSessionTimeout } from './modules/shared/hooks/useSessionTimeout';
@@ -306,7 +307,14 @@ export default function App() {
   const [introDone, setIntroDone] = React.useState<boolean>(() => {
     const params = new URLSearchParams(window.location.search);
     const fragment = new URLSearchParams(window.location.hash.replace(/^#/, ''));
-    if (fragment.get('hubToken') || params.get('hub_token')) return true;
+    if (fragment.get('hubToken') || params.get('hub_token')) {
+      // Embedded via Agent Hub: session-scoped marker so the
+      // download/update cards stay suppressed for this embedded
+      // session (Mahadi update policy, 2026-12-09 — Hub owns
+      // updating). Set synchronously, before AppPushCards mounts.
+      markHubEmbeddedSession();
+      return true;
+    }
     return isIntroDone();
   });
   // 15-minute idle tracker (it defers itself until auth initialization
