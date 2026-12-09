@@ -230,15 +230,15 @@ describe('Android app — Capacitor release shell (remote-load)', () => {
   });
 
   it('the version is owned by the checked-in file, first release 1 / 1.0.0', () => {
-    assert.match(versionProps, /^versionCode=2$/m, 'the first release is versionCode 1');
-    assert.match(versionProps, /^versionName=1.0.1$/m, 'the first release is versionName 1.0.0');
+    assert.match(versionProps, /^versionCode=3$/m, 'release 1.0.2 is versionCode 3');
+    assert.match(versionProps, /^versionName=1.0.2$/m, 'release 1.0.2 is versionName 1.0.2');
     const assignments = versionProps
       .split('\n')
       .map((line) => line.trim())
       .filter((line) => line && !line.startsWith('#'));
     assert.deepEqual(
       assignments,
-      ['versionCode=2', 'versionName=1.0.1'],
+      ['versionCode=3', 'versionName=1.0.2'],
       'the version comes from the checked-in file alone — never from a CI counter (run_number)',
     );
   });
