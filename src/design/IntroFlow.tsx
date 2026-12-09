@@ -1,6 +1,7 @@
 import React from 'react';
 import { ChevronRight } from 'lucide-react';
 import { INTRO_IMAGES } from './introImages';
+import { markIntroDone } from './introState';
 import { useTranslation } from '../modules/shared/utils/translations';
 import LanguagePill from './LanguagePill';
 
@@ -15,16 +16,12 @@ import LanguagePill from './LanguagePill';
  * Imagery: generated Bengali-face photos (2026-12-09), embedded
  * as data URIs in ./introImages.ts (connector push is text-only).
  * Skip finishes the intro and remembers it as seen.
+ *
+ * Lazy-loaded by App (Instant-load): the seen-flag lives in
+ * ./introState so normal launches never download this screen or
+ * its photos. Re-exported here for existing importers.
  */
-export const INTRO_DONE_KEY = 'leadflow-intro-done-v1';
-
-export function isIntroDone(): boolean {
-  try {
-    return localStorage.getItem(INTRO_DONE_KEY) === '1';
-  } catch {
-    return true; // locked storage: never trap the user in the intro
-  }
-}
+export { INTRO_DONE_KEY, isIntroDone } from './introState';
 
 const SLIDES = [
   { titleKey: 'intro1Title', subKey: 'intro1Sub' },
@@ -40,11 +37,7 @@ export default function IntroFlow({ onDone }: { onDone: () => void }) {
   const last = index === SLIDES.length - 1;
 
   const finish = () => {
-    try {
-      localStorage.setItem(INTRO_DONE_KEY, '1');
-    } catch {
-      // Locked storage: intro may show again next launch. Safe.
-    }
+    markIntroDone();
     onDone();
   };
 

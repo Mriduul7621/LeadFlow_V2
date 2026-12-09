@@ -568,8 +568,13 @@ describe('Authentication flow — login contract, startup validation, navigation
 
     const release = holdPath('/api/auth/session');
     const whileValidating = renderGate();
-    assert.match(whileValidating, /auth-initializing/, 'protected content waits for validation');
-    assert.doesNotMatch(whileValidating, /PROTECTED-CHILD/, 'no protected render before validation');
+    // Optimistic shell (instant-load, Mahadi-approved 2026-12-09):
+    // with a persisted snapshot the shell + this user's cached data
+    // paint instantly while validation runs in the background. The
+    // server still authorizes every request, and D1 proves an
+    // invalid token ends at /login with caches cleared.
+    assert.doesNotMatch(whileValidating, /auth-initializing/, 'no full-screen spinner when a snapshot exists');
+    assert.match(whileValidating, /PROTECTED-CHILD/, 'optimistic shell paints during validation');
 
     const initialization = authFlow.initializeAuthSession();
     await tick();
@@ -586,9 +591,9 @@ describe('Authentication flow — login contract, startup validation, navigation
 
     // A static render always reads the store's *initial* snapshot (React's
     // getServerSnapshot), which is exactly why the whileValidating check above
-    // is meaningful: at cold start the first paint of a protected route is the
-    // neutral gate. The post-validation decision is asserted through the same
-    // pure function the component renders on.
+    // is meaningful: at cold start with a persisted snapshot the first paint
+    // is the optimistic shell. The post-validation decision is asserted
+    // through the same pure function the component renders on.
     assert.equal(resolveProtectedAccess(useAuthStore.getState()), 'granted');
   });
 

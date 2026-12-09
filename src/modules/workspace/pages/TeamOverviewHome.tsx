@@ -11,6 +11,7 @@ import { FollowUpLeagueTable } from '../components/FollowUpLeagueTable';
 import { TargetRollupTable } from '../../targets/components/TargetRollupTable';
 import NoAccessYet from '../../shared/components/NoAccessYet';
 import { HomeSkeleton, KpiCard, OverviewHeading } from '../components/EnterprisePrimitives';
+import { CacheFreshness } from '../../shared/components/CacheFreshness';
 import { activityBuckets, type ActivityRange } from '../utils/agentWorkspaceData';
 import { dhakaDayStartMs } from '../utils/enterpriseData';
 import {
@@ -272,6 +273,7 @@ export function TeamOverviewHome(props: { scope: 'teamLead' | 'manager' | 'admin
           </>
         }
       />
+      <CacheFreshness updatedAt={data.updatedAt} refreshing={data.refreshing} />
 
       {metricsError && (
         <div className="ep-banner" role="alert">

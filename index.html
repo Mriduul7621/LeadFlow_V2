@@ -11,10 +11,43 @@
     <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png" />
     <link rel="icon" type="image/png" sizes="48x48" href="/icons/favicon-48.png" />
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <!-- Instant-load splash (Mahadi 2026-12-09): branded first paint
+         before the JS bundle arrives, so a cold open never shows a
+         blank white page. React replaces #root's contents on mount.
+         Colours match the board splash (cream #FDFBF7, olive
+         #978C21, orange rule). -->
+    <style>
+      html, body { margin: 0; padding: 0; background: #FDFBF7; }
+      .lf-boot-splash {
+        min-height: 100vh; min-height: 100dvh;
+        display: flex; flex-direction: column;
+        align-items: center; justify-content: center; gap: 14px;
+        font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      }
+      .lf-boot-name { font-size: 30px; font-weight: 800; color: #2F3312; letter-spacing: -0.02em; }
+      .lf-boot-tag { font-size: 10px; font-weight: 700; letter-spacing: 0.28em; color: #978C21; }
+      .lf-boot-rule { width: 44px; height: 3px; border-radius: 999px; background: #F37021; }
+      .lf-boot-spin {
+        width: 34px; height: 34px; border-radius: 50%;
+        border: 4px solid #EDEBD2; border-top-color: #978C21;
+        animation: lf-boot-rotate 0.9s linear infinite;
+      }
+      @keyframes lf-boot-rotate { to { transform: rotate(360deg); } }
+      @media (prefers-color-scheme: dark) {
+        html, body { background: #14161F; }
+        .lf-boot-name { color: #F3F4F6; }
+      }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div class="lf-boot-splash" role="status" aria-label="LeadFlow is loading">
+        <div class="lf-boot-name">LeadFlow</div>
+        <div class="lf-boot-rule" aria-hidden="true"></div>
+        <div class="lf-boot-tag">CAPTURE • FOLLOW UP • CONVERT</div>
+        <div class="lf-boot-spin" aria-hidden="true"></div>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
-

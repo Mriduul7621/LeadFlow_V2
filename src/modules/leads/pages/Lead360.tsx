@@ -23,6 +23,8 @@ import { usePermissions } from '../../shared/hooks/usePermissions';
 import { formatDateDdMmYyyy, formatDateTimeDdMmYyyy } from '../../shared/utils/dateFormat';
 import { useCanReassign } from '../hooks/useCanReassign';
 import DateField from '../../shared/components/DateField';
+import { localDb } from '../../../services/localDb';
+import { CacheFreshness } from '../../shared/components/CacheFreshness';
 
 type TimelineEventType = 'status' | 'assignment' | 'document' | 'notification';
 
@@ -47,7 +49,15 @@ export default function Lead360() {
   const navigate = useNavigate();
   const { user } = useAuthStore();
   const { canAccess } = usePermissions();
-  const [lead, setLead] = useState<Lead | null>(null);
+  // Instant-load (Mahadi 2026-12-09): seed from the identity-keyed
+  // lead mirror so the 360 paints instantly; load() revalidates
+  // behind it and the panels fill in. The mirror only ever holds
+  // leads this user was already authorized to see.
+  const [lead, setLead] = useState<Lead | null>(() => (id && user ? localDb.getLead(id) : null));
+  const [leadUpdatedAt, setLeadUpdatedAt] = useState<number | null>(() =>
+    id && user && localDb.getLead(id) ? localDb.getLeadsCachedAt() : null,
+  );
+  const [leadRefreshing, setLeadRefreshing] = useState(false);
   const [reassignOpen, setReassignOpen] = useState(false);
   // Delete request (migration 062): the Request button sits next to
   // Edit (desktop + mobile) and opens the shared request dialog.
@@ -79,7 +89,7 @@ export default function Lead360() {
   // the server would 403.
   const canReassign = useCanReassign();
   const [notifications, setNotifications] = useState<SystemNotification[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => !(id && user && localDb.getLead(id)));
   const [filter, setFilter] = useState<TimelineEventType | 'all'>('all');
   const [docName, setDocName] = useState('');
   const [docNote, setDocNote] = useState('');
@@ -95,7 +105,19 @@ export default function Lead360() {
 
   const load = async () => {
     if (!id) return;
-    setLoading(true);
+    // Seed from the mirror when identity arrived after first paint
+    // (optimistic shell); never blank an already-painted lead.
+    if (!lead) {
+      const cached = localDb.getLead(id);
+      if (cached) {
+        setLead(cached);
+        setLeadUpdatedAt(localDb.getLeadsCachedAt());
+        setLoading(false);
+      } else {
+        setLoading(true);
+      }
+    }
+    setLeadRefreshing(true);
     try {
       const [l, n, a, s] = await Promise.all([
         leadService.getLead(id),
@@ -104,11 +126,13 @@ export default function Lead360() {
         scheduledActivityService.getByLead(id).catch(() => []),
       ]);
       setLead(l);
+      if (l) setLeadUpdatedAt(Date.now());
       setNotifications(n);
       setActivities(Array.isArray(a) ? a : []);
       setScheduled(Array.isArray(s) ? s : []);
     } finally {
       setLoading(false);
+      setLeadRefreshing(false);
     }
   };
 
@@ -419,6 +443,7 @@ export default function Lead360() {
   // Desktop keeps its roomy p-10.
   return (
     <div className="px-0 py-6 md:p-10 max-w-5xl mx-auto space-y-8">
+      <CacheFreshness updatedAt={leadUpdatedAt} refreshing={leadRefreshing} />
       {/* Batch 2 (E5-1): on phones the back chevron lives inside
           the mobile identity header (board screen 5); this text
           Back button is desktop-only so there is exactly one

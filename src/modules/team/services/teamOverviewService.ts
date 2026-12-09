@@ -4,6 +4,10 @@ import {
   readSessionCache,
   writeSessionCache,
 } from '../../shared/api/sessionCache';
+import {
+  readPersistentCache,
+  writePersistentCache,
+} from '../../shared/api/persistentCache';
 
 /**
  * teamOverviewService.ts
@@ -18,6 +22,14 @@ import {
  * user (same lifetime rules as the roles cache: cold load / logout
  * refetch; a force reload after the user asks for one). Concurrent
  * callers share one in-flight request.
+ *
+ * Instant-load (Mahadi 2026-12-09): every server-confirmed payload
+ * also writes through to the identity-keyed persistent cache, so a
+ * cold open seeds the shell/home/lead-list scope instantly from the
+ * last overview while the first load of the session revalidates in
+ * the background. The seed only paints; scope decisions that gate
+ * data still settle on the revalidated payload, and the server
+ * enforces visibility on every call regardless.
  */
 
 export interface TeamOverviewPerson {
@@ -51,9 +63,18 @@ export function teamOverviewKey(userId: string): string {
   return `teamOverview:${userId}`;
 }
 
-/** The cached overview for this user, or null when not loaded yet. */
+/** Persistent-cache resource name for the overview payload. */
+export const TEAM_OVERVIEW_CACHE_RESOURCE = 'team-overview';
+
+/**
+ * The cached overview for this user, or null when not loaded yet.
+ * Session cache first; the persistent (cross-reload) cache seeds a
+ * cold open so scope-dependent surfaces paint instantly.
+ */
 export function readCachedTeamOverview(userId: string): TeamOverviewResponse | null {
-  return readSessionCache<TeamOverviewResponse>(teamOverviewKey(userId))?.value ?? null;
+  const session = readSessionCache<TeamOverviewResponse>(teamOverviewKey(userId))?.value;
+  if (session) return session;
+  return readPersistentCache<TeamOverviewResponse>(userId, TEAM_OVERVIEW_CACHE_RESOURCE)?.data ?? null;
 }
 
 /** Drop the cached overview (e.g. after a roster-affecting change). */
@@ -73,8 +94,11 @@ export function loadTeamOverview(
   options: { force?: boolean } = {}
 ): Promise<TeamOverviewResponse> {
   if (!options.force) {
-    const cached = readCachedTeamOverview(userId);
-    if (cached) return Promise.resolve(cached);
+    // Only a SESSION-confirmed payload skips the network. A
+    // persistent-cache seed paints instantly (readCachedTeamOverview)
+    // but the first load of the session still revalidates behind it.
+    const sessionCached = readSessionCache<TeamOverviewResponse>(teamOverviewKey(userId))?.value;
+    if (sessionCached) return Promise.resolve(sessionCached);
     const pending = inflight.get(userId);
     if (pending) return pending;
   }
@@ -86,6 +110,7 @@ export function loadTeamOverview(
         people: Array.isArray(res?.people) ? res.people : [],
       };
       writeSessionCache(teamOverviewKey(userId), normalized);
+      writePersistentCache(userId, TEAM_OVERVIEW_CACHE_RESOURCE, normalized);
       return normalized;
     })
     .finally(() => {

@@ -505,8 +505,14 @@ describe('Follow-up Queue — GET /api/leads/follow-ups (Step 4B)', () => {
     // page loads the visible leads ONCE, in loadLeads, for those
     // two purposes only. It is never a fallback for the queue:
     // load() is unchanged, and getLeads appears exactly once.
-    const getLeadsUses = (page.match(/getLeads\(/g) || []).length;
-    assert.equal(getLeadsUses, 1, 'getLeads is called exactly once, in loadLeads');
+    // Instant-load (2026-12-09): the page also seeds its leads
+    // state from the identity-keyed mirror (localDb.getLeads) so
+    // the Completed/picker data paints instantly; the API call
+    // itself still happens exactly once, in loadLeads, and the
+    // queue still loads only from getFollowUpQueue (seeded from
+    // the identity-keyed persistent cache, revalidated behind).
+    const getLeadsUses = (page.match(/leadService\.getLeads\(/g) || []).length;
+    assert.equal(getLeadsUses, 1, 'leadService.getLeads is called exactly once, in loadLeads');
     assert.ok(page.includes('const loadLeads'), 'the single getLeads call lives in loadLeads');
     const svc = fs.readFileSync(path.join(process.cwd(), 'src/modules/leads/services/leadService.ts'), 'utf-8');
     const qStart = svc.indexOf('async getFollowUpQueue');

@@ -21,6 +21,12 @@ import {
 import type { DropdownOption, Lead } from '../../shared/types';
 import type { TeamOverviewPerson } from '../../team/services/teamOverviewService';
 import DateField from '../../shared/components/DateField';
+import {
+  readPersistentCache,
+  writePersistentCache,
+} from '../../shared/api/persistentCache';
+import { CacheFreshness } from '../../shared/components/CacheFreshness';
+import { localDb } from '../../../services/localDb';
 
 type Bucket = 'overdue' | 'today' | 'upcoming' | 'noaction';
 
@@ -180,8 +186,18 @@ export default function FollowUpStrategy() {
   // parameter. Takes precedence over the TL Self toggle.
   const assigneeParam = searchParams.get('assignee') || '';
   const [active, setActive] = useState<Bucket>(isValidBucket(bucketFromUrl) ? bucketFromUrl : 'overdue');
-  const [loading, setLoading] = useState(true);
-  const [data, setData] = useState<FollowUpQueueResult | null>(null);
+  // Instant-load (Mahadi 2026-12-09): each bucket seeds from the
+  // identity-keyed persistent cache and revalidates behind the
+  // painted list; switching buckets never blanks the previous list.
+  const queueCacheResource = (bucket: Bucket) =>
+    `queue:${bucket}:${assigneeParam || 'team'}`;
+  const initialQueueSeed = user
+    ? readPersistentCache<FollowUpQueueResult>(user.id, queueCacheResource(active))
+    : null;
+  const [loading, setLoading] = useState(!initialQueueSeed);
+  const [data, setData] = useState<FollowUpQueueResult | null>(initialQueueSeed?.data ?? null);
+  const [queueUpdatedAt, setQueueUpdatedAt] = useState<number | null>(initialQueueSeed?.fetchedAt ?? null);
+  const [queueRefreshing, setQueueRefreshing] = useState(false);
 
   // TL Team / Self toggle (2026-11-20): the LIST only — the KPI
   // cards stay team-wide. Self loads a second queue result with
@@ -195,8 +211,8 @@ export default function FollowUpStrategy() {
   // The caller's visible leads (for the Completed / On-time cards
   // and the Add-follow-up lead picker). Loaded once, separately
   // from the queue — a slow leads load never blocks the queue.
-  const [leads, setLeads] = useState<Lead[]>([]);
-  const [leadsLoading, setLeadsLoading] = useState(true);
+  const [leads, setLeads] = useState<Lead[]>(() => (user ? localDb.getLeads() : []));
+  const [leadsLoading, setLeadsLoading] = useState(() => !(user && localDb.hasCachedLeads()));
   const [leadsError, setLeadsError] = useState(false);
 
   // The FollowUpStatus dictionary (names for the outcome select,
@@ -244,7 +260,18 @@ export default function FollowUpStrategy() {
   }, [searchParams]);
 
   const load = useCallback(async (bucket: Bucket) => {
-    setLoading(true);
+    // Paint this bucket's cached list instantly when one exists;
+    // otherwise the previous bucket's list stays visible under the
+    // refreshing indicator instead of blanking to a spinner.
+    const seed = user
+      ? readPersistentCache<FollowUpQueueResult>(user.id, `queue:${bucket}:${assigneeParam || 'team'}`)
+      : null;
+    if (seed) {
+      setData(seed.data);
+      setQueueUpdatedAt(seed.fetchedAt);
+      setLoading(false);
+    }
+    setQueueRefreshing(true);
     try {
       const result = await leadService.getFollowUpQueue({
         bucket,
@@ -252,34 +279,51 @@ export default function FollowUpStrategy() {
         ...(assigneeParam ? { assignedTo: assigneeParam } : {}),
       });
       setData(result);
+      setQueueUpdatedAt(Date.now());
+      if (user) {
+        writePersistentCache(user.id, `queue:${bucket}:${assigneeParam || 'team'}`, result);
+      }
     } catch (err: any) {
-      toast.error(err?.message || 'Could not load follow-up queue');
+      if (!seed) toast.error(err?.message || 'Could not load follow-up queue');
     } finally {
       setLoading(false);
+      setQueueRefreshing(false);
     }
-  }, [assigneeParam]);
+  }, [assigneeParam, user]);
 
   const loadSelf = useCallback(async (bucket: Bucket) => {
     if (!user?.employeeId) return;
-    setSelfLoading(true);
+    const seed = readPersistentCache<FollowUpQueueResult>(user.id, `queue-self:${bucket}`);
+    if (seed) {
+      setSelfData(seed.data);
+      setQueueUpdatedAt(seed.fetchedAt);
+    } else {
+      setSelfLoading(true);
+    }
+    setQueueRefreshing(true);
     try {
       const result = await leadService.getFollowUpQueue({ bucket, limit: 100, assignedTo: user.employeeId });
       setSelfData(result);
+      setQueueUpdatedAt(Date.now());
+      writePersistentCache(user.id, `queue-self:${bucket}`, result);
     } catch {
-      setSelfData(null);
+      if (!seed) setSelfData(null);
     } finally {
       setSelfLoading(false);
+      setQueueRefreshing(false);
     }
-  }, [user?.employeeId]);
+  }, [user]);
 
   const loadLeads = useCallback(async () => {
-    setLeadsLoading(true);
+    if (!localDb.hasCachedLeads()) setLeadsLoading(true);
     setLeadsError(false);
     try {
       setLeads(await leadService.getLeads());
     } catch {
-      setLeads([]);
-      setLeadsError(true);
+      if (!localDb.hasCachedLeads()) {
+        setLeads([]);
+        setLeadsError(true);
+      }
     } finally {
       setLeadsLoading(false);
     }
@@ -540,6 +584,7 @@ export default function FollowUpStrategy() {
           </>
         )}
       />
+      <CacheFreshness updatedAt={queueUpdatedAt} refreshing={queueRefreshing} />
 
       <div className="ep-grid">
         <KpiCard
@@ -625,7 +670,7 @@ export default function FollowUpStrategy() {
         </p>
       )}
 
-      {listLoading ? (
+      {listLoading && !activeResult ? (
         <div className="flex justify-center py-16">
           <div className="w-10 h-10 border-4 border-slate-100 border-t-[#978C21] rounded-full animate-spin" />
         </div>

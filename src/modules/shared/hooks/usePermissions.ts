@@ -6,6 +6,10 @@ import { coalesceGet } from '../api/coalesce';
 import { waitForShellStartup } from '../api/startupPriority';
 import { ROLES_CACHE_CHANGED_EVENT } from '../utils/localCacheEvents';
 import { useEffect, useState } from 'react';
+import {
+  readPersistentCache,
+  writePersistentCache,
+} from '../api/persistentCache';
 
 /**
  * usePermissions - Custom React context hook for fine-grained functional permission checking.
@@ -15,17 +19,39 @@ import { useEffect, useState } from 'react';
 
 /** Session-scoped freshness for the user's own permission sheet (5 min). */
 const USER_PERMISSIONS_TTL_MS = 5 * 60 * 1000;
+const PERMISSIONS_SHEET_CACHE_RESOURCE = 'permissions-sheet';
+
+function readCachedRolesSync(): RolePermission[] {
+  try {
+    const data = localStorage.getItem('lf_local_roles_permissions');
+    return data ? (JSON.parse(data) as RolePermission[]) : [];
+  } catch {
+    return [];
+  }
+}
+
 export function usePermissions() {
   const { user } = useAuthStore();
-  const [roles, setRoles] = useState<RolePermission[]>([]);
-  const [serverPermissions, setServerPermissions] = useState<Record<string, boolean> | null>(null);
+  // Instant-load (Mahadi 2026-12-09): seed roles + the user's own
+  // permission sheet synchronously from the identity-keyed caches
+  // so gated surfaces paint correctly on the first frame instead
+  // of flashing "unavailable" while the sheet fetch runs. This is
+  // presentation gating only — the server authorizes every
+  // request, the fetch below still revalidates, and sign-out
+  // sweeps the cache.
+  const [roles, setRoles] = useState<RolePermission[]>(readCachedRolesSync);
+  const [serverPermissions, setServerPermissions] = useState<Record<string, boolean> | null>(
+    () => readPersistentCache<Record<string, boolean>>(user?.id, PERMISSIONS_SHEET_CACHE_RESOURCE)?.data ?? null,
+  );
   // Whether the server permission sheet attempt finished (success,
   // failure, or cache hit). Pages whose gate depends on the sheet
   // (LeadUpload's team-lead arm) wait on this instead of deciding
   // on the first paint, when the sheet is still null and canAccess
   // would fall back to the role matrix — a flash of "Access Denied"
   // for a caller the sheet would allow.
-  const [serverPermissionsSettled, setServerPermissionsSettled] = useState(false);
+  const [serverPermissionsSettled, setServerPermissionsSettled] = useState(
+    () => readPersistentCache(user?.id, PERMISSIONS_SHEET_CACHE_RESOURCE) !== null,
+  );
 
   useEffect(() => {
     const loadRoles = () => {
@@ -64,7 +90,16 @@ export function usePermissions() {
     let cancelled = false;
 
     async function loadServerPermissions() {
-      setServerPermissionsSettled(false);
+      const seeded = readPersistentCache<Record<string, boolean>>(
+        user?.id,
+        PERMISSIONS_SHEET_CACHE_RESOURCE,
+      );
+      if (seeded) {
+        setServerPermissions(seeded.data);
+        setServerPermissionsSettled(true);
+      } else {
+        setServerPermissionsSettled(false);
+      }
       if (!user?.id) {
         setServerPermissions(null);
         setServerPermissionsSettled(true);
@@ -101,7 +136,7 @@ export function usePermissions() {
         const permPath = `/api/users/${encodeURIComponent(user.id)}/permissions`;
         const response = await coalesceGet(permPath, () => fetch(permPath));
         if (!response.ok) {
-          setServerPermissions(null);
+          if (!seeded) setServerPermissions(null);
           setServerPermissionsSettled(true);
           return;
         }
@@ -114,12 +149,13 @@ export function usePermissions() {
 
         if (!cancelled) {
           writeSessionCache(cacheKey, permissions);
+          writePersistentCache(user.id, PERMISSIONS_SHEET_CACHE_RESOURCE, permissions);
           setServerPermissions(permissions);
           setServerPermissionsSettled(true);
         }
       } catch {
         if (!cancelled) {
-          setServerPermissions(null);
+          if (!seeded) setServerPermissions(null);
           setServerPermissionsSettled(true);
         }
       }

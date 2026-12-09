@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Search,
@@ -17,6 +17,8 @@ import { useAuthStore } from '../../auth/store/authStore';
 import { Lead, LeadQuality, LeadStatus } from '../../shared/types';
 import { toast } from 'sonner';
 import { leadService, type LeadExportScope, type LeadExportBasis } from '../services/leadService';
+import { localDb } from '../../../services/localDb';
+import { CacheFreshness } from '../../shared/components/CacheFreshness';
 import { settingsService } from '../../../services/settingsService';
 import AdvancedFilterPanel from '../../shared/components/AdvancedFilterPanel';
 import { EnterprisePageHeader } from '../../workspace/components/EnterprisePrimitives';
@@ -290,7 +292,20 @@ export default function LeadList(props: { scope?: 'default' | 'my' }) {
   const clearSelection = () => setSelectedLeadIds(new Set());
   const location = useLocation();
   const navigate = useNavigate();
-  const [leads, setLeads] = useState<Lead[]>([]);
+  // Instant-load (Mahadi 2026-12-09): seed from the identity-keyed
+  // lead mirror so the list paints on the first frame; loadLeads
+  // revalidates behind it and the freshness line says how old the
+  // painted rows are until fresh data lands.
+  const leadSeedRef = useRef<{ leads: Lead[]; seeded: boolean; cachedAt: number | null } | null>(null);
+  if (leadSeedRef.current === null) {
+    leadSeedRef.current = user
+      ? { leads: localDb.getLeads(), seeded: localDb.hasCachedLeads(), cachedAt: localDb.getLeadsCachedAt() }
+      : { leads: [], seeded: false, cachedAt: null };
+  }
+  const [leads, setLeads] = useState<Lead[]>(leadSeedRef.current.leads);
+  const [leadsSeeded, setLeadsSeeded] = useState(leadSeedRef.current.seeded);
+  const [leadsUpdatedAt, setLeadsUpdatedAt] = useState<number | null>(leadSeedRef.current.cachedAt);
+  const [leadsRefreshing, setLeadsRefreshing] = useState(false);
   const [advancedFilteredLeads, setAdvancedFilteredLeads] = useState<Lead[]>([]);
   const [sortLogic, setSortLogic] = useState<'Recency' | 'Economic Potential' | 'Priority Status' | 'Quality: High to Low' | 'Quality: Low to High'>('Recency');
   // Column sort + filter (2026-11-23, Mahadi: per-column Filter By
@@ -355,7 +370,7 @@ export default function LeadList(props: { scope?: 'default' | 'my' }) {
   // The quick-view modal (demo screenshot 3): read-only, with a
   // path to the full Lead360 workspace and the update flow.
   const [quickViewLead, setQuickViewLead] = useState<Lead | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!leadSeedRef.current.seeded);
   const [statusOptions, setStatusOptions] = useState<string[]>([]);
   // FIX-2 scoped export dialog (server-built Excel workbook, leads.export).
   const [exportOpen, setExportOpen] = useState(false);
@@ -409,12 +424,23 @@ export default function LeadList(props: { scope?: 'default' | 'my' }) {
 
   const loadLeads = async () => {
     if (!user) return;
-    setLoading(true);
+    // Optimistic-shell first frame may precede auth hydration:
+    // seed from the mirror as soon as identity is known.
+    if (!leadsSeeded && localDb.hasCachedLeads()) {
+      setLeads(localDb.getLeads());
+      setLeadsSeeded(true);
+      setLeadsUpdatedAt(localDb.getLeadsCachedAt());
+      setLoading(false);
+    }
+    if (leadsSeeded || localDb.hasCachedLeads()) setLeadsRefreshing(true);
+    else setLoading(true);
     try {
       // The API derives both identity and Data Visibility from the session.
       // Do not send a client-selected role or employee id to widen scope.
       const visibleLeads = await leadService.getLeads();
       setLeads(visibleLeads);
+      setLeadsSeeded(true);
+      setLeadsUpdatedAt(Date.now());
       // Prune the bulk selection to leads that still exist.
       setSelectedLeadIds(prev => {
         const alive = new Set(visibleLeads.map(l => String(l.id)));
@@ -422,9 +448,14 @@ export default function LeadList(props: { scope?: 'default' | 'my' }) {
         return next.size === prev.size ? prev : next;
       });
     } catch (err) {
-      toast.error('Failed to sync lead intelligence');
+      // A failed revalidation keeps the seeded list on screen; the
+      // toast only fires when there is nothing cached to show.
+      if (!leadsSeeded && !localDb.hasCachedLeads()) {
+        toast.error('Failed to sync lead intelligence');
+      }
     } finally {
       setLoading(false);
+      setLeadsRefreshing(false);
     }
   };
 
@@ -773,7 +804,7 @@ export default function LeadList(props: { scope?: 'default' | 'my' }) {
     return <Navigate to="/leads" replace />;
   }
 
-  if (loading || callerTeam.loading || displayLoading) {
+  if ((loading && !leadsSeeded) || (callerTeam.loading && !callerTeam.overview) || (displayLoading && !callerTeam.overview)) {
     return (
       <div className="flex items-center justify-center min-h-[60vh]">
         <div className="flex flex-col items-center gap-4">
@@ -839,6 +870,7 @@ export default function LeadList(props: { scope?: 'default' | 'my' }) {
           </>
         )}
       />
+      <CacheFreshness updatedAt={leadsUpdatedAt} refreshing={leadsRefreshing} />
 
       {/* Manager drill-down views (2026-11-20): TL groups first,
           then one TL's members; the standard table renders only

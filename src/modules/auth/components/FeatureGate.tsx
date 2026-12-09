@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import { useAuthStore } from '../store/authStore';
-import { adminService } from '../../admin/services/adminService';
+import { adminService, readCachedRoles } from '../../admin/services/adminService';
 import { readSessionCache, writeSessionCache } from '../../shared/api/sessionCache';
 import { ROLES_CACHE_CHANGED_EVENT } from '../../shared/utils/localCacheEvents';
 import { useCallerTeam } from '../../team/hooks/useCallerTeam';
@@ -91,13 +91,16 @@ export default function FeatureGate({ route, children }: { route: string; childr
   const roleSettled = !enterpriseRole.loading;
   // Seed from the session cache synchronously: an in-session navigation
   // (and a reload in a tab that already fetched the matrix) decides on the
-  // first paint, with no placeholder frame.
+  // first paint, with no placeholder frame. Instant-load: a cold open
+  // seeds from the last server-confirmed matrix in localStorage instead,
+  // and the effect below revalidates it in the background — the gate
+  // paints the page immediately rather than an access skeleton.
   const [roles, setRoles] = useState<RolePermission[]>(() => {
     if (!userId) return [];
-    return readSessionCache<RolePermission[]>(`roles:${userId}`)?.value ?? [];
+    return readSessionCache<RolePermission[]>(`roles:${userId}`)?.value ?? readCachedRoles();
   });
   const [settled, setSettled] = useState(() =>
-    Boolean(userId && readSessionCache<RolePermission[]>(`roles:${userId}`))
+    Boolean(userId && (readSessionCache<RolePermission[]>(`roles:${userId}`) || readCachedRoles().length > 0))
   );
 
   useEffect(() => {

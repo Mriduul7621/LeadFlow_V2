@@ -190,6 +190,19 @@ function cachedRoles(): RolePermission[] {
 }
 
 /**
+ * Instant-load seed: the last server-confirmed role matrix from
+ * localStorage, for painting the shell/gate on a cold open while
+ * GET /api/roles revalidates in the background. The matrix is
+ * org-wide reference data (identical for every authenticated user,
+ * like the options cache) and only drives menu/gate visibility —
+ * the server enforces permissions on every call regardless.
+ * Empty array when nothing was ever cached.
+ */
+export function readCachedRoles(): RolePermission[] {
+  return cachedRoles();
+}
+
+/**
  * F16 Phase F — a role template as the API returns it: a snapshot an
  * ADMINISTRATOR saved from a role. There are no built-in templates — the list
  * is exactly what an admin chose to keep.

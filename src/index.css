@@ -3144,3 +3144,27 @@ a.ep-atrisk-row:hover strong { color: var(--ep-deep); }
 [data-theme='dark'] .lf-push-card { background: #1E2130; }
 [data-theme='dark'] .lf-push-card h2 { color: #F3F4F6; }
 [data-theme='dark'] .ep-bottomnav-tab.active .ep-bottomnav-chip { background: #3A2A1E; }
+
+/* Instant-load entrance animations (Mahadi 2026-12-09): CSS
+   replacements for the framer-motion fades that used to ride in
+   the initial bundle via the shell (AppLayout) and Login. Same
+   feel — fade, rise, pop — without the library on first paint.
+   framer-motion remains in lazy pages that use it heavily. */
+@keyframes lf-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes lf-rise-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes lf-pop-in {
+  from { opacity: 0; transform: scale(0.95); }
+  to { opacity: 1; transform: scale(1); }
+}
+.lf-fade-in { animation: lf-fade-in 0.3s ease both; }
+.lf-rise-in { animation: lf-rise-in 0.25s ease both; }
+.lf-pop-in { animation: lf-pop-in 0.2s ease both; }
+@media (prefers-reduced-motion: reduce) {
+  .lf-fade-in, .lf-rise-in, .lf-pop-in { animation: none; }
+}

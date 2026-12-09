@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   AlertTriangle,
@@ -38,6 +38,11 @@ import LeadSlaChip from '../../leads/components/LeadSlaChip';
 import WhatsAppAction from '../../leads/components/WhatsAppAction';
 import OutboxIndicator from '../components/OutboxIndicator';
 import { FOLLOWUP_SYNCED } from '../../leads/services/followUpOutbox';
+import {
+  readPersistentCache,
+  writePersistentCache,
+} from '../../shared/api/persistentCache';
+import { CacheFreshness } from '../../shared/components/CacheFreshness';
 import { toast } from 'sonner';
 import NoAccessYet from '../../shared/components/NoAccessYet';
 import { isForbiddenError } from '../../shared/api/forbidden';
@@ -335,7 +340,35 @@ export default function DailyWorkbench() {
   const { user } = useAuthStore();
   const { canAccess } = usePermissions();
 
-  const [loading, setLoading] = useState(true);
+  // Instant-load (Mahadi 2026-12-09): seed today's work bundle from
+  // the identity-keyed persistent cache (date-keyed resource, so a
+  // previous day's queue can never paint as today's); load()
+  // revalidates behind it.
+  const workbenchSeedRef = useRef<{
+    overdueFollowUps: FollowUpQueueItem[];
+    todayFollowUps: FollowUpQueueItem[];
+    tomorrowFollowUps: FollowUpQueueItem[];
+    scheduledToday: ScheduledActivity[];
+    scheduledTomorrow: ScheduledActivity[];
+    completedToday: ScheduledActivity[];
+    roadshowsToday: Roadshow[];
+    roadshowsTomorrow: Roadshow[];
+    fetchedAt: number;
+  } | null | undefined>(undefined);
+  if (workbenchSeedRef.current === undefined) {
+    const seed = user
+      ? readPersistentCache<any>(user.id, `workbench:${getDhakaTodayYmd()}`)
+      : null;
+    workbenchSeedRef.current = seed
+      ? { ...seed.data, fetchedAt: seed.fetchedAt }
+      : null;
+  }
+  const workbenchSeed = workbenchSeedRef.current;
+  const [workbenchUpdatedAt, setWorkbenchUpdatedAt] = useState<number | null>(
+    workbenchSeed?.fetchedAt ?? null,
+  );
+  const [workbenchRefreshing, setWorkbenchRefreshing] = useState(false);
+  const [loading, setLoading] = useState(!workbenchSeed);
   const [error, setError] = useState<string | null>(null);
   // F3: both primary queues answering 403 = the role holds no leads read at
   // all; explain that instead of a red retry card.
@@ -343,16 +376,16 @@ export default function DailyWorkbench() {
   const [followUpError, setFollowUpError] = useState<string | null>(null);
   const [scheduledError, setScheduledError] = useState<string | null>(null);
 
-  const [overdueFollowUps, setOverdueFollowUps] = useState<FollowUpQueueItem[]>([]);
-  const [todayFollowUps, setTodayFollowUps] = useState<FollowUpQueueItem[]>([]);
-  const [tomorrowFollowUps, setTomorrowFollowUps] = useState<FollowUpQueueItem[]>([]);
+  const [overdueFollowUps, setOverdueFollowUps] = useState<FollowUpQueueItem[]>(workbenchSeed?.overdueFollowUps ?? []);
+  const [todayFollowUps, setTodayFollowUps] = useState<FollowUpQueueItem[]>(workbenchSeed?.todayFollowUps ?? []);
+  const [tomorrowFollowUps, setTomorrowFollowUps] = useState<FollowUpQueueItem[]>(workbenchSeed?.tomorrowFollowUps ?? []);
 
-  const [scheduledToday, setScheduledToday] = useState<ScheduledActivity[]>([]);
-  const [scheduledTomorrow, setScheduledTomorrow] = useState<ScheduledActivity[]>([]);
-  const [completedToday, setCompletedToday] = useState<ScheduledActivity[]>([]);
+  const [scheduledToday, setScheduledToday] = useState<ScheduledActivity[]>(workbenchSeed?.scheduledToday ?? []);
+  const [scheduledTomorrow, setScheduledTomorrow] = useState<ScheduledActivity[]>(workbenchSeed?.scheduledTomorrow ?? []);
+  const [completedToday, setCompletedToday] = useState<ScheduledActivity[]>(workbenchSeed?.completedToday ?? []);
   const [completedTodayError, setCompletedTodayError] = useState<string | null>(null);
-  const [roadshowsToday, setRoadshowsToday] = useState<Roadshow[]>([]);
-  const [roadshowsTomorrow, setRoadshowsTomorrow] = useState<Roadshow[]>([]);
+  const [roadshowsToday, setRoadshowsToday] = useState<Roadshow[]>(workbenchSeed?.roadshowsToday ?? []);
+  const [roadshowsTomorrow, setRoadshowsTomorrow] = useState<Roadshow[]>(workbenchSeed?.roadshowsTomorrow ?? []);
   const [roadshowError, setRoadshowError] = useState<string | null>(null);
 
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
@@ -387,7 +420,8 @@ export default function DailyWorkbench() {
 
   const load = useCallback(async () => {
     if (!user) return;
-    setLoading(true);
+    if (workbenchSeedRef.current) setWorkbenchRefreshing(true);
+    else setLoading(true);
     setError(null);
     setForbidden(false);
     setFollowUpError(null);
@@ -408,6 +442,9 @@ export default function DailyWorkbench() {
           ? roadshowService.list({ from: todayYmd, to: tomorrowYmd, mine: true })
           : Promise.resolve([] as Roadshow[]),
       ]);
+
+      // Next bundle for the instant-load write-through below.
+      const next: Record<string, unknown> = {};
 
       // Follow-ups
       if (followUpAllRes.status === 'fulfilled') {
@@ -431,7 +468,10 @@ export default function DailyWorkbench() {
         setOverdueFollowUps(overdue);
         setTodayFollowUps(today);
         setTomorrowFollowUps(tomorrow);
-      } else {
+        next.overdueFollowUps = overdue;
+        next.todayFollowUps = today;
+        next.tomorrowFollowUps = tomorrow;
+      } else if (!workbenchSeedRef.current) {
         setOverdueFollowUps([]);
         setTodayFollowUps([]);
         setTomorrowFollowUps([]);
@@ -445,7 +485,9 @@ export default function DailyWorkbench() {
         const tomorrowSched = allSched.filter(a => isDhakaYmd(a.scheduledAt, tomorrowYmd) && String(a.status).toLowerCase() === 'scheduled');
         setScheduledToday(todaySched);
         setScheduledTomorrow(tomorrowSched);
-      } else {
+        next.scheduledToday = todaySched;
+        next.scheduledTomorrow = tomorrowSched;
+      } else if (!workbenchSeedRef.current) {
         setScheduledToday([]);
         setScheduledTomorrow([]);
         setScheduledError('Scheduled activities could not be loaded.');
@@ -462,6 +504,7 @@ export default function DailyWorkbench() {
         });
         setCompletedToday(todayCompleted);
         setCompletedTodayError(null);
+        next.completedToday = todayCompleted;
       } else {
         setCompletedToday([]);
         setCompletedTodayError('Completed summary unavailable');
@@ -471,8 +514,12 @@ export default function DailyWorkbench() {
 
       if (roadshowRes.status === 'fulfilled') {
         const upcomingRoadshows = roadshowRes.value.filter(item => item.status === 'pending' || item.status === 'reschedule');
-        setRoadshowsToday(upcomingRoadshows.filter(item => isDhakaYmd(item.scheduledAt, todayYmd)));
-        setRoadshowsTomorrow(upcomingRoadshows.filter(item => isDhakaYmd(item.scheduledAt, tomorrowYmd)));
+        const roadToday = upcomingRoadshows.filter(item => isDhakaYmd(item.scheduledAt, todayYmd));
+        const roadTomorrow = upcomingRoadshows.filter(item => isDhakaYmd(item.scheduledAt, tomorrowYmd));
+        setRoadshowsToday(roadToday);
+        setRoadshowsTomorrow(roadTomorrow);
+        next.roadshowsToday = roadToday;
+        next.roadshowsTomorrow = roadTomorrow;
       } else {
         setRoadshowsToday([]);
         setRoadshowsTomorrow([]);
@@ -482,10 +529,28 @@ export default function DailyWorkbench() {
       if (followUpAllRes.status === 'rejected' && scheduledRangeRes.status === 'rejected') {
         const denied = isForbiddenError(followUpAllRes.reason) && isForbiddenError(scheduledRangeRes.reason);
         if (denied) {
+          // Access revoked server-side: seeded work must not stand.
           setForbidden(true);
-        } else {
+        } else if (!workbenchSeedRef.current) {
           setError('Daily work could not be loaded.');
         }
+      }
+
+      // Write-through: the next cold open paints this bundle. Only
+      // when both primary sources are fresh — a partial failure
+      // never overwrites a good seed with empties.
+      if (followUpAllRes.status === 'fulfilled' && scheduledRangeRes.status === 'fulfilled') {
+        setWorkbenchUpdatedAt(Date.now());
+        writePersistentCache(user.id, `workbench:${todayYmd}`, {
+          overdueFollowUps: next.overdueFollowUps ?? [],
+          todayFollowUps: next.todayFollowUps ?? [],
+          tomorrowFollowUps: next.tomorrowFollowUps ?? [],
+          scheduledToday: next.scheduledToday ?? [],
+          scheduledTomorrow: next.scheduledTomorrow ?? [],
+          completedToday: next.completedToday ?? [],
+          roadshowsToday: next.roadshowsToday ?? [],
+          roadshowsTomorrow: next.roadshowsTomorrow ?? [],
+        });
       }
     } catch (err) {
       if (isForbiddenError(err)) {
@@ -495,6 +560,7 @@ export default function DailyWorkbench() {
       }
     } finally {
       setLoading(false);
+      setWorkbenchRefreshing(false);
     }
   }, [user, todayYmd, tomorrowYmd, canViewRoadshows]);
 
@@ -699,6 +765,7 @@ export default function DailyWorkbench() {
           </>
         )}
       />
+      <CacheFreshness updatedAt={workbenchUpdatedAt} refreshing={workbenchRefreshing} />
 
       {/* My numbers — the caller's OWN seven KPIs (KPI drill-down,
           2026-11-13). From the already-loaded overview self row, so no
