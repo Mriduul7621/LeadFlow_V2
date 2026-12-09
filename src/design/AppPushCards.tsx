@@ -1,7 +1,7 @@
 import React from 'react';
 import { Capacitor } from '@capacitor/core';
 import { App as CapacitorApp } from '@capacitor/app';
-import { Download, RefreshCw } from 'lucide-react';
+import { Download, RefreshCw, CheckCircle2 } from 'lucide-react';
 import { useTranslation } from '../modules/shared/utils/translations';
 import { ANDROID_APK_DOWNLOAD_URL } from '../native/androidPromo';
 import {
@@ -11,6 +11,15 @@ import {
   type VersionConfig,
 } from './appCards';
 import { isHubEmbeddedSession } from '../modules/auth/services/hubEntry';
+import {
+  downloadUpdate,
+  inAppUpdateAvailable,
+  installUpdate,
+  resolveUpdateUrl,
+  updateBarView,
+  type DownloadProgress,
+  type UpdatePhase,
+} from './inAppUpdate';
 
 /**
  * AppPushCards — the two minimal center cards (Mahadi, 2026-12-09;
@@ -20,12 +29,18 @@ import { isHubEmbeddedSession } from '../modules/auth/services/hubEntry';
  *     orange Download button + small "Later". Every mobile-web
  *     visit; Later dismisses this visit only. Never in the
  *     installed app, never on desktop.
- *  2. Force update: icon + "Update Required" + "Update Now", no
- *     dismiss. Inside the installed app only, driven by the remote
- *     min-version config at /version.json (public/version.json —
- *     Mahadi edits minVersion + downloadUrl there; see
+ *  2. Force update: Messenger-style bottom bar — "Update
+ *     available" + Update button → in-app download progress % →
+ *     "Download complete" + Install button → system installer
+ *     (Mahadi, 2026-12-09; ported from Agent Hub 63a2ad7). No
+ *     dismiss; it clears only after updating. Inside the
+ *     installed app only, driven by the remote min-version
+ *     config at /version.json (public/version.json — Mahadi
+ *     edits minVersion + downloadUrl there; see
  *     docs/APP_UPDATE.md). Bad config / fetch failure fails open
- *     and retries next launch.
+ *     and retries next launch. Without the native updater
+ *     plugin (older APK, iOS, browser) the bar's button keeps
+ *     the plain download-link behaviour.
  *
  * Decision logic lives in ./appCards.ts (unit-tested).
  *
@@ -90,19 +105,7 @@ export default function AppPushCards() {
   if (embeddedHub) return null;
 
   if (forceConfig) {
-    return (
-      <div className="lf-push-overlay" role="alertdialog" aria-modal="true" aria-labelledby="lf-update-title">
-        <div className="lf-push-card">
-          <div className="lf-push-icon lf-push-icon--olive" aria-hidden="true">
-            <RefreshCw strokeWidth={2.2} />
-          </div>
-          <h2 id="lf-update-title">{t('updateRequired')}</h2>
-          <a className="lf-push-button" href={forceConfig.downloadUrl}>
-            {t('updateNow')}
-          </a>
-        </div>
-      </div>
-    );
+    return <ForceUpdateBar config={forceConfig} />;
   }
 
   if (!showDownload || laterClicked) return null;
@@ -120,6 +123,101 @@ export default function AppPushCards() {
         <button type="button" className="lf-push-later" onClick={() => setLaterClicked(true)}>
           {t('later')}
         </button>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Force-update bottom bar (Mahadi, 2026-12-09): slim Messenger/
+ * Facebook-style bar over a dimmed app, blocking with no dismiss
+ * — it clears only after updating. Update downloads the APK
+ * in-app with progress; then the action becomes Install and opens
+ * the system installer. Without the native plugin (older APK /
+ * non-Android) the action is the plain download link, exactly as
+ * the old center card behaved. Embedded Hub mode never renders
+ * this (parent returns null on the embedded marker).
+ */
+function ForceUpdateBar({ config }: { config: VersionConfig }) {
+  const { t } = useTranslation();
+  const [phase, setPhase] = React.useState<UpdatePhase>('idle');
+  const [progress, setProgress] = React.useState<DownloadProgress | null>(null);
+  const downloadUrl = resolveUpdateUrl(config.downloadUrl, window.location.origin);
+  const native = inAppUpdateAvailable() && downloadUrl !== null;
+  const view = updateBarView(phase, progress);
+
+  const startDownload = async () => {
+    if (!downloadUrl) return;
+    setPhase('downloading');
+    setProgress(null);
+    try {
+      await downloadUpdate(downloadUrl, setProgress);
+      setPhase('ready');
+    } catch {
+      setPhase('error');
+    }
+  };
+
+  const startInstall = async () => {
+    try {
+      const res = await installUpdate();
+      setPhase(res === 'needs-permission' ? 'needs-permission' : 'installing');
+    } catch {
+      setPhase('error');
+    }
+  };
+
+  const title =
+    view.title === 'downloading'
+      ? `${t('updateDownloading')}${view.percent !== null ? ` ${view.percent}%` : ''}`
+      : view.title === 'complete'
+        ? t('updateComplete')
+        : t('updateAvailable');
+
+  return (
+    <div className="lf-update-overlay" role="alertdialog" aria-modal="true" aria-label={t('updateAvailable')}>
+      <div className="lf-update-bar-wrap">
+        <div className="lf-update-bar">
+          <div className="lf-update-row">
+            <span className="lf-update-icon" aria-hidden="true">
+              {view.downloaded ? <CheckCircle2 strokeWidth={2.2} /> : <RefreshCw strokeWidth={2.2} />}
+            </span>
+            <div className="lf-update-text">
+              <p className="lf-update-title">{title}</p>
+              {view.showProgress ? (
+                <div
+                  className="lf-update-progress"
+                  role="progressbar"
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={view.percent ?? undefined}
+                >
+                  <div
+                    className="lf-update-progress-fill"
+                    style={{ width: view.percent === null ? '35%' : `${view.percent}%` }}
+                  />
+                </div>
+              ) : view.note === 'allow-install' ? (
+                <p className="lf-update-note">{t('updateAllowInstall')}</p>
+              ) : view.note === 'failed' ? (
+                <p className="lf-update-note">{t('updateDownloadFailed')}</p>
+              ) : null}
+            </div>
+            {!native ? (
+              <a className="lf-update-action" href={config.downloadUrl}>
+                {t('updateAction')}
+              </a>
+            ) : view.action === 'install' ? (
+              <button type="button" className="lf-update-action" onClick={() => void startInstall()}>
+                {t('updateInstall')}
+              </button>
+            ) : view.action !== null ? (
+              <button type="button" className="lf-update-action" onClick={() => void startDownload()}>
+                {view.action === 'retry' ? t('updateRetry') : t('updateAction')}
+              </button>
+            ) : null}
+          </div>
+        </div>
       </div>
     </div>
   );
