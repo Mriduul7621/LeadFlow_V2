@@ -10,6 +10,10 @@ import {
   clearUserCaches,
   clearLegacyGlobalCaches,
 } from '../../../services/localDb';
+import {
+  markHubEmbeddedSession,
+  readHubEntryClaims,
+} from '../services/hubEntry';
 
 /**
  * authStore.ts
@@ -98,6 +102,18 @@ export const useAuthStore = create<AuthState>()(
       isOfflineMode: persistedAuthSeed.isOfflineMode,
       login: (user, token, isOffline = false) => {
         localStorage.setItem('leadflow_last_activity', Date.now().toString());
+        // Embedded-mode marker (Mahadi update policy, 2026-12-09):
+        // a hub-entry session marks this browser session embedded
+        // (download/update cards suppressed — the Hub owns
+        // updating). Mark-only here: standalone and reissued
+        // tokens carry no entry claim, so clearing on a non-hub
+        // token would wrongly end embedded mode after an in-embed
+        // password change. The marker is sessionStorage-scoped —
+        // it dies with the tab/webview session, so a later direct
+        // standalone open shows the cards again.
+        if (readHubEntryClaims(token).entry === 'hub') {
+          markHubEmbeddedSession();
+        }
         set({ user, token: token || null, isAuthenticated: true, isInitialized: true, isOfflineMode: isOffline });
       },
       logout: () => {

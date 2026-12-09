@@ -62,3 +62,57 @@ export function isHubOwnedPath(path: string): boolean {
   const p = String(path || '');
   return p === '/settings' || p.startsWith('/settings/') || p === '/users' || p.startsWith('/users/');
 }
+
+/**
+ * Embedded-session marker (Mahadi update policy, 2026-12-09):
+ * update push reaches LH/LF only through Agent Hub, so when
+ * LeadFlow is entered embedded via the Hub it must not show its
+ * own download/update card — the Hub owns updating. Standalone
+ * LeadFlow keeps the cards exactly as before.
+ *
+ * The marker is SESSION-scoped (sessionStorage): it is set on a
+ * Hub hand-off arrival and whenever a hub-entry session token is
+ * established, survives in-app navigation and refresh inside the
+ * embedded session, and dies with the tab/webview session. A
+ * later direct (standalone) open therefore shows the cards again
+ * even if a persisted hub-entry token is restored — the token
+ * claim alone never suppresses. Signing out inside the embed
+ * keeps the marker (still embedded context); it ends only with
+ * the browser session.
+ */
+export const HUB_EMBEDDED_SESSION_KEY = 'lf-hub-embedded-session';
+
+export type SessionStorageLike = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
+
+function defaultSessionStorage(): SessionStorageLike | null {
+  try {
+    return typeof sessionStorage !== 'undefined' ? sessionStorage : null;
+  } catch {
+    return null;
+  }
+}
+
+export function markHubEmbeddedSession(storage: SessionStorageLike | null = defaultSessionStorage()): void {
+  try {
+    storage?.setItem(HUB_EMBEDDED_SESSION_KEY, '1');
+  } catch {
+    // Storage unavailable (private mode etc.) — suppression is
+    // best-effort; the cards failing open is the safe direction.
+  }
+}
+
+export function clearHubEmbeddedSession(storage: SessionStorageLike | null = defaultSessionStorage()): void {
+  try {
+    storage?.removeItem(HUB_EMBEDDED_SESSION_KEY);
+  } catch {
+    // See markHubEmbeddedSession.
+  }
+}
+
+export function isHubEmbeddedSession(storage: SessionStorageLike | null = defaultSessionStorage()): boolean {
+  try {
+    return storage?.getItem(HUB_EMBEDDED_SESSION_KEY) === '1';
+  } catch {
+    return false;
+  }
+}

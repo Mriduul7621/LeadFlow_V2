@@ -10,6 +10,7 @@ import {
   shouldShowDownloadCard,
   type VersionConfig,
 } from './appCards';
+import { isHubEmbeddedSession } from '../modules/auth/services/hubEntry';
 
 /**
  * AppPushCards — the two minimal center cards (Mahadi, 2026-12-09;
@@ -27,14 +28,22 @@ import {
  *     and retries next launch.
  *
  * Decision logic lives in ./appCards.ts (unit-tested).
+ *
+ * Embedded via Agent Hub (Mahadi update policy, 2026-12-09):
+ * neither card renders — update push reaches LeadFlow only
+ * through the Hub. Signal: the session-scoped marker in
+ * modules/auth/services/hubEntry.ts, read once at mount (a Hub
+ * hand-off is a full navigation, so the marker is already set).
  */
 export default function AppPushCards() {
   const { t } = useTranslation();
+  const [embeddedHub] = React.useState(() => isHubEmbeddedSession());
   const [laterClicked, setLaterClicked] = React.useState(false);
   const [showDownload, setShowDownload] = React.useState(false);
   const [forceConfig, setForceConfig] = React.useState<VersionConfig | null>(null);
 
   React.useEffect(() => {
+    if (embeddedHub) return;
     const isNative = Capacitor.isNativePlatform();
     if (isNative) {
       // Force-update check (installed app only).
@@ -47,7 +56,7 @@ export default function AppPushCards() {
           ]);
           if (!res.ok) return;
           const config = parseVersionConfig(await res.json());
-          if (!cancelled && shouldForceUpdate({ isNative, installedVersion: info.version, config })) {
+          if (!cancelled && shouldForceUpdate({ isNative, installedVersion: info.version, config, embeddedHub })) {
             setForceConfig(config);
           }
         } catch {
@@ -69,11 +78,16 @@ export default function AppPushCards() {
       viewportWidth: window.innerWidth,
       maxTouchPoints: navigator.maxTouchPoints ?? 0,
       dismissedThisVisit: false,
+      embeddedHub,
     });
     if (!show) return;
     const timer = window.setTimeout(() => setShowDownload(true), 600);
     return () => window.clearTimeout(timer);
+    // embeddedHub is read once at mount (Hub hand-off = full navigation).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  if (embeddedHub) return null;
 
   if (forceConfig) {
     return (
