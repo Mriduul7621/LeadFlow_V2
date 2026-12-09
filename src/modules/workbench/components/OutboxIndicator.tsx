@@ -28,16 +28,11 @@ import {
   type OutboxCounts,
 } from '../../leads/services/followUpOutbox';
 import { syncFollowUpsNow } from '../../leads/services/followUpSync';
+import { formatDateTimeDdMmYyyy } from '../../shared/utils/dateFormat';
 
 function formatQueuedAt(iso: string): string {
   try {
-    return new Date(iso).toLocaleString('en-GB', {
-      timeZone: 'Asia/Dhaka',
-      day: 'numeric',
-      month: 'short',
-      hour: 'numeric',
-      minute: '2-digit',
-    });
+    return formatDateTimeDdMmYyyy(iso);
   } catch {
     return iso;
   }

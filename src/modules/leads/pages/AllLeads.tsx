@@ -23,6 +23,7 @@ import NoAccessYet from '../../shared/components/NoAccessYet';
 import { isForbiddenError } from '../../shared/api/forbidden';
 import { EnterprisePageHeader } from '../../workspace/components/EnterprisePrimitives';
 import { relativeTimeLabel } from '../../shared/utils/relativeTime';
+import { formatDateDdMmYyyy, formatDateTimeDdMmYyyy } from '../../shared/utils/dateFormat';
 
 export default function AllLeads() {
   const { user } = useAuthStore();
@@ -676,7 +677,7 @@ export default function AllLeads() {
 
                            {/* Upload timestamp */}
                            <td className="p-4 px-6 font-mono text-slate-400 text-[10px]">
-                              {lead.timestamp ? new Date(lead.timestamp).toLocaleDateString('en-GB') : 'N/A'}
+                              {lead.timestamp ? formatDateDdMmYyyy(lead.timestamp) : 'N/A'}
                            </td>
 
                            {/* Row Controls */}
@@ -960,12 +961,12 @@ export default function AllLeads() {
                               <div key={aIdx} className="p-4 bg-[#FBFAF8] border border-slate-100 rounded-sm space-y-1.5 text-[11px]">
                                  <div className="flex justify-between items-center bg-white border border-slate-100 px-3 py-1.5">
                                     <span className="font-bold text-[#978C21] uppercase tracking-wider">{audit.status}</span>
-                                    <span className="text-[9px] text-slate-400 font-medium font-mono">{new Date(audit.date).toLocaleString()}</span>
+                                    <span className="text-[9px] text-slate-400 font-medium font-mono">{formatDateTimeDdMmYyyy(audit.date)}</span>
                                  </div>
                                  <p className="text-slate-700 italic px-1 font-semibold">"{audit.remarks || 'No interaction remarks provided'}"</p>
                                  <div className="flex justify-between items-center text-[9px] text-slate-400 pt-1.5 border-t border-slate-100/50">
                                     <span>Log Writer: {audit.updatedBy || 'N/A'}</span>
-                                    {audit.nextFollowUpDate && <span className="text-emerald-600 font-bold">Follow up set: {new Date(audit.nextFollowUpDate).toLocaleDateString()}</span>}
+                                    {audit.nextFollowUpDate && <span className="text-emerald-600 font-bold">Follow up set: {formatDateDdMmYyyy(audit.nextFollowUpDate)}</span>}
                                  </div>
                               </div>
                            ))}

@@ -35,6 +35,7 @@ import { orgService, Department, HierarchyConfig, ReportingOption } from '../../
 import { ApiError } from '../../shared/api/http';
 import { useAuthStore } from '../../auth/store/authStore';
 import { RolePermission, User } from '../../shared/types';
+import { formatDateTimeDdMmYyyy } from '../../shared/utils/dateFormat';
 
 
 /* ------------------------------------------------------------------ */
@@ -2583,7 +2584,7 @@ export default function UserManagement() {
                     <div className="p-3 bg-red-50 border border-red-200 rounded-lg space-y-2">
                       <p className="text-xs font-bold text-red-700">
                         This account is locked after {editingUser.failedLoginAttempts ?? 0} failed sign-ins — it opens
-                        again at {new Date(editingUser.lockedUntil).toLocaleString('en-GB')}.
+                        again at {formatDateTimeDdMmYyyy(editingUser.lockedUntil)}.
                       </p>
                       <p className="text-xs text-red-600">
                         Unlocking lets them sign in immediately. The lock returns if they fail again.

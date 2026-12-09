@@ -6,6 +6,7 @@ import {
   type StageRulesInput,
   type StageRuleField,
 } from '../services/dangerZoneService';
+import { formatDateTimeDdMmYyyy } from '../../shared/utils/dateFormat';
 
 /**
  * DangerZoneStageRules.tsx — the DZ-6 stage rules + terminal editor.
@@ -224,7 +225,7 @@ export default function DangerZoneStageRules(props: { onLocked: () => void }) {
 
       {lastChange && (
         <p className="text-[11px] font-bold text-slate-500">
-          Last change: version {lastChange.version} — {new Date(lastChange.createdAt).toLocaleString('en-GB')}.
+          Last change: version {lastChange.version} — {formatDateTimeDdMmYyyy(lastChange.createdAt)}.
           {lastChange.oldValue ? ' The previous values are in the audit log.' : ' First save.'}
         </p>
       )}

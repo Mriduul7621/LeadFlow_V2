@@ -75,7 +75,7 @@ describe('enterpriseData — Dhaka day arithmetic', () => {
   });
 
   it('formatDhakaShort / formatDhakaTime render in Dhaka terms', () => {
-    assert.equal(formatDhakaShort('2026-11-12T00:00:00.000Z'), '12 Nov');
+    assert.equal(formatDhakaShort('2026-11-12T00:00:00.000Z'), '12/11/2026');
     // 04:30 UTC is 10:30 in Dhaka (en-GB hour12 renders "am").
     assert.match(formatDhakaTime('2026-11-19T04:30:00.000Z'), /^10:30\s?am$/i);
   });
@@ -94,9 +94,9 @@ describe('enterpriseData — dueLabel', () => {
     assert.equal(dueLabel('2026-11-19T18:00:00.000Z', NOON_19_NOV), 'Tomorrow');
   });
 
-  it('later dates render as a short Dhaka date; invalid input renders empty', () => {
-    assert.equal(dueLabel('2026-11-25T04:00:00.000Z', NOON_19_NOV), '25 Nov');
-    assert.equal(dueLabel('2026-12-01T04:00:00.000Z', NOON_19_NOV), '1 Dec');
+  it('later dates render as dd/mm/yyyy; invalid input renders empty', () => {
+    assert.equal(dueLabel('2026-11-25T04:00:00.000Z', NOON_19_NOV), '25/11/2026');
+    assert.equal(dueLabel('2026-12-01T04:00:00.000Z', NOON_19_NOV), '01/12/2026');
     assert.equal(dueLabel('not-a-date', NOON_19_NOV), '');
   });
 });

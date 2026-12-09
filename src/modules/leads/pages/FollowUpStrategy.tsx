@@ -20,6 +20,7 @@ import {
 } from '../../workspace/utils/teamWorkspaceData';
 import type { DropdownOption, Lead } from '../../shared/types';
 import type { TeamOverviewPerson } from '../../team/services/teamOverviewService';
+import DateField from '../../shared/components/DateField';
 
 type Bucket = 'overdue' | 'today' | 'upcoming' | 'noaction';
 
@@ -776,11 +777,11 @@ export default function FollowUpStrategy() {
                 </label>
                 <label className="ep-field-label">
                   Next follow-up{outcomeIsTerminal ? ' (not needed — terminal status)' : ''}
-                  <input
-                    type="datetime-local"
+                  <DateField
+                    mode="datetime"
                     className="ep-input"
                     value={outcomeNext}
-                    onChange={e => setOutcomeNext(e.target.value)}
+                    onChange={setOutcomeNext}
                     disabled={outcomeIsTerminal}
                   />
                 </label>
@@ -848,11 +849,11 @@ export default function FollowUpStrategy() {
                 </label>
                 <label className="ep-field-label">
                   Follow-up date &amp; time
-                  <input
-                    type="datetime-local"
+                  <DateField
+                    mode="datetime"
                     className="ep-input"
                     value={addWhen}
-                    onChange={e => setAddWhen(e.target.value)}
+                    onChange={setAddWhen}
                   />
                 </label>
                 <label className="ep-field-label">

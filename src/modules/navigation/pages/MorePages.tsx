@@ -19,6 +19,7 @@ import type { SystemNotification } from '../../shared/types';
 import { notificationService } from '../../notifications/services/notificationService';
 import { resolveFeatureRouteAccess } from '../../../layouts/featureRouteAccess';
 import { EnterprisePageHeader } from '../../workspace/components/EnterprisePrimitives';
+import { formatDateTimeDdMmYyyy } from '../../shared/utils/dateFormat';
 
 type IconComponent = ComponentType<LucideProps>;
 
@@ -179,7 +180,7 @@ export function NotificationsPage() {
                   <span className="flex items-center justify-between gap-3">
                     <strong className="truncate text-sm font-semibold text-stone-800">{notification.title}</strong>
                     <time className="shrink-0 text-[11px] text-stone-500" dateTime={notification.date}>
-                      {new Date(notification.date).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}
+                      {formatDateTimeDdMmYyyy(notification.date)}
                     </time>
                   </span>
                   <span className="mt-1 block text-xs leading-5 text-stone-600">{notification.message}</span>

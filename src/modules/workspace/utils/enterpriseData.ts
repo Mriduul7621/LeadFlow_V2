@@ -1,4 +1,5 @@
 import type { DropdownOption } from '../../shared/types';
+import { formatDateDdMmYyyy } from '../../shared/utils/dateFormat';
 
 /**
  * enterpriseData.ts — pure data shaping for the enterprise role
@@ -61,17 +62,9 @@ export function dhakaDayLabel(dayKey: string): string {
   });
 }
 
-/** '12 Nov' style short date for a Dhaka instant. */
+/** dd/mm/yyyy date for a Dhaka instant (Mahadi, 2026-12-09). */
 export function formatDhakaShort(iso: string): string {
-  try {
-    return new Date(iso).toLocaleDateString('en-GB', {
-      timeZone: 'Asia/Dhaka',
-      day: 'numeric',
-      month: 'short',
-    });
-  } catch {
-    return iso;
-  }
+  return formatDateDdMmYyyy(iso, iso);
 }
 
 /** '10:30 am' style Dhaka time for an instant. */
@@ -90,7 +83,7 @@ export function formatDhakaTime(iso: string): string {
 
 /**
  * A follow-up's due label in Dhaka terms: "Overdue · 2 days",
- * "Today · 10:30 am", "Tomorrow", or "12 Nov". The overdue day
+ * "Today · 10:30 am", "Tomorrow", or "12/11/2026". The overdue day
  * count is whole Dhaka days past the due day.
  */
 export function dueLabel(iso: string, now: Date = new Date()): string {

@@ -765,7 +765,7 @@ describe('new KPI cards — rendering (never-empty rule)', () => {
     };
     const html = renderContent({ level, kpi: 'noAction', leads });
     assert.ok(html.includes('Karim Uddin'), 'the lead is listed');
-    assert.ok(html.includes('Entered 10 Nov 2026'), 'the entry date renders in Dhaka');
+    assert.ok(html.includes('Entered 10/11/2026'), 'the entry date renders dd/mm/yyyy in Dhaka');
   });
 
   it('the enterprise KpiCard renders the new cards — No Action Alert as an alert-toned link', () => {

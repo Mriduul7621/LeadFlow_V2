@@ -7,6 +7,7 @@ import {
   type RoleDefaultsForEdit,
   type RoleDefaultsInput,
 } from '../services/dangerZoneService';
+import { formatDateTimeDdMmYyyy } from '../../shared/utils/dateFormat';
 
 /**
  * DangerZoneRoleDefaults.tsx — the DZ-5 role-defaults editor.
@@ -273,7 +274,7 @@ export default function DangerZoneRoleDefaults({ onLocked }: { onLocked: () => v
       {lastChange && (
         <div className="space-y-1">
           <p className="text-[11px] font-bold text-slate-500">
-            Last change: version {lastChange.version} — {new Date(lastChange.createdAt).toLocaleString('en-GB')}.
+            Last change: version {lastChange.version} — {formatDateTimeDdMmYyyy(lastChange.createdAt)}.
           </p>
           <ul className="space-y-0.5">
             {diffLines(lastChange.oldValue, lastChange.newValue).map((line, i) => (

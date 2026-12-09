@@ -16,6 +16,7 @@
  */
 
 import ExcelJS from 'exceljs';
+import { formatDateDdMmYyyy, formatDateTimeDdMmYyyy } from '../../src/modules/shared/utils/dateFormat.js';
 
 export type KpiExportLevel = 'people' | 'leads';
 
@@ -42,12 +43,7 @@ export function dhakaDateText(value: string | Date | null | undefined): string {
   if (!value) return '';
   const d = value instanceof Date ? value : new Date(value);
   if (Number.isNaN(d.getTime())) return '';
-  return d.toLocaleDateString('en-GB', {
-    timeZone: 'Asia/Dhaka',
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-  });
+  return formatDateDdMmYyyy(d, '');
 }
 
 export async function buildKpiExportWorkbook(input: {
@@ -67,14 +63,7 @@ export async function buildKpiExportWorkbook(input: {
   const sheet = workbook.addWorksheet(SHEET_NAME);
 
   const rows = input.level === 'people' ? (input.peopleRows ?? []) : (input.leadRows ?? []);
-  const generatedText = (input.generatedAt ?? new Date()).toLocaleString('en-GB', {
-    timeZone: 'Asia/Dhaka',
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
+  const generatedText = formatDateTimeDdMmYyyy(input.generatedAt ?? new Date());
   const countText = input.totalRows != null && input.totalRows > rows.length
     ? `${rows.length} rows (of ${input.totalRows} total)`
     : `${rows.length} row${rows.length === 1 ? '' : 's'}`;

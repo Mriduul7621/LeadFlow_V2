@@ -400,7 +400,7 @@ describe('Meeting notifications + reminder runner (PR E)', () => {
   it('formatDhakaDateTime renders the stored UTC instant in Asia/Dhaka, in any process timezone', () => {
     const text = formatDhakaDateTime(T1);
     assert.ok(text, 'formats');
-    assert.match(text!, /10 Mar 2027/);
+    assert.match(text!, /10\/03\/2027/);
     // 10:00 UTC is 16:00 in Dhaka — a process-local render in a UTC
     // process would say 10:00, so this pins the explicit timeZone.
     assert.match(text!, /4:00\s*pm/i);

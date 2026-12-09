@@ -53,6 +53,7 @@ import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { EnterprisePageHeader } from '../../workspace/components/EnterprisePrimitives';
 import { useCallerTeam } from '../../team/hooks/useCallerTeam';
+import DateField from '../../shared/components/DateField';
 
 /**
  * TaskCalendar.tsx — Microsoft-style rebuild (calendar upgrade PR D)
@@ -1470,7 +1471,7 @@ function EventFormModal({ initial, currentUserId, onClose, onSubmit }: FormProps
           <div className="grid grid-cols-3 gap-3">
             <div>
               <span className={labelCls}>Date</span>
-              <input type="date" value={f.date} onChange={e => set({ date: e.target.value })} className={inputCls} />
+              <DateField value={f.date} onChange={date => set({ date })} className={inputCls} />
             </div>
             <div>
               <span className={labelCls}>Start</span>

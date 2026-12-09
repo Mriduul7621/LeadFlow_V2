@@ -21,6 +21,7 @@ import { apiRequest } from '../../shared/api/http';
 import { cn } from '../../../lib/utils';
 import { EnterprisePageHeader } from '../../workspace/components/EnterprisePrimitives';
 import { relativeTimeLabel } from '../../shared/utils/relativeTime';
+import { formatDateTimeDdMmYyyy } from '../../shared/utils/dateFormat';
 
 interface AuditLogEntry {
   id: string;
@@ -40,15 +41,7 @@ interface AuditLogEntry {
 function formatAuditDate(value: string): string {
   const date = new Date(value);
   if (!Number.isFinite(date.getTime())) return value || '—';
-  return date.toLocaleString('en-GB', {
-    timeZone: 'Asia/Dhaka',
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: true,
-  });
+  return formatDateTimeDdMmYyyy(date);
 }
 
 function searchableText(row: AuditLogEntry): string {

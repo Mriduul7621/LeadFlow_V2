@@ -26,6 +26,7 @@ import { cn } from '../../../lib/utils';
 import { apiRequest } from '../../shared/api/http';
 import { EnterprisePageHeader } from '../../workspace/components/EnterprisePrimitives';
 import { relativeTimeLabel } from '../../shared/utils/relativeTime';
+import { formatDateTimeDdMmYyyy } from '../../shared/utils/dateFormat';
 
 interface DeleteRequestItem {
   id: string;
@@ -53,7 +54,7 @@ function dhakaDateTime(iso: string | null): string {
   if (!iso) return '—';
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '—';
-  return d.toLocaleString('en-GB', { timeZone: 'Asia/Dhaka', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  return formatDateTimeDdMmYyyy(d);
 }
 
 function StatusPill({ status }: { status: DeleteRequestItem['status'] }) {

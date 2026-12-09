@@ -39,7 +39,7 @@ describe('Hub-style header — Dhaka utility-bar clock', () => {
     // 05:59:24 UTC is 11:59:24 in Dhaka (UTC+6) on the same morning.
     assert.equal(
       formatDhakaDateTime(new Date('2026-11-04T05:59:24Z')),
-      'Wednesday, 4 November 2026 · 11:59:24 AM',
+      'Wednesday, 04/11/2026 · 11:59:24 AM',
     );
   });
 
@@ -48,11 +48,11 @@ describe('Hub-style header — Dhaka utility-bar clock', () => {
     // must roll over even though UTC (and any US/EU device) has not.
     assert.equal(
       formatDhakaDateTime(new Date('2026-11-04T18:30:00Z')),
-      'Thursday, 5 November 2026 · 12:30:00 AM',
+      'Thursday, 05/11/2026 · 12:30:00 AM',
     );
     assert.equal(
       formatDhakaDateTime(new Date('2026-01-01T00:00:00Z')),
-      'Thursday, 1 January 2026 · 6:00:00 AM',
+      'Thursday, 01/01/2026 · 6:00:00 AM',
     );
   });
 

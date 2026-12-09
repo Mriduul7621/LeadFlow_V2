@@ -15,6 +15,8 @@ import {
 import NoAccessYet from '../../shared/components/NoAccessYet';
 import { isForbiddenError } from '../../shared/api/forbidden';
 import { dhakaYmdParts } from '../../workspace/utils/enterpriseData';
+import { formatDateDdMmYyyy } from '../../shared/utils/dateFormat';
+import DateField from '../../shared/components/DateField';
 
 /**
  * RoadshowPage — Role Redesign Batch 4 (Manager board screen 11,
@@ -80,11 +82,7 @@ function dateInputValue(value: string): string {
 function formatDate(value: string): string {
   const date = new Date(value);
   if (!Number.isFinite(date.getTime())) return 'Date unavailable';
-  return new Intl.DateTimeFormat('en-BD', {
-    timeZone: 'Asia/Dhaka',
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  }).format(date);
+  return `${formatDateDdMmYyyy(date)} • ${dhakaTimeLabel(value)}`;
 }
 
 /** Board card date line pieces (M11): "Today • 4:00 PM" etc. */
@@ -96,7 +94,7 @@ function dhakaDayLabel(value: string): string {
   const diff = Math.round((Date.UTC(y, m - 1, d) - Date.UTC(today.y, today.m - 1, today.d)) / 86400000);
   if (diff === 0) return 'Today';
   if (diff === 1) return 'Tomorrow';
-  return new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Dhaka', day: 'numeric', month: 'short' }).format(date);
+  return formatDateDdMmYyyy(date);
 }
 
 function dhakaTimeLabel(value: string): string {
@@ -388,7 +386,7 @@ export default function RoadshowPage() {
             </label>
             <label className="space-y-1.5 text-xs font-medium text-stone-600">
               Date and time
-              <input required type="datetime-local" value={form.scheduledAt} onChange={event => setForm(current => ({ ...current, scheduledAt: event.target.value }))} className="ep-input" />
+              <DateField required mode="datetime" value={form.scheduledAt} onChange={scheduledAt => setForm(current => ({ ...current, scheduledAt }))} className="ep-input" />
               <span className="block text-[11px] text-stone-400">Bangladesh time (Asia/Dhaka)</span>
             </label>
             {editingId && (

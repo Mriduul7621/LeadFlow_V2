@@ -28,6 +28,7 @@ import { cn } from '../../../lib/utils';
 import { useAuthStore } from '../../auth/store/authStore';
 import { usePermissions } from '../../shared/hooks/usePermissions';
 import { useRoadshowAccess } from '../../shared/hooks/useRoadshowAccess';
+import { formatDateDdMmYyyy, formatDateTimeDdMmYyyy } from '../../shared/utils/dateFormat';
 import { leadService, type FollowUpQueueItem, type LeadSlaInfo } from '../../leads/services/leadService';
 import { scheduledActivityService, type ScheduledActivity } from '../../scheduledActivities/services/scheduledActivityService';
 import { roadshowService, type Roadshow } from '../../roadshows/services/roadshowService';
@@ -44,6 +45,7 @@ import { useCallerTeam } from '../../team/hooks/useCallerTeam';
 import { getSelfPerson } from '../../team/services/teamOverviewService';
 import HomeViewSwitch from '../../team/components/HomeViewSwitch';
 import { EnterprisePageHeader } from '../../workspace/components/EnterprisePrimitives';
+import DateField from '../../shared/components/DateField';
 
 /** ------------------------------------------------------------
  * Daily Workbench — focused daily lead execution workspace.
@@ -84,14 +86,7 @@ function formatDhakaDue(iso: string): string {
   try {
     const d = new Date(iso);
     if (!Number.isFinite(d.getTime())) return '—';
-    return d.toLocaleString('en-GB', {
-      timeZone: 'Asia/Dhaka',
-      day: 'numeric',
-      month: 'short',
-      hour: '2-digit',
-      minute: '2-digit',
-      hour12: true,
-    });
+    return formatDateTimeDdMmYyyy(d);
   } catch {
     return iso || '—';
   }
@@ -670,7 +665,7 @@ export default function DailyWorkbench() {
   const dhakaDisplay = useMemo(() => {
     try {
       const now = getDhakaNow();
-      return now.toLocaleDateString('en-GB', { timeZone: 'Asia/Dhaka', day: 'numeric', month: 'short', year: 'numeric' });
+      return formatDateDdMmYyyy(now);
     } catch {
       return todayYmd;
     }
@@ -1124,7 +1119,7 @@ export default function DailyWorkbench() {
               </label>
               <label className="space-y-1.5 block">
                 <span className="text-[11px] font-semibold text-stone-500">Scheduled At</span>
-                <input type="datetime-local" value={editForm.scheduledAt} onChange={e => setEditForm({ ...editForm, scheduledAt: e.target.value })} className="ep-input" />
+                <DateField mode="datetime" value={editForm.scheduledAt} onChange={scheduledAt => setEditForm({ ...editForm, scheduledAt })} className="ep-input" />
               </label>
               <label className="space-y-1.5 block">
                 <span className="text-[11px] font-semibold text-stone-500">Remarks</span>

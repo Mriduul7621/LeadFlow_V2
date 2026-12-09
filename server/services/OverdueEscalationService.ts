@@ -46,6 +46,7 @@
 import { getPool } from '../database/connection.js';
 import { createId, fallbackStore } from '../fallbackStore.js';
 import { storedTimestampIso } from '../utils/businessTime.js';
+import { formatDateDdMmYyyy } from '../../src/modules/shared/utils/dateFormat.js';
 import {
   getTerminalStatusNames,
   getTerminalStatusNamesFallback,
@@ -91,15 +92,11 @@ export function overdueDaysText(nextFollowUpAt: string | Date, now: Date = new D
   return String(Math.max(1, Math.floor((now.getTime() - dueMs) / DAY_MS)));
 }
 
-/** Dhaka short date (DD MMM) for the message copy. */
+/** Dhaka date (dd/mm/yyyy) for the message copy. */
 function dhakaShortDate(value: string | Date): string {
   const ms = toMs(value);
   if (ms === null) return '';
-  return new Intl.DateTimeFormat('en-GB', {
-    timeZone: 'Asia/Dhaka',
-    day: '2-digit',
-    month: 'short',
-  }).format(new Date(ms));
+  return formatDateDdMmYyyy(new Date(ms), '');
 }
 
 export interface OverdueEscalationCandidate {

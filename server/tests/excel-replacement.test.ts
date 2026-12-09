@@ -88,7 +88,7 @@ describe('excel replacement — xlsx read equivalence with the SheetJS shapes', 
     const cell = gridToKeyedRows(parsed.sheets[0].grid)[0]['Joining Date'];
     assert.ok(cell instanceof Date);
     assert.equal(cell.toISOString(), '2026-01-15T00:00:00.000Z');
-    assert.equal(formatDateForDisplay(cell), '2026-01-15');
+    assert.equal(formatDateForDisplay(cell), '15/01/2026');
     assert.equal(parseImportDate(cell), '2026-01-15T00:00:00.000Z');
   });
 
@@ -98,7 +98,7 @@ describe('excel replacement — xlsx read equivalence with the SheetJS shapes', 
     ]);
     const parsed = await parseSpreadsheetBytes(new Uint8Array(buf), 'xlsx');
     const cell = gridToKeyedRows(parsed.sheets[0].grid)[0]['Joining Date'];
-    assert.equal(formatDateForDisplay(cell), '2026-01-15');
+    assert.equal(formatDateForDisplay(cell), '15/01/2026');
     assert.equal(parseImportDate(cell), '2026-01-15T00:00:00.000Z');
   });
 

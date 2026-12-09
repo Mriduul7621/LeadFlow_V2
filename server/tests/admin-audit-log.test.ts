@@ -305,7 +305,7 @@ describe('admin audit log — nav, route and page', () => {
     }
     assert.ok(page.includes('actor_name'), 'actor names render');
     assert.ok(page.includes('target_name'), 'target names render');
-    assert.ok(page.includes("timeZone: 'Asia/Dhaka'"), 'times render in Asia/Dhaka');
+    assert.ok(page.includes('formatDateTimeDdMmYyyy'), 'times render dd/mm/yyyy in Asia/Dhaka via the shared helper');
     assert.ok(page.includes('Search audit events'), 'search is present');
     assert.ok(page.includes('Refresh audit events'), 'refresh is present');
   });

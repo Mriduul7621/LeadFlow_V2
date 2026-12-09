@@ -6,6 +6,7 @@ import {
   type LeadQualityConfigInput,
   type LeadQualityLadderRung,
 } from '../services/dangerZoneService';
+import { formatDateTimeDdMmYyyy } from '../../shared/utils/dateFormat';
 
 /**
  * DangerZoneLeadQuality.tsx — the DZ-3 Lead Quality editor.
@@ -302,7 +303,7 @@ export default function DangerZoneLeadQuality({ onLocked }: { onLocked: () => vo
 
       {lastChange && (
         <p className="text-[11px] font-bold text-slate-500">
-          Last change: version {lastChange.version} — {new Date(lastChange.createdAt).toLocaleString('en-GB')}.
+          Last change: version {lastChange.version} — {formatDateTimeDdMmYyyy(lastChange.createdAt)}.
           {lastChange.oldValue ? ' The previous values are in the audit log.' : ' First save.'}
         </p>
       )}

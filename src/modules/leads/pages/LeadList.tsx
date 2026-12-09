@@ -60,6 +60,7 @@ import type { TeamOverviewPerson } from '../../team/services/teamOverviewService
 import type { TlLeadGroup } from '../../workspace/utils/teamWorkspaceData';
 import { downloadBlob } from '../../shared/utils/downloadBlob';
 import { Link } from 'react-router-dom';
+import DateField from '../../shared/components/DateField';
 
 const getStatusColor = (status: string) => getLeadStatusColorClasses(status);
 
@@ -1468,19 +1469,17 @@ export default function LeadList(props: { scope?: 'default' | 'my' }) {
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-2">
                     <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">From</p>
-                    <input
-                      type="date"
+                    <DateField
                       value={exportFrom}
-                      onChange={e => setExportFrom(e.target.value)}
+                      onChange={setExportFrom}
                       className="w-full border border-slate-200 rounded-sm px-3 py-2 text-sm text-slate-700"
                     />
                   </div>
                   <div className="space-y-2">
                     <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">To</p>
-                    <input
-                      type="date"
+                    <DateField
                       value={exportTo}
-                      onChange={e => setExportTo(e.target.value)}
+                      onChange={setExportTo}
                       className="w-full border border-slate-200 rounded-sm px-3 py-2 text-sm text-slate-700"
                     />
                   </div>

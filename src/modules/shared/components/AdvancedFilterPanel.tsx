@@ -17,6 +17,7 @@ import { settingsService } from '../../../services/settingsService';
 import { userService } from '../../users/services/userService';
 import { MOCK_DROPDOWNS } from '../../../mock/data';
 import { Lead } from '../types';
+import DateField from './DateField';
 
 export interface FilterRule {
   id: string;
@@ -534,10 +535,9 @@ export default function AdvancedFilterPanel({
                                     </select>
                                   )
                                 ) : isDateField ? (
-                                  <input
-                                    type="date"
+                                  <DateField
                                     value={rule.value}
-                                    onChange={(e) => updateRule(rule.id, { value: e.target.value })}
+                                    onChange={(value) => updateRule(rule.id, { value })}
                                     className="w-full bg-white border border-slate-200 text-[10px] font-black px-3 py-2 rounded-sm focus:ring-1 focus:ring-[#978C21] outline-none"
                                   />
                                 ) : isNumericField ? (

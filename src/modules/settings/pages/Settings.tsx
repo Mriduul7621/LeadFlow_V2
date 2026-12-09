@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { formatDateWithWeekday } from '../../shared/utils/dateFormat';
 import { useNavigate } from 'react-router-dom';
 import { 
   Users, 
@@ -56,6 +57,7 @@ import { toast } from 'sonner';
 import { cn } from '../../../lib/utils';
 import { OverviewHeading } from '../../workspace/components/EnterprisePrimitives';
 import { downloadBlob } from '../../shared/utils/downloadBlob';
+import DateField from '../../shared/components/DateField';
 
 const WEEKDAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MONTH_LABELS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -2306,10 +2308,9 @@ export default function Settings({ variant = 'system' }: { variant?: SettingsVar
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 p-4 bg-white border border-slate-100 rounded-sm">
                         <div className="space-y-2">
                           <label className="text-[10px] font-black text-slate-400 uppercase">Date</label>
-                          <input
-                            type="date"
+                          <DateField
                             value={holidayForm.date}
-                            onChange={e => setHolidayForm(f => ({ ...f, date: e.target.value }))}
+                            onChange={date => setHolidayForm(f => ({ ...f, date }))}
                             className="w-full bg-white border border-slate-200 rounded-sm px-4 py-3 text-[11px] font-black uppercase tracking-widest outline-none"
                           />
                         </div>
@@ -2500,7 +2501,7 @@ export default function Settings({ variant = 'system' }: { variant?: SettingsVar
                                   <div key={h.id} className="flex flex-wrap items-center justify-between gap-3 p-4 bg-white border border-slate-100 rounded-sm">
                                     <div className="flex flex-wrap items-center gap-3 min-w-0">
                                       <span className="text-[11px] font-black text-slate-700 uppercase whitespace-nowrap">
-                                        {new Date(`${h.date}T00:00:00`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}
+                                        {formatDateWithWeekday(h.date)}
                                       </span>
                                       <span className="min-w-0">
                                         <span className="block text-[11px] font-bold text-slate-600">{h.name}</span>

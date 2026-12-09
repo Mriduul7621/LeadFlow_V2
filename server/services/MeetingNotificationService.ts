@@ -49,6 +49,7 @@
 import { getPool } from '../database/connection.js';
 import { createId, fallbackStore } from '../fallbackStore.js';
 import { storedTimestampIso, BUSINESS_TIMEZONE } from '../utils/businessTime.js';
+import { formatDateWithWeekday } from '../../src/modules/shared/utils/dateFormat.js';
 import { useDb } from '../routes/production/shared.js';
 import {
   buildIdempotencyKey,
@@ -76,12 +77,8 @@ export const REMINDER_WINDOW_MINUTES = 20;
    Pure helpers (exported for tests)
 ==================================================================== */
 
-const dhakaDateTimeFormat = new Intl.DateTimeFormat('en-GB', {
+const dhakaTimeFormat = new Intl.DateTimeFormat('en-GB', {
   timeZone: BUSINESS_TIMEZONE,
-  weekday: 'short',
-  day: 'numeric',
-  month: 'short',
-  year: 'numeric',
   hour: 'numeric',
   minute: '2-digit',
   hour12: true,
@@ -89,14 +86,16 @@ const dhakaDateTimeFormat = new Intl.DateTimeFormat('en-GB', {
 
 /**
  * Render a stored timestamp the way a Dhaka user reads it, e.g.
- * "Tue, 10 Mar 2027, 10:00 am". Input follows the stored-UTC
+ * "Tue, 10/03/2027, 10:00 am" (dd/mm/yyyy, Mahadi 2026-12-09).
+ * Input follows the stored-UTC
  * convention (storedTimestampIso) so the answer is identical in
  * every server process timezone. Null for unparseable input.
  */
 export function formatDhakaDateTime(value: unknown): string | null {
   const iso = storedTimestampIso(value);
   if (!iso) return null;
-  return dhakaDateTimeFormat.format(new Date(iso));
+  const instant = new Date(iso);
+  return `${formatDateWithWeekday(instant)}, ${dhakaTimeFormat.format(instant)}`;
 }
 
 export interface MeetingActivityRef {

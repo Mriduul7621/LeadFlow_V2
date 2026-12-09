@@ -14,6 +14,7 @@ import { useCallerTeam } from '../hooks/useCallerTeam';
 import { usePermissions } from '../../shared/hooks/usePermissions';
 import { ApiError, apiRequest } from '../../shared/api/http';
 import { downloadBlob } from '../../shared/utils/downloadBlob';
+import { formatDateDdMmYyyy } from '../../shared/utils/dateFormat';
 import {
   KPI_META,
   isKpiKey,
@@ -82,7 +83,7 @@ function dhakaDate(iso: string | null): string {
   if (!iso) return 'No next action set';
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return 'No next action set';
-  return d.toLocaleDateString('en-GB', { timeZone: 'Asia/Dhaka', day: 'numeric', month: 'short', year: 'numeric' });
+  return formatDateDdMmYyyy(d);
 }
 
 /** Entry date for a lead row ('' when unknown) — shown for the KPIs where entry age matters. */
@@ -90,7 +91,7 @@ function enteredDate(iso: string | null): string {
   if (!iso) return '';
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '';
-  return d.toLocaleDateString('en-GB', { timeZone: 'Asia/Dhaka', day: 'numeric', month: 'short', year: 'numeric' });
+  return formatDateDdMmYyyy(d);
 }
 
 function NotFoundPanel({ title, body }: { title: string; body: string }) {

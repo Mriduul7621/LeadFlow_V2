@@ -1046,7 +1046,7 @@ describe('TeamKpiDrilldown — rendering from the resolved level', () => {
     assert.ok(html.includes('Karim Uddin') && html.includes('Rina Akter'), 'their leads are listed');
     assert.ok(html.includes('href="/leads/lead-1"'), 'a lead row opens Lead360');
     assert.ok(html.includes('Interested'), 'status rides on the row');
-    assert.ok(html.includes('10 Nov 2026'), 'the follow-up date renders in Dhaka');
+    assert.ok(html.includes('10/11/2026'), 'the follow-up date renders dd/mm/yyyy in Dhaka');
     assert.ok(html.includes('No next action set'), 'a lead without a date says so plainly');
   });
 

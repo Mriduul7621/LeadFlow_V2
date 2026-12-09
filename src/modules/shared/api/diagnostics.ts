@@ -43,6 +43,7 @@
 
 import { useAuthStore } from '../../auth/store/authStore';
 import { currentSessionScope } from './coalesce';
+import { formatDateTimeDdMmYyyy } from '../utils/dateFormat';
 
 /** Bounded recent-history: the UI shows the most recent 20–30 requests. */
 const MAX_ENTRIES = 30;
@@ -496,10 +497,7 @@ export function formatDurationMs(ms: number): string {
 
 export function formatTimestamp(epochMs: number): string {
   try {
-    return new Date(epochMs).toLocaleString('en-GB', {
-      year: 'numeric', month: 'short', day: '2-digit',
-      hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false,
-    });
+    return formatDateTimeDdMmYyyy(epochMs);
   } catch {
     return new Date(epochMs).toISOString();
   }

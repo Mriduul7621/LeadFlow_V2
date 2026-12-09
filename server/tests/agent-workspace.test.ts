@@ -188,7 +188,7 @@ describe('agentWorkspaceData — activity buckets', () => {
     const buckets = activityBuckets(leads, 'this-month', NOW);
     assert.ok(buckets.length >= 4 && buckets.length <= 6);
     // The 2 Nov entry sits in the week starting Mon 2 Nov.
-    const weekOf2nd = buckets.find(b => b.label === '2 Nov');
+    const weekOf2nd = buckets.find(b => b.label === '02/11/2026');
     assert.ok(weekOf2nd, 'a week labelled by its Monday start exists');
     assert.equal(weekOf2nd!.count, 1);
   });

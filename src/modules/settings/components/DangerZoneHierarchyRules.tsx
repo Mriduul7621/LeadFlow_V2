@@ -5,6 +5,7 @@ import {
   type HierarchyRulesForEdit,
   type HierarchyRulesInput,
 } from '../services/dangerZoneService';
+import { formatDateTimeDdMmYyyy } from '../../shared/utils/dateFormat';
 
 /**
  * DangerZoneHierarchyRules.tsx — the DZ-7 hierarchy knobs editor.
@@ -199,7 +200,7 @@ export default function DangerZoneHierarchyRules({ onLocked }: { onLocked: () =>
       {lastChange && (
         <div className="space-y-1">
           <p className="text-[11px] font-bold text-slate-500">
-            Last change: version {lastChange.version} — {new Date(lastChange.createdAt).toLocaleString('en-GB')}.
+            Last change: version {lastChange.version} — {formatDateTimeDdMmYyyy(lastChange.createdAt)}.
           </p>
           {lastChange.oldValue && (
             <ul className="space-y-0.5">

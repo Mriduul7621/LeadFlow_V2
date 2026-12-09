@@ -1,3 +1,4 @@
+import { isoDateToDdMmYyyy } from '../../shared/utils/dateFormat';
 /**
  * leadUploadMapping.ts
  * ------------------------------------------------------------------
@@ -254,16 +255,20 @@ export function parseImportDate(value: unknown): string | null {
 }
 
 /**
- * Display formatter for the Bulk Upload preview - DATE-ONLY output
- * ("YYYY-MM-DD") computed WITHOUT timezone shifting: date-only spreadsheet
- * values are treated as date-only values (UTC-midnight historical dates).
- * Unparseable values are shown as-is so the user still sees the raw cell.
+ * Display formatter for the Bulk Upload preview - dd/mm/yyyy output
+ * (Mahadi, 2026-12-09) computed WITHOUT timezone shifting: date-only
+ * spreadsheet values are treated as date-only values (UTC-midnight
+ * historical dates). Unparseable values are shown as-is so the user
+ * still sees the raw cell. The value SENT to the server stays ISO
+ * (parseImportDate) — this is display only.
  */
 export function formatDateForDisplay(value: any): string {
   if (value === undefined || value === null || value === '') return '';
   const iso = parseImportDate(value);
-  if (iso) return iso.slice(0, 10);
-  if (value instanceof Date) return isNaN(value.getTime()) ? String(value) : value.toISOString().slice(0, 10);
+  if (iso) return isoDateToDdMmYyyy(iso.slice(0, 10));
+  if (value instanceof Date) {
+    return isNaN(value.getTime()) ? String(value) : isoDateToDdMmYyyy(value.toISOString().slice(0, 10));
+  }
   return String(value).trim();
 }
 

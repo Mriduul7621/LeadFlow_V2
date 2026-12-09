@@ -11,8 +11,10 @@ import { Lead } from '../../shared/types';
 import { leadService } from '../../leads/services/leadService';
 import { toast } from 'sonner';
 import { downloadWorkbook } from '../../shared/utils/excel';
+import { formatDateDdMmYyyy } from '../../shared/utils/dateFormat';
 import { EnterprisePageHeader } from '../../workspace/components/EnterprisePrimitives';
 import BackButton from '../../shared/components/BackButton';
+import DateField from '../../shared/components/DateField';
 
 export default function NcpProgress() {
   const { user } = useAuthStore();
@@ -162,7 +164,7 @@ export default function NcpProgress() {
       cumProjected += inQuartile.reduce((acc, l) => acc + (l.projectedNCP || 0), 0);
       const label = period === 'TODAY'
         ? `${String(qStart.getHours()).padStart(2, '0')}:00`
-        : qStart.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+        : formatDateDdMmYyyy(qStart).slice(0, 5);
       buckets.push({ name: label, Collected: cumCollected, Projected: cumProjected });
     }
     return buckets;
@@ -171,15 +173,18 @@ export default function NcpProgress() {
 
   const formattedDateRange = () => {
     const now = new Date();
-    if (period === 'TODAY') return new Date(selectedDate).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
-    if (period === 'THIS MONTH') return `1 ${now.toLocaleDateString('en-GB', { month: 'short' })} - ${now.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}`;
+    if (period === 'TODAY') return formatDateDdMmYyyy(selectedDate);
+    if (period === 'THIS MONTH') {
+      const first = new Date(now.getFullYear(), now.getMonth(), 1);
+      return `${formatDateDdMmYyyy(first)} - ${formatDateDdMmYyyy(now)}`;
+    }
     if (period === 'LAST MONTH') {
        const lastMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1);
        const lastDay = new Date(now.getFullYear(), now.getMonth(), 0);
-       return `${lastMonth.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })} - ${lastDay.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}`;
+       return `${formatDateDdMmYyyy(lastMonth)} - ${formatDateDdMmYyyy(lastDay)}`;
     }
     if (period === 'CUSTOM') {
-       return `${new Date(customDates.start).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })} - ${new Date(customDates.end).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}`;
+       return `${formatDateDdMmYyyy(customDates.start)} - ${formatDateDdMmYyyy(customDates.end)}`;
     }
     return '';
   };
@@ -245,19 +250,17 @@ export default function NcpProgress() {
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16 }}>
             <label className="ep-field-label">
               Start
-              <input
-                type="date"
+              <DateField
                 value={customDates.start}
-                onChange={(e) => setCustomDates({ ...customDates, start: e.target.value })}
+                onChange={(start) => setCustomDates({ ...customDates, start })}
                 className="ep-search"
               />
             </label>
             <label className="ep-field-label">
               End
-              <input
-                type="date"
+              <DateField
                 value={customDates.end}
-                onChange={(e) => setCustomDates({ ...customDates, end: e.target.value })}
+                onChange={(end) => setCustomDates({ ...customDates, end })}
                 className="ep-search"
               />
             </label>

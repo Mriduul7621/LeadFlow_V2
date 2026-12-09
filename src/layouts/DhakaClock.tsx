@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { formatDateDdMmYyyy } from '../modules/shared/utils/dateFormat';
 
 /**
  * Live Asia/Dhaka date + time for the header utility bar.
@@ -9,20 +10,18 @@ import { useEffect, useState } from 'react';
  * `Asia/Dhaka`, so the reading is correct on any viewer's device
  * regardless of the device's own timezone.
  *
- * Shape: `Wednesday, 4 November 2026 · 11:59:24 AM` — long weekday and
- * month from en-GB, 12-hour time with seconds from en-US (which keeps
+ * Shape: `Wednesday, 04/11/2026 · 11:59:24 AM` — long weekday from
+ * en-GB, dd/mm/yyyy date (Mahadi, 2026-12-09), 12-hour time with
+ * seconds from en-US (which keeps
  * the AM/PM marker upper-case). The clock ticks every second and the
  * interval is always cleared on unmount.
  */
 
 const DHAKA_TIME_ZONE = 'Asia/Dhaka';
 
-const dateFormatter = new Intl.DateTimeFormat('en-GB', {
+const weekdayFormatter = new Intl.DateTimeFormat('en-GB', {
   timeZone: DHAKA_TIME_ZONE,
   weekday: 'long',
-  day: 'numeric',
-  month: 'long',
-  year: 'numeric',
 });
 
 const timeFormatter = new Intl.DateTimeFormat('en-US', {
@@ -35,7 +34,7 @@ const timeFormatter = new Intl.DateTimeFormat('en-US', {
 
 /** Format one instant as the utility-bar date + time line (Dhaka). */
 export function formatDhakaDateTime(instant: Date): string {
-  return `${dateFormatter.format(instant)} · ${timeFormatter.format(instant)}`;
+  return `${weekdayFormatter.format(instant)}, ${formatDateDdMmYyyy(instant)} · ${timeFormatter.format(instant)}`;
 }
 
 /**

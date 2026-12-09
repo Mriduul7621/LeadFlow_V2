@@ -707,7 +707,7 @@ describe('lead delete requests — source guards', () => {
     assert.ok(page.includes("'/api/leads/delete-requests'"), 'the page reads the review list');
     assert.ok(page.includes("'approve'"), 'the page can approve');
     assert.ok(page.includes("'reject'"), 'the page can reject');
-    assert.ok(page.includes("timeZone: 'Asia/Dhaka'"), 'times render in Asia/Dhaka');
+    assert.ok(page.includes('formatDateTimeDdMmYyyy'), 'times render dd/mm/yyyy in Asia/Dhaka via the shared helper');
   });
 
   it('delete-request notifications route to the review page, not to a lead', () => {

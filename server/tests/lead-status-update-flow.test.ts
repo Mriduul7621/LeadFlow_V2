@@ -43,7 +43,7 @@ test('C. conditional fields follow the specified business rules', () => {
   assert.ok(/effectiveStatus === PROPOSAL_SENT/.test(page), 'Proposal Sent shows proposal fields');
   assert.ok(/effectiveStatus === 'Converted'/.test(page), 'Converted shows conversion fields');
   assert.ok(/effectiveStatus === NOT_INTERESTED/.test(page), 'Not Interested requires a loss reason');
-  assert.ok(page.includes('datetime-local'), 'date & time pickers are date+time, not date-only');
+  assert.ok(page.includes('mode="datetime"'), 'date & time pickers are DateField datetime (dd/mm/yyyy hh:mm), not date-only');
   // Proposal captures product + sum assured + PROJECTED FYCP
   assert.ok(page.includes("t('updProjectedFYCP')"), 'projected FYCP field exists');
   // Converted captures product + sum assured + COLLECTED FYCP

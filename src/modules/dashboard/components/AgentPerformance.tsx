@@ -15,6 +15,7 @@ import {
   performanceInsights,
   toCsv,
 } from '../../workspace/utils/agentWorkspaceData';
+import DateField from '../../shared/components/DateField';
 
 /**
  * AgentPerformance — the performance layout on
@@ -50,7 +51,7 @@ const PERIOD_OPTIONS: Array<{ value: AgentPeriod; label: string }> = [
   { value: 'CUSTOM', label: 'Custom range' },
 ];
 
-/** A YYYY-MM-DD string in Asia/Dhaka (for <input type="date">). */
+/** A YYYY-MM-DD string in Asia/Dhaka (for the DateField value). */
 function dhakaDateString(instant: Date): string {
   return new Intl.DateTimeFormat('en-CA', {
     timeZone: 'Asia/Dhaka', year: 'numeric', month: '2-digit', day: '2-digit',
@@ -218,20 +219,16 @@ export function AgentPerformance(props: {
             </select>
             {period === 'CUSTOM' && (
               <>
-                <input
-                  type="date"
+                <DateField
                   className="ep-input"
-                  style={{ width: 'auto' }}
                   value={customStart}
-                  onChange={e => setCustomStart(e.target.value)}
+                  onChange={setCustomStart}
                   aria-label="Custom range start"
                 />
-                <input
-                  type="date"
+                <DateField
                   className="ep-input"
-                  style={{ width: 'auto' }}
                   value={customEnd}
-                  onChange={e => setCustomEnd(e.target.value)}
+                  onChange={setCustomEnd}
                   aria-label="Custom range end"
                 />
               </>

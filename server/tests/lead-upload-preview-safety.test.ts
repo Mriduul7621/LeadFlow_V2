@@ -51,11 +51,11 @@ describe('Bulk upload preview — the money cell is not a date (F17/F8/F9)', () 
     assert.equal(formatSheetCellForDisplay('  01711001122  ', 'Phone'), '01711001122', 'text cells are trimmed, not reformatted');
 
     // …while a real date column still understands Excel serials and Dates.
-    assert.match(formatSheetCellForDisplay(46135, 'Lead Date'), /^\d{4}-\d{2}-\d{2}$/);
+    assert.match(formatSheetCellForDisplay(46135, 'Lead Date'), /^\d{2}\/\d{2}\/\d{4}$/); // dd/mm/yyyy
     const asDate = new Date(Date.UTC(2026, 3, 23));
-    assert.equal(formatSheetCellForDisplay(asDate, 'Lead Date'), '2026-04-23');
-    assert.equal(formatSheetCellForDisplay(asDate, 'Interested amount of investment'), '2026-04-23', 'a real Date is a date in any column');
-    assert.equal(formatSheetCellForDisplay('23-Apr-2026', 'Assigned Date'), '2026-04-23');
+    assert.equal(formatSheetCellForDisplay(asDate, 'Lead Date'), '23/04/2026');
+    assert.equal(formatSheetCellForDisplay(asDate, 'Interested amount of investment'), '23/04/2026', 'a real Date is a date in any column');
+    assert.equal(formatSheetCellForDisplay('23-Apr-2026', 'Assigned Date'), '23/04/2026');
     assert.equal(formatSheetCellForDisplay('', 'Lead Date'), '');
     assert.equal(formatSheetCellForDisplay(null, 'Lead Date'), '');
   });

@@ -117,7 +117,9 @@ describe('Bulk import dates — no one-day shift (TZ=Asia/Dhaka)', () => {
 
   it('A+B. Preview formatDateForDisplay keeps the exact calendar date for every supported shape', () => {
     for (const [input, expected] of REQUIRED_DATE_CASES) {
-      assert.equal(formatDateForDisplay(input), expected, `preview display of ${String(input)} must be ${expected}`);
+      const [y, m, d] = expected.split('-');
+      const display = `${d}/${m}/${y}`;
+      assert.equal(formatDateForDisplay(input), display, `preview display of ${String(input)} must be ${display} (dd/mm/yyyy)`);
     }
   });
 
@@ -127,19 +129,19 @@ describe('Bulk import dates — no one-day shift (TZ=Asia/Dhaka)', () => {
     }
   });
 
-  it('A. REGRESSION: the exact legacy sheet row previews with 2026-04-23 / 2026-04-22 (was 2026-04-22 / 2026-04-21)', () => {
+  it('A. REGRESSION: the exact legacy sheet row previews with 23/04/2026 / 22/04/2026 (was 2026-04-22 / 2026-04-21)', () => {
     const preview = mapRowForPreview(legacySheetRow(), 0);
-    assert.equal(preview.leadDate, '2026-04-22'); // was "2026-04-21" before the fix
+    assert.equal(preview.leadDate, '22/04/2026'); // dd/mm/yyyy; was "2026-04-21" before the fix
     assert.deepEqual(preview.localIssues, []);
   });
 
   it('Preview raw-grid formatter (Date cells from xlsx cellDates) never shifts a date', () => {
     // xlsx cellDates:true yields UTC-midnight Dates…
-    assert.equal(formatDateForDisplay(new Date(Date.UTC(2026, 3, 23))), '2026-04-23');
+    assert.equal(formatDateForDisplay(new Date(Date.UTC(2026, 3, 23))), '23/04/2026');
     // …and a LOCAL-midnight Date (new Date(2026, 3, 23) in UTC+6) must still
     // display the calendar date it was constructed with.
-    assert.equal(formatDateForDisplay(new Date(2026, 3, 23)), '2026-04-23');
-    assert.equal(formatDateForDisplay(new Date(Date.UTC(2026, 5, 7))), '2026-06-07');
+    assert.equal(formatDateForDisplay(new Date(2026, 3, 23)), '23/04/2026');
+    assert.equal(formatDateForDisplay(new Date(Date.UTC(2026, 5, 7))), '07/06/2026');
   });
 
   it('Server parser hardening: timezone-less midnight timestamps and slash dates keep their calendar date', () => {
@@ -542,7 +544,7 @@ describe('Bulk import — preview/server consistency on the real import path (PG
     // Preview and server agreed: the preview resolved the same current status.
     const previewRow = mapRowForPreview(row, 0);
     assert.equal(previewRow.currentStatusResolved, lead.current_status);
-    assert.equal(previewRow.leadDate, '2026-04-22');
+    assert.equal(previewRow.leadDate, '22/04/2026'); // preview displays dd/mm/yyyy; stored stays ISO
     assert.deepEqual(previewRow.localIssues, []);
   });
 
@@ -565,8 +567,8 @@ describe('Bulk import — preview/server consistency on the real import path (PG
     assert.match(lead.last_contacted_at_text, /^2026-04-23 /);
     assert.match(lead.next_follow_up_at_text, /^2026-04-29 /);
     // And the client preview formatter shows the same dates.
-    assert.equal(formatDateForDisplay(excelSerial('2026-04-23')), '2026-04-23');
-    assert.equal(mapRowForPreview(row, 0).leadDate, '2026-04-22');
+    assert.equal(formatDateForDisplay(excelSerial('2026-04-23')), '23/04/2026');
+    assert.equal(mapRowForPreview(row, 0).leadDate, '22/04/2026');
   });
 
   it('C2. Day-first numeric dates (23/04/2026) import as the intended calendar dates', async () => {

@@ -5,6 +5,7 @@
  * Request bylines). Day boundaries are Asia/Dhaka business days;
  * anything a week or older falls back to a short Dhaka date.
  */
+import { formatDateDdMmYyyy } from './dateFormat';
 
 function dhakaDayIndex(date: Date): number {
   // Whole Dhaka calendar days since the epoch. Asia/Dhaka is a
@@ -27,10 +28,5 @@ export function relativeTimeLabel(value: string | number | Date | null | undefin
   if (dayDiff === 1) return 'Yesterday';
   if (dayDiff < 7) return `${dayDiff}d ago`;
 
-  return date.toLocaleDateString('en-GB', {
-    timeZone: 'Asia/Dhaka',
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
-  });
+  return formatDateDdMmYyyy(date);
 }

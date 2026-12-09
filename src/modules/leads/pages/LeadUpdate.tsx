@@ -12,6 +12,7 @@ import { cn } from '../../../lib/utils';
 import { LEAD_STAGE_RULES, validateLeadStatusFieldsWithRules, type StageRule } from '../utils/leadStatusRules';
 import { normalizeStatusKey } from '../../shared/utils/statusFieldRules';
 import type { Lead } from '../../shared/types';
+import DateField from '../../shared/components/DateField';
 
 /**
  * LeadUpdate — the agent's "Update Lead" tracking form.
@@ -94,7 +95,7 @@ const FORM_MESSAGE_KEY_BY_API_FIELD: Record<string, string> = {
 };
 
 /**
- * yyyy-MM-ddTHH:mm for `<input type="datetime-local">`, derived from a real
+ * yyyy-MM-ddTHH:mm for the DateField datetime value, derived from a real
  * instant (the lead's own next follow-up when the server has one).
  *
  * F10: the form used to pre-fill BOTH the follow-up and the meeting picker
@@ -491,7 +492,7 @@ export default function LeadUpdate() {
           {needsFollowUpAt ? (
             <div className="mt-4">
               <span className={labelCls}>{t('updFollowUpAt')} *</span>
-              <input type="datetime-local" value={followUpAt} onChange={(e) => setFollowUpAt(e.target.value)} className={inputCls} />
+              <DateField mode="datetime" value={followUpAt} onChange={setFollowUpAt} className={inputCls} />
               <p className="mt-1.5 text-[11px] font-medium text-stone-400">
                 No time is assumed — pick the exact moment your lead agreed to.
               </p>
@@ -504,7 +505,7 @@ export default function LeadUpdate() {
             <div className="mt-4 space-y-4">
               <div>
                 <span className={labelCls}>{t('updMeetingAt')} *</span>
-                <input type="datetime-local" value={meetingAt} onChange={(e) => setMeetingAt(e.target.value)} className={inputCls} />
+                <DateField mode="datetime" value={meetingAt} onChange={setMeetingAt} className={inputCls} />
                 <p className="mt-1.5 text-[11px] font-medium text-stone-400">
                   No time is assumed — this is mirrored onto the Task Calendar.
                 </p>

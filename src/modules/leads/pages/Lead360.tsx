@@ -20,7 +20,9 @@ import ReassignLeadDialog from '../components/ReassignLeadDialog';
 import RequestDeleteDialog from '../components/RequestDeleteDialog';
 import DirectDeleteDialog from '../components/DirectDeleteDialog';
 import { usePermissions } from '../../shared/hooks/usePermissions';
+import { formatDateDdMmYyyy, formatDateTimeDdMmYyyy } from '../../shared/utils/dateFormat';
 import { useCanReassign } from '../hooks/useCanReassign';
+import DateField from '../../shared/components/DateField';
 
 type TimelineEventType = 'status' | 'assignment' | 'document' | 'notification';
 
@@ -260,15 +262,15 @@ export default function Lead360() {
         if (act.meetingType || act.meeting_type) parts.push(`Meeting Type: ${act.meetingType || act.meeting_type}`);
         const nfd = act.nextFollowUpAt || act.next_follow_up_at || act.nextFollowUpDate;
         if (nfd) {
-          try { parts.push(`Next follow-up: ${new Date(nfd).toLocaleDateString()}`); } catch {}
+          try { parts.push(`Next follow-up: ${formatDateDdMmYyyy(nfd)}`); } catch {}
         }
         const ncd = act.nextCallAt || act.next_call_at || act.nextCallDate;
         if (ncd) {
-          try { parts.push(`Next call: ${new Date(ncd).toLocaleDateString()}`); } catch {}
+          try { parts.push(`Next call: ${formatDateDdMmYyyy(ncd)}`); } catch {}
         }
         const md = act.meetingAt || act.meeting_at || act.meetingDate;
         if (md) {
-          try { parts.push(`Meeting: ${new Date(md).toLocaleDateString()}`); } catch {}
+          try { parts.push(`Meeting: ${formatDateDdMmYyyy(md)}`); } catch {}
         }
         const pn = act.productName || act.product_name;
         if (pn) parts.push(`Product: ${pn}`);
@@ -298,9 +300,9 @@ export default function Lead360() {
         if (h.remarks) parts.push(h.remarks);
         if (h.lossReason) parts.push(`Loss Reason: ${h.lossReason}`);
         if (h.meetingType) parts.push(`Meeting Type: ${h.meetingType}`);
-        if (h.nextFollowUpDate) parts.push(`Next follow-up: ${new Date(h.nextFollowUpDate).toLocaleDateString()}`);
-        if (h.nextCallDate) parts.push(`Next call: ${new Date(h.nextCallDate).toLocaleDateString()}`);
-        if (h.meetingDate) parts.push(`Meeting: ${new Date(h.meetingDate).toLocaleDateString()}`);
+        if (h.nextFollowUpDate) parts.push(`Next follow-up: ${formatDateDdMmYyyy(h.nextFollowUpDate)}`);
+        if (h.nextCallDate) parts.push(`Next call: ${formatDateDdMmYyyy(h.nextCallDate)}`);
+        if (h.meetingDate) parts.push(`Meeting: ${formatDateDdMmYyyy(h.meetingDate)}`);
         if (h.productName) parts.push(`Product: ${h.productName}`);
         if (h.sumAssured) parts.push(`Sum Assured: ${h.sumAssured}`);
         events.push({
@@ -318,9 +320,9 @@ export default function Lead360() {
         if (h.remarks) parts.push(h.remarks);
         if (h.lossReason) parts.push(`Loss Reason: ${h.lossReason}`);
         if (h.meetingType) parts.push(`Meeting Type: ${h.meetingType}`);
-        if (h.nextFollowUpDate) parts.push(`Next follow-up: ${new Date(h.nextFollowUpDate).toLocaleDateString()}`);
-        if (h.nextCallDate) parts.push(`Next call: ${new Date(h.nextCallDate).toLocaleDateString()}`);
-        if (h.meetingDate) parts.push(`Meeting: ${new Date(h.meetingDate).toLocaleDateString()}`);
+        if (h.nextFollowUpDate) parts.push(`Next follow-up: ${formatDateDdMmYyyy(h.nextFollowUpDate)}`);
+        if (h.nextCallDate) parts.push(`Next call: ${formatDateDdMmYyyy(h.nextCallDate)}`);
+        if (h.meetingDate) parts.push(`Meeting: ${formatDateDdMmYyyy(h.meetingDate)}`);
         if (h.productName) parts.push(`Product: ${h.productName}`);
         if (h.sumAssured) parts.push(`Sum Assured: ${h.sumAssured}`);
         events.push({
@@ -403,11 +405,11 @@ export default function Lead360() {
   // Role Redesign Batch 2 (2026-12-05, board screen 5): the three
   // stat tiles' real values — server quality score, logged
   // status-activity count from the timeline, and the next
-  // follow-up's Dhaka weekday. No invented numbers: missing data
+  // follow-up date (dd/mm/yyyy). No invented numbers: missing data
   // renders '—'.
   const activitiesLogged = timeline.filter(e => e.type === 'status').length;
-  const nextFollowUpWeekday = lead.nextFollowUpDate
-    ? new Date(lead.nextFollowUpDate).toLocaleDateString('en-GB', { timeZone: 'Asia/Dhaka', weekday: 'short' })
+  const nextFollowUpDateLabel = lead.nextFollowUpDate
+    ? formatDateDdMmYyyy(lead.nextFollowUpDate)
     : '—';
   const leadInitials = String(lead.prospectName || '?').trim().split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0]).join('').toUpperCase() || '?';
 
@@ -523,7 +525,7 @@ export default function Lead360() {
           </div>
           <div>
             <p className="text-xs font-medium text-slate-500">Created</p>
-            <p className="text-[12px] font-black text-brand-text mt-1">{lead.creationDate ? new Date(lead.creationDate).toLocaleDateString() : '-'}</p>
+            <p className="text-[12px] font-black text-brand-text mt-1">{lead.creationDate ? formatDateDdMmYyyy(lead.creationDate) : '-'}</p>
           </div>
         </div>
       </div>
@@ -624,7 +626,7 @@ export default function Lead360() {
               ['Product', lead.productName],
               ['Assigned to', lead.assignedTo],
               ['Source', lead.source],
-              ['Created', lead.creationDate ? new Date(lead.creationDate).toLocaleDateString() : ''],
+              ['Created', lead.creationDate ? formatDateDdMmYyyy(lead.creationDate) : ''],
             ].filter(([, value]) => Boolean(value)).map(([label, value]) => (
               <div key={label}>
                 <p className="text-[11px] text-stone-500">{label}</p>
@@ -645,7 +647,7 @@ export default function Lead360() {
               <div className="ep-stat-label">Activities logged</div>
             </div>
             <div className="ep-stat-tile">
-              <div className="ep-stat-value">{nextFollowUpWeekday}</div>
+              <div className="ep-stat-value">{nextFollowUpDateLabel}</div>
               <div className="ep-stat-label">Next follow-up</div>
             </div>
           </div>
@@ -747,7 +749,7 @@ export default function Lead360() {
             <option value="follow_up">Follow-up</option>
             <option value="task">Task</option>
           </select>
-          <input type="datetime-local" value={schedForm.scheduledAt} onChange={e => setSchedForm({ ...schedForm, scheduledAt: e.target.value })} className="border border-slate-200 rounded-sm px-2 py-2 text-xs" required />
+          <DateField mode="datetime" value={schedForm.scheduledAt} onChange={scheduledAt => setSchedForm({ ...schedForm, scheduledAt })} className="border border-slate-200 rounded-sm px-2 py-2 text-xs" required />
           <input type="text" placeholder="Title (optional)" value={schedForm.title} onChange={e => setSchedForm({ ...schedForm, title: e.target.value })} className="border border-slate-200 rounded-sm px-2 py-2 text-xs" />
           <input type="number" placeholder="Duration (min)" value={schedForm.durationMinutes} onChange={e => setSchedForm({ ...schedForm, durationMinutes: e.target.value })} className="border border-slate-200 rounded-sm px-2 py-2 text-xs" min={1} max={1440} />
           <select value={schedForm.priority} onChange={e => setSchedForm({ ...schedForm, priority: e.target.value })} className="border border-slate-200 rounded-sm px-2 py-2 text-xs bg-white">
@@ -774,7 +776,7 @@ export default function Lead360() {
                   <div className="space-y-2">
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
                       <input type="text" value={editForm.title} onChange={e=> setEditForm({...editForm, title:e.target.value})} placeholder="Title" className="border border-slate-200 rounded-sm px-2 py-1.5 text-xs" />
-                      <input type="datetime-local" value={editForm.scheduledAt} onChange={e=> setEditForm({...editForm, scheduledAt:e.target.value})} className="border border-slate-200 rounded-sm px-2 py-1.5 text-xs" />
+                      <DateField mode="datetime" value={editForm.scheduledAt} onChange={scheduledAt=> setEditForm({...editForm, scheduledAt})} className="border border-slate-200 rounded-sm px-2 py-1.5 text-xs" />
                       <input type="number" value={editForm.durationMinutes} onChange={e=> setEditForm({...editForm, durationMinutes:e.target.value})} placeholder="Duration" className="border border-slate-200 rounded-sm px-2 py-1.5 text-xs" min={1} max={1440} />
                     </div>
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
@@ -794,7 +796,7 @@ export default function Lead360() {
                 <div className="flex items-center justify-between gap-3">
                   <div className="min-w-0 flex-1">
                     <p className="text-sm font-semibold text-slate-800 truncate">{sa.title || (sa.activityType === 'call' ? 'Call' : sa.activityType === 'meeting' ? 'Meeting' : sa.activityType === 'task' ? 'Task' : 'Follow-up')} · {sa.activityType} {(sa as any).priority ? `· ${(sa as any).priority}` : ''}</p>
-                    <p className="text-[11px] text-slate-400">{new Date(sa.scheduledAt).toLocaleString('en-GB', { timeZone: 'Asia/Dhaka', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })} · {sa.status} {(sa as any).meetingType ? `· ${(sa as any).meetingType}` : ''} {(sa as any).location ? `· ${(sa as any).location}` : ''} {sa.remarks ? `· ${sa.remarks}` : ''}</p>
+                    <p className="text-[11px] text-slate-400">{formatDateTimeDdMmYyyy(sa.scheduledAt)} · {sa.status} {(sa as any).meetingType ? `· ${(sa as any).meetingType}` : ''} {(sa as any).location ? `· ${(sa as any).location}` : ''} {sa.remarks ? `· ${sa.remarks}` : ''}</p>
                   </div>
                   <div className="flex items-center gap-1.5 shrink-0 flex-wrap justify-end">
                     {isScheduled ? (
