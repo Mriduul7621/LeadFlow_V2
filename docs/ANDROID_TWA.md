@@ -69,7 +69,7 @@ that to work, and both are hosting actions, not code:
 `saudalmahi.com` / `app.saudalmahi.com` currently do not resolve, so an APK
 built for the branded host shows only the browser error page until step 1 is
 done. **Workaround while the domain is pending:** run the workflow manually
-with `host = lead-flow-jet.vercel.app` (Actions → Run workflow → host). That
+with `host = leadflow-sli.vercel.app` (Actions → Run workflow → host). That
 build opens the already-live Vercel URL and is fully usable for internal
 testing; the site-side `assetlinks.json` is host-independent (it names the
 package + signing certificate only), so App Links verify there too.

@@ -2,7 +2,7 @@
 
 LeadFlow ships as an installable Android app built with **Capacitor**:
 the shell loads the **live production LeadFlow** in the device's
-WebView (`https://lead-flow-jet.vercel.app`). The APK contains no copy
+WebView (`https://leadflow-sli.vercel.app`). The APK contains no copy
 of the web app — every installed app always runs the current web app,
 so **a UI change needs no new APK** (the shell only changes when the
 shell itself changes: icon, config, native fixes).
@@ -20,7 +20,7 @@ the goal workspace (`files/leadflow-android/`).
 ## Get the release APK
 
 - **Download link (permanent, never changes):**
-  https://lead-flow-jet.vercel.app/api/download-apk
+  https://leadflow-sli.vercel.app/api/download-apk
 - **Or build artifacts:** Actions tab → "Android release APK" run →
   artifact `leadflow-android-<version>-<code>` (valid 90 days).
 

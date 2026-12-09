@@ -72,7 +72,7 @@ describe('Android app — Capacitor release shell (remote-load)', () => {
     assert.match(config, /appName:\s*'Shanta Life LeadFlow'/);
     assert.match(config, /webDir:\s*'android-web'/, 'webDir holds only the local error page, never the app');
     assert.equal(/webDir:\s*'dist'/.test(config), false, 'no bundled dist/ in the APK — the shell remote-loads');
-    assert.match(config, /url:\s*'https:\/\/lead-flow-jet\.vercel\.app'/, 'server.url MUST be the production URL, never a preview');
+    assert.match(config, /url:\s*'https:\/\/leadflow-sli\.vercel\.app'/, 'server.url MUST be the production URL, never a preview');
     assert.match(config, /androidScheme:\s*'https'/, 'BLOCKING: the WebView must be a secure context (service worker + clipboard)');
     assert.equal(/allowNavigation\s*:/.test(config), false, 'allowNavigation stays empty — single-origin app; wa.me must open externally, never in the WebView');
     assert.match(config, /errorPath:\s*'index\.html'/, 'the no-connection page is wired');
@@ -230,15 +230,15 @@ describe('Android app — Capacitor release shell (remote-load)', () => {
   });
 
   it('the version is owned by the checked-in file, first release 1 / 1.0.0', () => {
-    assert.match(versionProps, /^versionCode=1$/m, 'the first release is versionCode 1');
-    assert.match(versionProps, /^versionName=1\.0\.0$/m, 'the first release is versionName 1.0.0');
+    assert.match(versionProps, /^versionCode=2$/m, 'the first release is versionCode 1');
+    assert.match(versionProps, /^versionName=1.0.1$/m, 'the first release is versionName 1.0.0');
     const assignments = versionProps
       .split('\n')
       .map((line) => line.trim())
       .filter((line) => line && !line.startsWith('#'));
     assert.deepEqual(
       assignments,
-      ['versionCode=1', 'versionName=1.0.0'],
+      ['versionCode=2', 'versionName=1.0.1'],
       'the version comes from the checked-in file alone — never from a CI counter (run_number)',
     );
   });
@@ -265,7 +265,7 @@ describe('Android app — Capacitor release shell (remote-load)', () => {
     assert.ok(errorPage.includes('ইন্টারনেট সংযোগ নেই'), 'Bangla copy on the error page');
     assert.ok(errorPage.includes('id="retry"'), 'Retry button');
     assert.ok(errorPage.includes('addEventListener("online"'), 'auto-recover on connectivity return');
-    assert.ok(errorPage.includes('https://lead-flow-jet.vercel.app'), 'Retry navigates to the live URL');
+    assert.ok(errorPage.includes('https://leadflow-sli.vercel.app'), 'Retry navigates to the live URL');
     assert.ok(backButton.includes("App.addListener('backButton'"), 'the back-button listener exists');
     assert.ok(backButton.includes("import('@capacitor/app')"), 'the plugin import is dynamic — the web bundle pays nothing');
     assert.ok(backButton.includes('Capacitor.isNativePlatform()'), 'inert outside the app');
@@ -317,7 +317,7 @@ describe('Android app — Capacitor release shell (remote-load)', () => {
 
 describe('API base resolution (pure)', () => {
   it('accepts an https origin, rejects everything else', () => {
-    assert.equal(normalizeApiBase('https://lead-flow-jet.vercel.app'), 'https://lead-flow-jet.vercel.app');
+    assert.equal(normalizeApiBase('https://leadflow-sli.vercel.app'), 'https://leadflow-sli.vercel.app');
     assert.equal(normalizeApiBase('https://example.com/'), 'https://example.com', 'trailing slash stripped');
     assert.equal(normalizeApiBase('https://example.com/some/path'), 'https://example.com', 'origin only — a base with a path would double up');
     assert.equal(normalizeApiBase('http://10.0.2.2:3000'), 'http://10.0.2.2:3000', 'a local/dev origin with a port is valid');

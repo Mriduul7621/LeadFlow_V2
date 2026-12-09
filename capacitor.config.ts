@@ -36,7 +36,7 @@ import type { CapacitorConfig } from '@capacitor/cli';
  *
  * - `server.allowNavigation` is EMPTY — deliberately. LeadFlow is a
  *   single-origin app: everything the user navigates to lives on
- *   lead-flow-jet.vercel.app. The only external navigation is wa.me
+ *   leadflow-sli.vercel.app. The only external navigation is wa.me
  *   (WhatsApp, opened via target="_blank"), which must open in the system
  *   browser and deep-link into WhatsApp — never inside the WebView. Never
  *   add wa.me (or any wildcard) here.
@@ -61,7 +61,7 @@ const config: CapacitorConfig = {
     backgroundColor: '#F7F7F2',
   },
   server: {
-    url: 'https://lead-flow-jet.vercel.app',
+    url: 'https://leadflow-sli.vercel.app',
     androidScheme: 'https',
     errorPath: 'index.html',
   },
