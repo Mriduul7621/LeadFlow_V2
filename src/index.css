@@ -3106,6 +3106,56 @@ a.ep-atrisk-row:hover strong { color: var(--ep-deep); }
   color: #6B7280; font-size: 14px; font-weight: 600; padding: 4px 12px;
 }
 
+/* --- In-app update bottom bar (Mahadi 2026-12-09, Messenger-style;
+   ported from Agent Hub 63a2ad7) --- */
+.lf-update-overlay {
+  position: fixed; inset: 0; z-index: 70;
+  background: rgba(24, 20, 14, 0.45); backdrop-filter: blur(2px);
+}
+.lf-update-bar-wrap {
+  position: absolute; left: 0; right: 0; bottom: 0;
+  padding: 0 12px max(12px, env(safe-area-inset-bottom));
+}
+.lf-update-bar {
+  max-width: 576px; margin: 0 auto; background: #fff;
+  border: 1px solid #EDE6DA; border-radius: 20px;
+  box-shadow: 0 24px 60px rgba(0,0,0,0.28);
+  font-family: Inter, system-ui, sans-serif;
+}
+.lf-update-row {
+  display: flex; align-items: center; gap: 12px; padding: 12px;
+}
+.lf-update-icon {
+  width: 44px; height: 44px; flex-shrink: 0; border-radius: 12px;
+  background: #978C21; color: #fff; display: grid; place-items: center;
+}
+.lf-update-icon svg { width: 24px; height: 24px; }
+.lf-update-text { flex: 1; min-width: 0; text-align: left; }
+.lf-update-title {
+  margin: 0; font-size: 15px; font-weight: 600; line-height: 1.25;
+  color: #191A2E; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.lf-update-note {
+  margin: 2px 0 0; font-size: 13px; font-weight: 600; line-height: 1.35;
+  color: #6B7280;
+}
+.lf-update-progress {
+  margin-top: 8px; height: 6px; width: 100%;
+  border-radius: 999px; background: #EDE6DA; overflow: hidden;
+}
+.lf-update-progress-fill {
+  height: 100%; border-radius: 999px; background: #F37021;
+  transition: width 0.3s ease;
+}
+.lf-update-action {
+  flex-shrink: 0; border: 0; cursor: pointer; text-decoration: none;
+  background: #F37021; color: #fff; border-radius: 12px;
+  padding: 12px 24px; font-size: 15px; font-weight: 800;
+  font-family: inherit;
+}
+.lf-update-action:hover { background: #D95F16; }
+.lf-update-action:focus-visible { outline: 2px solid #F37021; outline-offset: 2px; }
+
 /* Intro photo + skip (Mahadi 2026-12-09) */
 .lf-intro-photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 22%; }
 .lf-intro-spacer { flex: 1; position: relative; z-index: 1; }
@@ -3143,6 +3193,10 @@ a.ep-atrisk-row:hover strong { color: var(--ep-deep); }
 [data-theme='dark'] .lf-theme-toggle { background: #1E2130; border-color: #2E3247; color: #F3F4F6; }
 [data-theme='dark'] .lf-push-card { background: #1E2130; }
 [data-theme='dark'] .lf-push-card h2 { color: #F3F4F6; }
+[data-theme='dark'] .lf-update-bar { background: #1E2130; border-color: #2E3247; }
+[data-theme='dark'] .lf-update-title { color: #F3F4F6; }
+[data-theme='dark'] .lf-update-note { color: #9CA3AF; }
+[data-theme='dark'] .lf-update-progress { background: #2E3247; }
 [data-theme='dark'] .ep-bottomnav-tab.active .ep-bottomnav-chip { background: #3A2A1E; }
 
 /* Instant-load entrance animations (Mahadi 2026-12-09): CSS
