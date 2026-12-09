@@ -9,7 +9,7 @@
  *
  * THE DOWNLOAD URL IS ONE CONSTANT — `ANDROID_APK_DOWNLOAD_URL` below.
  * It points at LeadFlow's own download route, which redirects to the
- * newest .apk asset in `latest` (see server/routes/downloadApk.ts).
+ * pinned .apk asset in `latest` (see server/routes/downloadApk.ts).
  * The route is same-origin, so the constant works on preview and on
  * production, never changes across versions, and never 404s through
  * a version change. The download itself is public — no login needed
