@@ -83,14 +83,14 @@ describe('RLS advisory fix (migration 070)', () => {
     resetPGlite();
   });
 
-  it('070 is registered as the tail, after 069, and excluded from legacy adoption', async () => {
+  it('070 is registered after 069 (071 is the tail now) and excluded from legacy adoption', async () => {
     const { MIGRATION_IDS } = await import('../database/runMigrations.js');
     assert.ok(MIGRATION_IDS.includes('070_rls_advisory'));
     assert.ok(
       MIGRATION_IDS.indexOf('070_rls_advisory') > MIGRATION_IDS.indexOf('069_directory_identity'),
       '070 must come after 069',
     );
-    assert.equal(MIGRATION_IDS[MIGRATION_IDS.length - 1], '070_rls_advisory');
+    assert.equal(MIGRATION_IDS[MIGRATION_IDS.length - 1], '071_sheet_sync_tables');
     const runner = read('server/database/runMigrations.ts');
     assert.ok(runner.includes('id !== "070_rls_advisory"'), '070 excluded from adoption ids');
   });

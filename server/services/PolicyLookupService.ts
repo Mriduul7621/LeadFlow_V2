@@ -43,6 +43,13 @@ import { createSign } from 'node:crypto';
  * Caching: parsed sheet values are cached in-memory per process with a
  * 10-minute TTL so one conversion does not hammer the Sheets API.
  * (Serverless processes are short-lived; a per-process cache is fine.)
+ *
+ * Sheet → DB sync (Mahadi, 2026-12-09): SheetSyncService mirrors
+ * these rows into Postgres (migration 071) and serves reads from
+ * the DB, checking Drive modifiedTime for changes. This service
+ * remains the live-read fallback (empty/never-synced DB) and
+ * provides the shared auth, ranges and row parsers the sync uses,
+ * so both paths apply identical matching rules.
  */
 export interface MatchedPolicy {
   policyNo: string;
@@ -77,11 +84,17 @@ export class PolicyLookupError extends Error {
 const SHEET_ID_ENV = 'GOOGLE_SHEET_ID';
 const EMAIL_ENV = 'GOOGLE_SERVICE_ACCOUNT_EMAIL';
 const KEY_ENV = 'GOOGLE_PRIVATE_KEY';
-const TOKEN_SCOPE = 'https://www.googleapis.com/auth/spreadsheets.readonly';
+// spreadsheets.readonly for the values reads; drive.metadata.readonly
+// so SheetSyncService can ask Drive for the file's modifiedTime with
+// the SAME service-account key (no new credential, zero cost).
+const TOKEN_SCOPE =
+  'https://www.googleapis.com/auth/spreadsheets.readonly https://www.googleapis.com/auth/drive.metadata.readonly';
 const TOKEN_URL = 'https://oauth2.googleapis.com/token';
 
-const DUE_RANGE = `'Due and Lapse Policy List'!A1:BU`;
-const PR_RANGE = `'PR Database'!A1:AR`;
+export const POLICY_DUE_RANGE = `'Due and Lapse Policy List'!A1:BU`;
+export const POLICY_PR_RANGE = `'PR Database'!A1:AR`;
+const DUE_RANGE = POLICY_DUE_RANGE;
+const PR_RANGE = POLICY_PR_RANGE;
 const CACHE_TTL_MS = 10 * 60 * 1000;
 
 const DUE_HEADER_ROW = 0;
@@ -279,6 +292,31 @@ export async function readGoogleSheetRange(range: string): Promise<string[][]> {
   return readSheetCached(range);
 }
 
+/**
+ * Uncached sheet read for SheetSyncService: a sync triggered by a
+ * Drive modifiedTime change must pull the CURRENT values, never a
+ * 10-minute-old cache entry (that would advance the stored
+ * modifiedTime past data never actually synced). The fresh values
+ * replace the cache entry so fallback reads stay warm. Same auth,
+ * same test seam as readGoogleSheetRange.
+ */
+export async function readGoogleSheetRangeFresh(range: string): Promise<string[][]> {
+  const reader = sheetReaderOverride ?? readSheetValuesLive;
+  const values = await reader(range);
+  sheetCache.set(range, { at: Date.now(), values });
+  return values;
+}
+
+/** Configured spreadsheet id (throws PolicyLookupError 503 when unset). */
+export function googleSheetId(): string {
+  return readServiceAccountConfig().sheetId;
+}
+
+/** Service-account access token (Sheets + Drive metadata scopes). */
+export async function googleAccessToken(): Promise<string> {
+  return accessToken();
+}
+
 /* ------------------------------------------------------------------ */
 /* Matching                                                            */
 /* ------------------------------------------------------------------ */
@@ -372,4 +410,50 @@ export async function lookupPolicy(key: string): Promise<MatchedPolicy | null> {
   if (prHit) return fromPrRow(prHit);
 
   return null;
+}
+
+/* ------------------------------------------------------------------ */
+/* Sync row parsers (SheetSyncService, migration 071)                  */
+/* ------------------------------------------------------------------ */
+
+/**
+ * One policy row as stored in sheet_sync_policies: exactly the
+ * MatchedPolicy fields the lookup returns, plus sheet order (for
+ * first-match semantics) and the raw PR DATE (for the PR
+ * Database's earliest-New-PR tie-break). No other sheet columns
+ * are mirrored.
+ */
+export interface SyncedPolicyRow extends MatchedPolicy {
+  rowOrder: number;
+  prDateRaw: string | null;
+}
+
+/**
+ * Every Due-sheet row that could ever match a lookup key (a Policy
+ * No or a Proposal No), parsed with the same field mapping as the
+ * live lookup. Rows with neither key are dropped — a non-empty
+ * lookup key can never match them.
+ */
+export function parseDuePolicyRows(values: string[][]): SyncedPolicyRow[] {
+  return table(values, DUE_HEADER_ROW)
+    .map((row, index) => ({ ...fromDueRow(row), rowOrder: index, prDateRaw: null }))
+    .filter(row => row.policyNo.trim() !== '' || (row.proposalNo ?? '').trim() !== '');
+}
+
+/**
+ * The PR Database's New PR rows only (the conversion records —
+ * Deferred rows are never a lookup result), parsed with the same
+ * field mapping as the live lookup. PR NO is deliberately NOT
+ * stored: it repeats across policies and is never a key.
+ */
+export function parsePrPolicyRows(values: string[][]): SyncedPolicyRow[] {
+  return table(values, PR_HEADER_ROW)
+    .map((row, index) => ({ row, index }))
+    .filter(({ row }) => String(row.prtype ?? '').trim().toLowerCase() === 'new')
+    .map(({ row, index }) => ({
+      ...fromPrRow(row),
+      rowOrder: index,
+      prDateRaw: textOrNull(String(row.prdate ?? '')),
+    }))
+    .filter(row => row.policyNo.trim() !== '');
 }
