@@ -17,9 +17,9 @@ import { applyHubEntryDom, isHubOwnedPath, readHubEntryClaims } from '../modules
 import { unregisterPush } from '../native/pushNotifications';
 import { SystemNotification, RolePermission } from '../modules/shared/types';
 import { cn } from '../lib/utils';
-import { motion } from 'framer-motion';
 import { notificationService } from '../modules/notifications/services/notificationService';
-import { adminService } from '../modules/admin/services/adminService';
+import { adminService, readCachedRoles } from '../modules/admin/services/adminService';
+import { scheduleInstantPrefetch } from '../modules/shared/api/prefetch';
 import { userService } from '../modules/users/services/userService';
 import { toast } from 'sonner';
 import {
@@ -117,12 +117,23 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   const [isNotifOpen, setIsNotifOpen] = useState(false);
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
-  const [rolesPermissions, setRolesPermissions] = useState<RolePermission[]>([]);
+  // Instant-load: seed from the persisted roles mirror so the nav
+  // paints correctly on the first frame; the effect below still
+  // revalidates (session-cache TTL rules unchanged).
+  const [rolesPermissions, setRolesPermissions] = useState<RolePermission[]>(() => readCachedRoles());
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [pwResetLoading, setPwResetLoading] = useState(false);
   const refreshNotifsRef = React.useRef<() => void>(() => undefined);
   const [isOffline, setIsOffline] = useState<boolean>(() => typeof navigator !== 'undefined' ? !navigator.onLine : false);
+
+  // Instant-load prefetch: once the role is known, warm the
+  // bottom-nav chunks + lead/queue data in idle time, behind the
+  // startup gate (see modules/shared/api/prefetch.ts).
+  useEffect(() => {
+    if (!user || roleLoading) return;
+    scheduleInstantPrefetch(user.id, displayRole);
+  }, [user, roleLoading, displayRole]);
 
   useEffect(() => {
     if (!user) return;
@@ -398,10 +409,8 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
 
     return (
       <div id="forced_reset_container" className="fixed inset-0 bg-[#FDFBF7] z-50 flex items-center justify-center p-6">
-        <motion.div
-          initial={{ opacity: 0, scale: 0.95 }}
-          animate={{ opacity: 1, scale: 1 }}
-          className="max-w-md w-full bg-white border border-stone-200 p-8 rounded-[12px] shadow-xl space-y-6"
+        <div
+          className="lf-pop-in max-w-md w-full bg-white border border-stone-200 p-8 rounded-[12px] shadow-xl space-y-6"
         >
           <div className="space-y-2 text-center">
             <div className="mx-auto w-12 h-12 bg-[#978C21]/10 rounded-full flex items-center justify-center text-[#978C21] mb-2">
@@ -456,7 +465,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           >
             Log out
           </button>
-        </motion.div>
+        </div>
       </div>
     );
   }

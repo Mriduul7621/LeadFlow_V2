@@ -13,9 +13,15 @@ import { initializeAuthSession } from './modules/auth/services/authFlow';
 import ChunkErrorBoundary from './modules/shared/components/ChunkErrorBoundary';
 import { Toaster } from 'sonner';
 import { useSessionTimeout } from './modules/shared/hooks/useSessionTimeout';
-import AppPushCards from './design/AppPushCards';
-import IntroFlow, { isIntroDone } from './design/IntroFlow';
+import { isIntroDone } from './design/introState';
 import { registerAppNavigator } from './native/appNavigation';
+
+// Instant-load (Mahadi 2026-12-09): the first-launch intro (409 KB
+// of embedded photos) and the app-push cards download only when
+// they can actually show — never in every launch's initial bundle.
+// The seen-flag check above is a tiny synchronous module.
+const IntroFlow = lazy(() => import('./design/IntroFlow'));
+const AppPushCards = lazy(() => import('./design/AppPushCards'));
 
 /**
  * Route-level code splitting (Performance Phase 2)
@@ -28,8 +34,12 @@ import { registerAppNavigator } from './native/appNavigation';
  * must render without any chunk round-trip.
  *
  * Security is untouched: every authenticated route still renders through
- * the same `ProtectedRoute` gate (server-confirmed session before any
- * business data), and the gate's children are wrapped in a Suspense
+ * the same `ProtectedRoute` gate, and the server still authorizes every
+ * API call. Instant-load (Mahadi 2026-12-09) lets that gate paint the
+ * shell + this user's own cached data while the session validates in
+ * the background (optimistic shell); an invalid session logs out and
+ * clears the cache before anything new can load. The gate's children
+ * are wrapped in a Suspense
  * boundary that lives INSIDE `AppLayout` - so while a route chunk is
  * streaming in, the sidebar/header stay visible and only the content
  * area shows a compact placeholder. No full-screen spinner per
@@ -310,14 +320,20 @@ export default function App() {
   }, []);
 
   if (!introDone) {
-    return <IntroFlow onDone={() => setIntroDone(true)} />;
+    return (
+      <Suspense fallback={null}>
+        <IntroFlow onDone={() => setIntroDone(true)} />
+      </Suspense>
+    );
   }
 
   return (
     <>
       <RouterProvider router={router} />
       <Toaster position="top-right" richColors expand={true} />
-      <AppPushCards />
+      <Suspense fallback={null}>
+        <AppPushCards />
+      </Suspense>
     </>
   );
 }

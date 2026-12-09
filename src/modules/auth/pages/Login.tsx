@@ -6,7 +6,6 @@ import { ShieldCheck } from 'lucide-react';
 import { useAuthStore } from '../store/authStore';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
-import { motion, AnimatePresence } from 'framer-motion';
 import { localDb } from '../../../services/localDb';
 import { userService } from '../../users/services/userService';
 import { ApiError } from '../../shared/api/http';
@@ -223,9 +222,8 @@ export default function Login() {
 
   return (
     <div id="login-page-container" className="leadflow-auth-root">
-      <AnimatePresence mode="wait" initial={false}>
         {hubSigningIn ? (
-          <motion.section key="hub-signing-in" className="leadflow-splash-screen" initial={{ opacity: 1 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.3 }} aria-label="Signing you in from Agent Hub">
+          <section key="hub-signing-in" className="leadflow-splash-screen lf-fade-in" aria-label="Signing you in from Agent Hub">
             {/* Hub entry (Mahadi 2026-12-06): while the Hub token
                 exchanges, show only this — never the credential
                 form. Success navigates straight to the dashboard;
@@ -240,9 +238,9 @@ export default function Login() {
               <img src="/shanta-life-logo.png" alt="Shanta Life" className="leadflow-splash-footer-logo" />
               <span>Developed by Training &amp; Development Department</span>
             </div>
-          </motion.section>
+          </section>
         ) : showSplash ? (
-          <motion.section key="splash" className="leadflow-splash-screen" initial={{ opacity: 1 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.3 }} onClick={() => setShowSplash(false)} aria-label="LeadFlow splash screen">
+          <section key="splash" className="leadflow-splash-screen lf-fade-in" onClick={() => setShowSplash(false)} aria-label="LeadFlow splash screen">
             {/* Role Redesign Batch 1 (2026-12-05): the boards'
                 splash — funnel app icon, plain LeadFlow wordmark,
                 CAPTURE • FOLLOW UP • CONVERT tagline, orange rule,
@@ -259,9 +257,9 @@ export default function Login() {
               <img src="/shanta-life-logo.png" alt="Shanta Life" className="leadflow-splash-footer-logo" />
               <span>Developed by Training &amp; Development Department</span>
             </div>
-          </motion.section>
+          </section>
         ) : (
-          <motion.section key="login" className="leadflow-login-screen" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.25 }}>
+          <section key="login" className="leadflow-login-screen lf-rise-in">
             <LanguagePill className="lf-login-lang" />
             <div className="leadflow-login-content">
               {/* Role Redesign Batch 1 (2026-12-05): the boards'
@@ -300,9 +298,8 @@ export default function Login() {
               <img src="/shanta-life-logo.png" alt="Shanta Life" className="leadflow-auth-footer-logo" />
               <span>LeadFlow • Shanta Life Insurance PLC</span>
             </footer>
-          </motion.section>
+          </section>
         )}
-      </AnimatePresence>
     </div>
   );
 }

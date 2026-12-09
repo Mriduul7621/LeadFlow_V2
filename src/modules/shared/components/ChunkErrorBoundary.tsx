@@ -2,7 +2,44 @@ import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AlertTriangle, RefreshCw } from 'lucide-react';
 import { isChunkLoadError, recoverFromChunkError } from '../../../utils/chunkRecovery';
-import { useTranslation } from '../utils/translations';
+import { useLanguageStore } from '../../../store/languageStore';
+
+/**
+ * Instant-load bundle diet (Mahadi 2026-12-09): this boundary sits
+ * in the entry chunk (App.tsx), so importing the 76 KB translations
+ * dictionary for seven strings dragged the whole dictionary into
+ * the first download. The exact EN/BN strings are inlined here;
+ * the dictionary keeps its copies for every other consumer.
+ */
+const BOUNDARY_STRINGS = {
+  en: {
+    newVersionTitle: 'New version available',
+    newVersionBody:
+      'LeadFlow was just updated, and this page was loaded from the previous version. Reload to continue on the latest version.',
+    reloadNow: 'Reload now',
+    somethingWentWrongTitle: 'Something went wrong',
+    somethingWentWrongBody:
+      'An unexpected error occurred while showing this page. Your data is safe — reloading the application usually resolves it.',
+    reloadApplication: 'Reload Application',
+    goDashboard: 'Go to Dashboard',
+  },
+  bn: {
+    newVersionTitle: 'নতুন ভার্সন এসেছে',
+    newVersionBody:
+      'LeadFlow সবে আপডেট হয়েছে, আর এই পেজটি ছিল আগের ভার্সন থেকে লোড করা। সর্বশেষ ভার্সনে চালু থাকতে পেজটি রিফ্রেশ করুন।',
+    reloadNow: 'এখনই রিফ্রেশ করুন',
+    somethingWentWrongTitle: 'কিছু একটা ভুল হয়েছে',
+    somethingWentWrongBody:
+      'এই পেজটি দেখানোর সময় অপ্রত্যাশিত একটা সমস্যা হয়েছে। আপনার ডেটা নিরাপদ — অ্যাপ্লিকেশন রিফ্রেশ করলেই সাধারণত সমাধান হয়ে যায়।',
+    reloadApplication: 'অ্যাপ্লিকেশন রিফ্রেশ করুন',
+    goDashboard: 'ড্যাশবোর্ডে ফিরে যান',
+  },
+} as const;
+
+function useBoundaryStrings() {
+  const language = useLanguageStore(state => state.language);
+  return BOUNDARY_STRINGS[language] || BOUNDARY_STRINGS.en;
+}
 
 /**
  * Route-level error boundary for the lazy route pages.
@@ -110,7 +147,7 @@ class ChunkErrorBoundary extends React.Component<
  * shared dictionary.
  */
 function ChunkRecoveryNotice({ onReload }: { onReload: () => void }) {
-  const { t } = useTranslation();
+  const t = useBoundaryStrings();
   return (
     <div
       role="alert"
@@ -121,16 +158,16 @@ function ChunkRecoveryNotice({ onReload }: { onReload: () => void }) {
         <RefreshCw className="h-5 w-5 text-amber-600" />
       </div>
       <h2 className="text-[11px] font-black uppercase tracking-[0.15em] text-stone-800">
-        {t('newVersionTitle')}
+        {t.newVersionTitle}
       </h2>
-      <p className="mt-2 text-sm leading-relaxed text-stone-500">{t('newVersionBody')}</p>
+      <p className="mt-2 text-sm leading-relaxed text-stone-500">{t.newVersionBody}</p>
       <button
         type="button"
         onClick={onReload}
         className="mt-5 inline-flex items-center gap-2 rounded-[10px] bg-stone-900 px-4 py-2 text-[11px] font-black uppercase tracking-[0.12em] text-white transition-colors hover:bg-stone-700"
       >
         <RefreshCw className="h-3.5 w-3.5" />
-        {t('reloadNow')}
+        {t.reloadNow}
       </button>
     </div>
   );
@@ -143,7 +180,7 @@ function ChunkRecoveryNotice({ onReload }: { onReload: () => void }) {
  * carry sensitive fragments and mean nothing to end users).
  */
 function GenericErrorFallback() {
-  const { t } = useTranslation();
+  const t = useBoundaryStrings();
   const navigate = useNavigate();
   const onDashboard = typeof window !== 'undefined' && window.location?.pathname === '/';
   return (
@@ -156,9 +193,9 @@ function GenericErrorFallback() {
         <AlertTriangle className="h-5 w-5 text-red-600" />
       </div>
       <h2 className="text-[11px] font-black uppercase tracking-[0.15em] text-stone-800">
-        {t('somethingWentWrongTitle')}
+        {t.somethingWentWrongTitle}
       </h2>
-      <p className="mt-2 text-sm leading-relaxed text-stone-500">{t('somethingWentWrongBody')}</p>
+      <p className="mt-2 text-sm leading-relaxed text-stone-500">{t.somethingWentWrongBody}</p>
       <div className="mt-5 flex items-center justify-center gap-3">
         <button
           type="button"
@@ -166,7 +203,7 @@ function GenericErrorFallback() {
           className="inline-flex items-center gap-2 rounded-[10px] bg-stone-900 px-4 py-2 text-[11px] font-black uppercase tracking-[0.12em] text-white transition-colors hover:bg-stone-700"
         >
           <RefreshCw className="h-3.5 w-3.5" />
-          {t('reloadApplication')}
+          {t.reloadApplication}
         </button>
         {/* "Go to Dashboard" only helps when the crash happened on another
             page; on the dashboard itself the action would just retry the
@@ -177,7 +214,7 @@ function GenericErrorFallback() {
             onClick={() => navigate('/', { replace: true })}
             className="inline-flex items-center rounded-[10px] border border-stone-300 px-4 py-2 text-[11px] font-black uppercase tracking-[0.12em] text-stone-700 transition-colors hover:bg-stone-100"
           >
-            {t('goDashboard')}
+            {t.goDashboard}
           </button>
         )}
       </div>

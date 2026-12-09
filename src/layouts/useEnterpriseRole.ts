@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useAuthStore } from '../modules/auth/store/authStore';
 import { useCallerTeam } from '../modules/team/hooks/useCallerTeam';
 import { callerHasTeam } from '../modules/team/services/teamOverviewService';
-import { adminService } from '../modules/admin/services/adminService';
+import { adminService, readCachedRoles } from '../modules/admin/services/adminService';
 import { deriveEnterpriseRole, type EnterpriseRole } from './enterpriseRole';
 
 /**
@@ -32,7 +32,15 @@ export function useEnterpriseRole(): { role: EnterpriseRole; loading: boolean; h
   const userId = user?.id;
   const userRole = user?.role;
   const callerTeam = useCallerTeam();
-  const [dataVisibility, setDataVisibility] = useState<string | null>(null);
+  // Instant-load: seed the visibility fact from the last confirmed
+  // role matrix so a cold open derives the final role on first
+  // paint (no agent→manager flip); the effect revalidates behind it.
+  const [dataVisibility, setDataVisibility] = useState<string | null>(() => {
+    const code = String(userRole || '');
+    if (!code) return null;
+    const match = readCachedRoles().find(rp => rp.roleId === code || rp.roleId === code.toUpperCase());
+    return match?.dataVisibility ?? null;
+  });
 
   useEffect(() => {
     if (!userId) return;

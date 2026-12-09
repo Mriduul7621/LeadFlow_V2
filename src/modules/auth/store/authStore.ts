@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { User } from '../../shared/types';
 import { clearSessionCache } from '../../shared/api/sessionCache';
+import { clearAllPersistentCache } from '../../shared/api/persistentCache';
 import { clearCoalescing } from '../../shared/api/coalesce';
 import { resetStartupPriority } from '../../shared/api/startupPriority';
 import {
@@ -49,14 +50,52 @@ export const authHydrationSettled: Promise<void> = new Promise<void>(resolve => 
   markHydrationSettled = resolve;
 });
 
+/** Synchronous snapshot seed (instant-load optimistic shell,
+ *  Mahadi-approved 2026-12-09): zustand persist rehydrates
+ *  asynchronously, so without this the first frame has no user
+ *  and neither the shell nor the identity-keyed caches can paint.
+ *  Reading the same snapshot synchronously lets frame one show
+ *  the shell + this user's cached data while authFlow validates
+ *  the token against the server in the background; an invalid
+ *  session runs the normal logout path (caches cleared, /login).
+ *  `isInitialized` stays false — the seed is presentation only,
+ *  never proof of authentication. */
+function readPersistedAuthSnapshot(): {
+  user: User | null;
+  token: string | null;
+  isAuthenticated: boolean;
+  isOfflineMode: boolean;
+} {
+  const empty = { user: null, token: null, isAuthenticated: false, isOfflineMode: false };
+  try {
+    if (typeof localStorage === 'undefined') return empty;
+    const raw = localStorage.getItem('leadflow-auth');
+    if (!raw) return empty;
+    const parsed = JSON.parse(raw) as { state?: Record<string, unknown> };
+    const snapshot = (parsed.state ?? parsed) as Record<string, unknown>;
+    const user = snapshot.user as User | null | undefined;
+    if (!snapshot.isAuthenticated || !snapshot.token || !user?.id) return empty;
+    return {
+      user,
+      token: String(snapshot.token),
+      isAuthenticated: true,
+      isOfflineMode: Boolean(snapshot.isOfflineMode),
+    };
+  } catch {
+    return empty;
+  }
+}
+
+const persistedAuthSeed = readPersistedAuthSnapshot();
+
 export const useAuthStore = create<AuthState>()(
   persist(
     (set) => ({
-      user: null,
-      token: null,
-      isAuthenticated: false,
+      user: persistedAuthSeed.user,
+      token: persistedAuthSeed.token,
+      isAuthenticated: persistedAuthSeed.isAuthenticated,
       isInitialized: false,
-      isOfflineMode: false,
+      isOfflineMode: persistedAuthSeed.isOfflineMode,
       login: (user, token, isOffline = false) => {
         localStorage.setItem('leadflow_last_activity', Date.now().toString());
         set({ user, token: token || null, isAuthenticated: true, isInitialized: true, isOfflineMode: isOffline });
@@ -95,6 +134,10 @@ export const useAuthStore = create<AuthState>()(
         // unscoped global keys one last time.
         clearUserCaches(signingOutUser?.id);
         clearLegacyGlobalCaches();
+        // Instant-load persistent cache (lf-cache:v1:*): identity-keyed
+        // page data must never survive sign-out into the next session.
+        // Sweep every identity, not just the signing-out user's keys.
+        clearAllPersistentCache();
         // `isInitialized` is deliberately preserved: logging out is a settled
         // state, and re-running validation after a logout is how a page ends
         // up in a redirect loop.

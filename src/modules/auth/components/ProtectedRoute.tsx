@@ -10,6 +10,8 @@ import AppLayout from '../../../layouts/AppLayout';
  * the startup sequence deterministic:
  *
  *   initializing    -> neutral loading screen (NOT a redirect to /login)
+ *   optimistic      -> shell + this user's cached data, painted instantly
+ *                      while the session validates in the background
  *   unauthenticated -> /login
  *   granted         -> the app
  *
@@ -17,26 +19,70 @@ import AppLayout from '../../../layouts/AppLayout';
  * snapshot and (when a token exists) had the server confirm or reject it.
  * Redirecting before that is exactly what made logged-in users land back on
  * /login: the router evaluated `isAuthenticated` while it was still `false`.
+ *
+ * Optimistic shell (Instant-load, Mahadi-approved 2026-12-09): when a
+ * persisted session snapshot exists, the shell and the user's own
+ * identity-keyed cached data paint immediately instead of a full-screen
+ * spinner, while `GET /api/auth/session` validates in the background.
+ * This trusts nothing new: the cache only repaints what this same user
+ * already saw on this device, every API call is still server-authorized,
+ * and an invalid/expired session runs the existing logout path — which
+ * clears every cache and flips this gate to /login. With no snapshot
+ * (first-ever login, signed out) the neutral initializing screen shows
+ * briefly, exactly as before.
  */
 
-export type ProtectedAccess = 'initializing' | 'unauthenticated' | 'granted';
+export type ProtectedAccess = 'initializing' | 'optimistic' | 'unauthenticated' | 'granted';
 
 export interface AuthGateState {
   isInitialized: boolean;
   isAuthenticated: boolean;
+  /** A persisted session snapshot (user + token) exists on this device. */
+  hasPersistedSession?: boolean;
 }
 
 /** Pure decision, so the ordering rule is directly testable. */
 export function resolveProtectedAccess(state: AuthGateState): ProtectedAccess {
-  if (!state.isInitialized) return 'initializing';
-  return state.isAuthenticated ? 'granted' : 'unauthenticated';
+  if (state.isInitialized) {
+    return state.isAuthenticated ? 'granted' : 'unauthenticated';
+  }
+  if (state.hasPersistedSession) return 'optimistic';
+  return 'initializing';
+}
+
+/**
+ * Synchronous read of the persisted auth snapshot (zustand persist
+ * shape `{ state: { user, token, isAuthenticated } }`). Used only to
+ * decide whether the optimistic shell may paint — never as proof of
+ * authentication; the server validation in authFlow decides that.
+ */
+export function hasPersistedSessionSnapshot(): boolean {
+  try {
+    const raw = localStorage.getItem('leadflow-auth');
+    if (!raw) return false;
+    const parsed = JSON.parse(raw) as { state?: Record<string, unknown> };
+    const snapshot: Record<string, unknown> =
+      parsed.state ?? (parsed as Record<string, unknown>);
+    const user = snapshot.user as { id?: unknown } | null | undefined;
+    return Boolean(snapshot.isAuthenticated && snapshot.token && user?.id);
+  } catch {
+    return false;
+  }
 }
 
 export default function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const isInitialized = useAuthStore(state => state.isInitialized);
   const isAuthenticated = useAuthStore(state => state.isAuthenticated);
+  const user = useAuthStore(state => state.user);
 
-  const access = resolveProtectedAccess({ isInitialized, isAuthenticated });
+  const access = resolveProtectedAccess({
+    isInitialized,
+    isAuthenticated,
+    // The hydrated store snapshot counts too (persist may land
+    // before the first render); the localStorage read covers the
+    // pre-hydration frame.
+    hasPersistedSession: Boolean(isAuthenticated && user?.id) || hasPersistedSessionSnapshot(),
+  });
 
   if (access === 'initializing') {
     return (

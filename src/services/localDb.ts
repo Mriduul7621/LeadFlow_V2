@@ -40,6 +40,7 @@ import {
 const keys = {
   users: 'shanta_users',
   leads: 'shanta_leads',
+  leadsAt: 'shanta_leads_at',
   options: 'shanta_options',
   notifications: 'shanta_notifications',
 };
@@ -98,7 +99,7 @@ export function clearUserCaches(userId: string | null | undefined): void {
   if (!userId) return;
   const safe = sanitizeId(String(userId));
   if (!safe) return;
-  for (const base of [keys.users, keys.leads, keys.notifications]) {
+  for (const base of [keys.users, keys.leads, keys.leadsAt, keys.notifications]) {
     try {
       localStorage.removeItem(`${base}:${safe}`);
     } catch {
@@ -163,7 +164,30 @@ export const localDb = {
       .sort((a, b) => new Date(b.timestamp || 0).getTime() - new Date(a.timestamp || 0).getTime())
       .slice(0, cap);
   },
-  saveLeads(leads: Lead[]): void { writeScoped(keys.leads, leads); },
+  saveLeads(leads: Lead[]): void {
+    writeScoped(keys.leads, leads);
+    // Instant-load freshness stamp: when the mirror last received
+    // server-confirmed rows, so cache-painted lists can honestly
+    // show "Updated HH:MM" while revalidation runs.
+    writeScoped(keys.leadsAt, Date.now());
+  },
+
+  /** True when a lead mirror exists for the current user (even empty). */
+  hasCachedLeads(): boolean {
+    const key = scopedKey(keys.leads);
+    if (!key) return false;
+    try {
+      return localStorage.getItem(key) !== null;
+    } catch {
+      return false;
+    }
+  },
+
+  /** Epoch ms the lead mirror was last written, or null. */
+  getLeadsCachedAt(): number | null {
+    const value = readScoped<number | null>(keys.leadsAt, null);
+    return typeof value === 'number' && Number.isFinite(value) ? value : null;
+  },
   getLead(id: string): Lead | null { return this.getLeads().find(lead => lead.id === id) || null; },
   createLead(lead: Lead): Lead {
     this.saveLeads([...this.getLeads().filter(existing => existing.id !== lead.id), lead]);

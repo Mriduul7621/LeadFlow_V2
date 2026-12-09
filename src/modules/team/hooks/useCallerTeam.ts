@@ -45,13 +45,17 @@ export function useCallerTeam(): CallerTeamState {
       return;
     }
     let cancelled = false;
+    // Instant-load: a cached overview (session or persistent seed)
+    // paints immediately; the load below revalidates behind it.
+    // loadTeamOverview no-ops on a session-confirmed payload, so
+    // in-session navigations still cost no network request.
     const cached = readCachedTeamOverview(userId);
-    if (cached && reloadTick === 0) {
+    if (cached) {
       setOverview(cached);
       setLoading(false);
-      return;
+    } else {
+      setLoading(true);
     }
-    setLoading(true);
     setError(false);
     loadTeamOverview(userId, { force: reloadTick > 0 })
       .then(res => {
@@ -59,7 +63,9 @@ export function useCallerTeam(): CallerTeamState {
         setOverview(res);
       })
       .catch(() => {
-        if (!cancelled) setError(true);
+        // A failed revalidation keeps the seeded overview on screen;
+        // error is only for the nothing-to-show case.
+        if (!cancelled && !cached) setError(true);
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
