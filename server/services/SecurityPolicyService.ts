@@ -6,11 +6,16 @@
  * config a super admin edits in the Danger Zone, while the code
  * values remain the default and the fail-closed fallback:
  *
- *   A1  minimum password length ......... default 8, floor 5, ceiling 32
- *       Governs every password SET: first-admin bootstrap, self
- *       change, forced change, admin reset — and the admin-set
- *       passwords on user create/edit and bulk import, which had
- *       no floor at all (a bypass of the same rule).
+ *   A1  password policy (Mahadi 2026-12-10, supersedes the old
+ *       length-only Q3 + 6-digit PIN track): minimum length
+ *       default 6 (floor 5, ceiling 32) + capital / small /
+ *       number toggles, all ON by default (on = must include,
+ *       off = optional). Governs every password SET: first-admin
+ *       bootstrap, self change, forced change, forgot/reset,
+ *       admin reset temp, provisioning temp (user create/edit,
+ *       bulk import). Existing credentials — including an old
+ *       6-digit PIN — still sign in as a password; the policy
+ *       applies to the next password set only, never retroactively.
  *   A5  login/session token lifetime ..... default 7 days, bounded 1–30
  *       Affects newly issued tokens only; a token already issued
  *       keeps the expiry it was minted with.
@@ -24,16 +29,21 @@
  *       working until it expires. Disabling the policy takes
  *       effect immediately (the check reads the live value).
  *
- * Storage mirrors LeadQualityConfigService exactly: one Metadata
- * Engine row, group 'SecurityPolicy', ('SecurityPolicy', 'config')
- * carrying the whole policy as meta JSON. No migration — the
- * options table already carries `meta`, and the lockout columns
- * already exist. Reads fail closed to the code defaults whenever
+ * Storage: the whole DZ policy stays in one Metadata Engine row,
+ * group 'SecurityPolicy', ('SecurityPolicy', 'config') meta JSON,
+ * AND the password-policy slice is mirrored to the migration-074
+ * `password_policy` singleton table — the shared shape
+ * {min_length, require_uppercase, require_lowercase,
+ * require_number, version} Agent Hub / Learning Hub implement
+ * identically for later cross-app sync. Enforcement reads the
+ * table first, then the options row, then code defaults (minimal
+ * test schemas predate 074). Reads fail closed to code defaults whenever
  * the row is missing, malformed or out of range, so a bad stored
  * value can never take authentication down. Writes are validated
  * server-side (400 on anything out of range) and audit-logged
  * with old→new values (action `danger_zone.security_policy.update`,
- * Q7). No complexity toggles: the owner decided length-only (Q3).
+ * Q7); a password-policy change also notifies every active admin
+ * (inbox + FCM, notification-by-default).
  *
  * LAST SUPER ADMIN (audit §3.4 invariant 4): the N3/N4 guards —
  * the last active ADMIN/SUPERADMIN cannot be deleted, deactivated
@@ -52,6 +62,7 @@
 import { getPool } from '../database/connection.js';
 import { fallbackStore } from '../fallbackStore.js';
 import { useDb, logAccessChange } from '../routes/production/shared.js';
+import { insertNotificationWithIdempotency } from './NotificationService.js';
 import {
   DEFAULT_TOKEN_LIFETIME_DAYS,
   TOKEN_LIFETIME_DAYS_MAX,
@@ -72,7 +83,7 @@ export const USER_UNLOCK_AUDIT_ACTION = 'user-unlocked';
    from configuring a self-denial-of-service)
 ==================================================================== */
 
-/** A1: minimum password length. Floor 5 is the audit's rule; 32 caps absurdity. */
+/** A1: minimum password length. Floor 5 is the audit's rule; 32 caps absurdity. Default 6 (Mahadi 2026-12-10). */
 export const PASSWORD_MIN_LENGTH_FLOOR = 5;
 export const PASSWORD_MIN_LENGTH_CEILING = 32;
 /** A8: failed sign-in attempts per 15-min window per IP. */
@@ -88,8 +99,14 @@ export const LOCKOUT_MINUTES_MAX = 1440;
 
 export interface SecurityPolicy {
   version: number;
-  /** A1 — minimum password length (default 8, floor 5). */
+  /** A1 — minimum password length (default 6, floor 5). */
   passwordMinLength: number;
+  /** A1 — new password must contain a capital letter (default on). */
+  passwordRequireUppercase: boolean;
+  /** A1 — new password must contain a small letter (default on). */
+  passwordRequireLowercase: boolean;
+  /** A1 — new password must contain a number (default on). */
+  passwordRequireNumber: boolean;
   /** A9 — per-account lockout on/off. */
   lockoutEnabled: boolean;
   /** A9 — failed logins that lock the account (default 10). */
@@ -104,7 +121,10 @@ export interface SecurityPolicy {
 
 export const DEFAULT_SECURITY_POLICY: SecurityPolicy = {
   version: 0,
-  passwordMinLength: 8,
+  passwordMinLength: 6,
+  passwordRequireUppercase: true,
+  passwordRequireLowercase: true,
+  passwordRequireNumber: true,
   lockoutEnabled: true,
   lockoutThreshold: 10,
   lockoutMinutes: 30,
@@ -121,8 +141,89 @@ export const SECURITY_POLICY_BOUNDS = {
   authRateLimitAttempts: { min: AUTH_RATE_LIMIT_MIN, max: AUTH_RATE_LIMIT_MAX },
 } as const;
 
-/** What a PUT accepts: the full policy (every field required). */
-export type SecurityPolicyInput = Omit<SecurityPolicy, 'version'>;
+/** What a PUT accepts: the full policy. The three password toggles
+ * may be omitted by an older client — they then keep their current
+ * values (never silently reset). */
+export type SecurityPolicyInput = Omit<SecurityPolicy, 'version' | 'passwordRequireUppercase' | 'passwordRequireLowercase' | 'passwordRequireNumber'> & {
+  passwordRequireUppercase?: boolean;
+  passwordRequireLowercase?: boolean;
+  passwordRequireNumber?: boolean;
+};
+
+/** The shared cross-app password-policy shape (074 table columns
+ * are the snake_case twin; Hub/LH implement the same fields). */
+export interface PasswordPolicy {
+  minLength: number;
+  requireUppercase: boolean;
+  requireLowercase: boolean;
+  requireNumber: boolean;
+}
+
+export const DEFAULT_PASSWORD_POLICY: PasswordPolicy = {
+  minLength: 6,
+  requireUppercase: true,
+  requireLowercase: true,
+  requireNumber: true,
+};
+
+export function passwordPolicyFromSecurityPolicy(policy: SecurityPolicy): PasswordPolicy {
+  return {
+    minLength: policy.passwordMinLength,
+    requireUppercase: policy.passwordRequireUppercase,
+    requireLowercase: policy.passwordRequireLowercase,
+    requireNumber: policy.passwordRequireNumber,
+  };
+}
+
+export type PasswordPolicyFailure = 'minLength' | 'uppercase' | 'lowercase' | 'number';
+
+export interface PasswordPolicyCheck {
+  ok: boolean;
+  failures: PasswordPolicyFailure[];
+  /** Clear EN message naming every unmet rule ('' when ok). */
+  message: string;
+  /** Same, in Bangla. */
+  messageBn: string;
+}
+
+/**
+ * The ONE server-side password check (authoritative; the client
+ * mirrors it for instant feedback). A toggle ON means the class
+ * must be present; OFF means optional. No PIN exception: a
+ * 6-digit-only new password fails the letter rules under the
+ * default policy exactly like any other weak password.
+ */
+export function checkPasswordAgainstPolicy(password: string, policy: PasswordPolicy): PasswordPolicyCheck {
+  const pw = String(password || '');
+  const failures: PasswordPolicyFailure[] = [];
+  if (pw.length < policy.minLength) failures.push('minLength');
+  if (policy.requireUppercase && !/[A-Z]/.test(pw)) failures.push('uppercase');
+  if (policy.requireLowercase && !/[a-z]/.test(pw)) failures.push('lowercase');
+  if (policy.requireNumber && !/[0-9]/.test(pw)) failures.push('number');
+  const en: Record<PasswordPolicyFailure, string> = {
+    minLength: `at least ${policy.minLength} characters`,
+    uppercase: 'at least one capital letter (A-Z)',
+    lowercase: 'at least one small letter (a-z)',
+    number: 'at least one number (0-9)',
+  };
+  const bn: Record<PasswordPolicyFailure, string> = {
+    minLength: `কমপক্ষে ${policy.minLength} অক্ষর`,
+    uppercase: 'কমপক্ষে একটি বড় হাতের অক্ষর (A-Z)',
+    lowercase: 'কমপক্ষে একটি ছোট হাতের অক্ষর (a-z)',
+    number: 'কমপক্ষে একটি সংখ্যা (0-9)',
+  };
+  return {
+    ok: failures.length === 0,
+    failures,
+    message: failures.length ? `Password must have ${failures.map(f => en[f]).join(', ')}.` : '',
+    messageBn: failures.length ? `পাসওয়ার্ডে থাকতে হবে ${failures.map(f => bn[f]).join(', ')}।` : '',
+  };
+}
+
+/** EN + BN combined, for API answers the client shows verbatim. */
+export function passwordPolicyErrorMessage(check: PasswordPolicyCheck): string {
+  return check.ok ? '' : `${check.message} ${check.messageBn}`;
+}
 
 export interface SecurityPolicyLastChange {
   actorUserId: string | null;
@@ -155,7 +256,7 @@ export class SecurityPolicyValidationError extends Error {
    stored token lifetime above 30 still mints at most 30 days.
 ==================================================================== */
 
-/** A1: floor 5, ceiling 32; unusable input → default 8. */
+/** A1: floor 5, ceiling 32; unusable input → default 6. */
 export function resolvePasswordMinLength(value?: unknown): number {
   const n = typeof value === 'number' ? Math.floor(value) : NaN;
   if (!Number.isFinite(n)) return DEFAULT_SECURITY_POLICY.passwordMinLength;
@@ -189,6 +290,11 @@ export function normalizeSecurityPolicy(value: unknown): SecurityPolicy {
   return {
     version: Number.isInteger(v.version) && (v.version as number) >= 0 ? v.version : 0,
     passwordMinLength: resolvePasswordMinLength(v.passwordMinLength),
+    // Legacy stored rows predate the toggles: absent = ON (Mahadi's
+    // default), only an explicit false turns a rule optional.
+    passwordRequireUppercase: v.passwordRequireUppercase !== false,
+    passwordRequireLowercase: v.passwordRequireLowercase !== false,
+    passwordRequireNumber: v.passwordRequireNumber !== false,
     lockoutEnabled: v.lockoutEnabled !== false,
     lockoutThreshold: resolveLockoutThreshold(v.lockoutThreshold),
     lockoutMinutes: resolveLockoutMinutes(v.lockoutMinutes),
@@ -219,6 +325,11 @@ export function validateSecurityPolicyInput(input: unknown): string[] {
   if (errors.length > 0) return errors;
   if (typeof body.lockoutEnabled !== 'boolean') {
     errors.push('lockoutEnabled must be true or false.');
+  }
+  for (const key of ['passwordRequireUppercase', 'passwordRequireLowercase', 'passwordRequireNumber'] as const) {
+    if (body[key] !== undefined && typeof body[key] !== 'boolean') {
+      errors.push(`${key} must be true or false.`);
+    }
   }
   const intIn = (key: string, min: number, max: number, label: string) => {
     const v = body[key];
@@ -275,10 +386,60 @@ async function readStoredPolicy(): Promise<SecurityPolicy | null> {
   return readStoredPolicyDb();
 }
 
-/** The current effective policy (code defaults whenever unset/unreadable). */
+/**
+ * The migration-074 singleton row, when the table exists. Null on
+ * a pre-074 schema / unreadable row — callers fall back to the
+ * options-row slice, then code defaults, so enforcement never
+ * breaks on a minimal schema.
+ */
+async function readPasswordPolicyTable(): Promise<PasswordPolicy | null> {
+  if (!useDb()) return null;
+  try {
+    const result = await getPool().query(
+      `SELECT min_length, require_uppercase, require_lowercase, require_number
+         FROM password_policy WHERE id = 1 LIMIT 1`
+    );
+    const row = result.rows[0];
+    if (!row) return null;
+    return {
+      minLength: resolvePasswordMinLength(Number(row.min_length)),
+      requireUppercase: row.require_uppercase !== false,
+      requireLowercase: row.require_lowercase !== false,
+      requireNumber: row.require_number !== false,
+    };
+  } catch {
+    return null;
+  }
+}
+
+/** The current effective policy (code defaults whenever unset/unreadable).
+ * The password slice comes from the 074 table when present — it is
+ * the shared cross-app store, so a synced change shows here too. */
 export async function getSecurityPolicy(): Promise<SecurityPolicy> {
   const stored = await readStoredPolicy();
-  return stored ?? { ...DEFAULT_SECURITY_POLICY };
+  const base = stored ?? { ...DEFAULT_SECURITY_POLICY };
+  const table = await readPasswordPolicyTable();
+  if (!table) return base;
+  return {
+    ...base,
+    passwordMinLength: table.minLength,
+    passwordRequireUppercase: table.requireUppercase,
+    passwordRequireLowercase: table.requireLowercase,
+    passwordRequireNumber: table.requireNumber,
+  };
+}
+
+/** The effective password policy for every password SET. */
+export async function getPasswordPolicy(): Promise<PasswordPolicy> {
+  return passwordPolicyFromSecurityPolicy(await getSecurityPolicy());
+}
+
+/**
+ * Validate a candidate new password against the LIVE policy.
+ * Returns the check (ok + EN/BN messages naming unmet rules).
+ */
+export async function validateNewPassword(password: string): Promise<PasswordPolicyCheck> {
+  return checkPasswordAgainstPolicy(password, await getPasswordPolicy());
 }
 
 /** A1 — the effective minimum password length (floor 5 enforced). */
@@ -339,7 +500,7 @@ export async function getLastSecurityPolicyChange(): Promise<SecurityPolicyLastC
 /** Full GET payload for the Danger Zone editor. */
 export async function getSecurityPolicyForEdit(): Promise<SecurityPolicyForEdit> {
   const stored = await readStoredPolicy();
-  const policy = stored ?? { ...DEFAULT_SECURITY_POLICY };
+  const policy = await getSecurityPolicy();
   const lastChange = await getLastSecurityPolicyChange();
   return {
     version: stored?.version ?? 0,
@@ -417,12 +578,40 @@ export async function setSecurityPolicy(
   const before = await getSecurityPolicy();
   const storedBefore = await readStoredPolicy();
   const version = (storedBefore?.version ?? 0) + 1;
-  const next: SecurityPolicy = { version, ...(input as SecurityPolicy) };
+  const next: SecurityPolicy = {
+    version,
+    ...(input as SecurityPolicy),
+    // Omitted toggles (older client) keep their current values.
+    passwordRequireUppercase: input.passwordRequireUppercase ?? before.passwordRequireUppercase,
+    passwordRequireLowercase: input.passwordRequireLowercase ?? before.passwordRequireLowercase,
+    passwordRequireNumber: input.passwordRequireNumber ?? before.passwordRequireNumber,
+  };
 
   if (!useDb()) {
     setPolicyFallback(next);
   } else {
     await upsertPolicyRowDb(next);
+    // Mirror the password slice to the 074 shared table
+    // (best-effort on a pre-074 schema: the options row above is
+    // already the enforcement fallback).
+    try {
+      await getPool().query(
+        `INSERT INTO password_policy (id, min_length, require_uppercase, require_lowercase, require_number, version, updated_by, updated_at)
+         VALUES (1, $1, $2, $3, $4, $5, $6, NOW())
+         ON CONFLICT (id) DO UPDATE SET
+           min_length = EXCLUDED.min_length,
+           require_uppercase = EXCLUDED.require_uppercase,
+           require_lowercase = EXCLUDED.require_lowercase,
+           require_number = EXCLUDED.require_number,
+           version = EXCLUDED.version,
+           updated_by = EXCLUDED.updated_by,
+           updated_at = NOW()`,
+        [next.passwordMinLength, next.passwordRequireUppercase, next.passwordRequireLowercase,
+         next.passwordRequireNumber, version, opts.actorId || null]
+      );
+    } catch (error: any) {
+      console.warn('[security-policy] password_policy mirror write failed:', error?.message || error);
+    }
   }
   await logAccessChange({
     actorId: opts.actorId || null,
@@ -438,6 +627,41 @@ export async function setSecurityPolicy(
       ip: opts.ip || undefined,
     },
   });
+  // Notification-by-default: a password-policy change notifies
+  // every active admin (inbox row + FCM via the shared insert).
+  // Best-effort — a missing notifications table on a minimal
+  // schema must never fail the policy save itself.
+  const passwordChanged =
+    before.passwordMinLength !== next.passwordMinLength ||
+    before.passwordRequireUppercase !== next.passwordRequireUppercase ||
+    before.passwordRequireLowercase !== next.passwordRequireLowercase ||
+    before.passwordRequireNumber !== next.passwordRequireNumber;
+  if (passwordChanged && useDb()) {
+    try {
+      const pool = getPool();
+      const admins = await pool.query(
+        `SELECT u.id, u.employee_id FROM users u
+           JOIN roles r ON r.id = u.role_id
+          WHERE UPPER(r.role_code) IN ('ADMIN', 'SUPERADMIN')
+            AND COALESCE(u.is_active, TRUE) = TRUE`
+      );
+      const ruleText = (on: boolean, label: string) => `${label} ${on ? 'required' : 'optional'}`;
+      const summary = `Minimum ${next.passwordMinLength} characters; ${ruleText(next.passwordRequireUppercase, 'capital letter')}, ${ruleText(next.passwordRequireLowercase, 'small letter')}, ${ruleText(next.passwordRequireNumber, 'number')}. Applies to new passwords only.`;
+      for (const admin of admins.rows) {
+        await insertNotificationWithIdempotency(pool, {
+          userId: String(admin.id),
+          recipientKey: String(admin.employee_id),
+          title: 'Password policy updated',
+          message: summary,
+          eventType: 'password-policy-updated',
+          idempotencyKey: `password-policy-updated:v${version}:${admin.id}`,
+          referenceType: 'password_policy',
+        }).catch(() => null);
+      }
+    } catch (error: any) {
+      console.warn('[security-policy] admin notification failed:', error?.message || error);
+    }
+  }
   return {
     version,
     policy: next,

@@ -328,7 +328,7 @@ describe('Canonical action permissions — server enforcement on mounted routes'
     assert.equal(editUser.status, 403, 'users.edit must be enforced');
 
     const resetPw = await request(app).post(`/api/users/${targetUserId}/reset-password`).set(auth)
-      .send({ password: 'newpassword1' });
+      .send({ password: 'NewPassword1' });
     assert.equal(resetPw.status, 403, 'admin password reset must stay admin-gated');
 
     const deleteUser = await request(app).delete(`/api/users/${targetUserId}`).set(auth);
@@ -401,16 +401,16 @@ describe('Canonical action permissions — server enforcement on mounted routes'
 
     // users.edit alone CANNOT reset another user's password (dedicated endpoint).
     const resetPw = await request(app).post(`/api/users/${targetUserId}/reset-password`).set(officerAuth)
-      .send({ password: 'newpassword1' });
+      .send({ password: 'NewPassword1' });
     assert.equal(resetPw.status, 403, 'admin password reset must never follow from users.edit');
 
     // ...and CANNOT do it through the inline password field on the edit endpoint.
     const pwViaEdit = await request(app).put(`/api/users/${targetUserId}`).set(officerAuth)
-      .send({ designation: 'Senior Officer', password: 'sidechannelpw' });
+      .send({ designation: 'Senior Officer', password: 'SideChannelPw1' });
     assert.equal(pwViaEdit.status, 403, 'inline password on PUT /users/:id must be rejected for non-admins');
     // The stored password must be untouched by the rejected request.
     const after = await pool.query('SELECT password FROM users WHERE id = $1', [targetUserId]);
-    assert.notEqual(after.rows[0].password, 'sidechannelpw', 'password value must be untouched');
+    assert.notEqual(after.rows[0].password, 'SideChannelPw1', 'password value must be untouched');
 
     const deleteUser = await request(app).delete(`/api/users/${targetUserId}`).set(officerAuth);
     assert.equal(deleteUser.status, 403, 'users.edit must not enable users.delete');
@@ -418,16 +418,16 @@ describe('Canonical action permissions — server enforcement on mounted routes'
 
   it('ADMIN and SUPERADMIN can still perform the admin password reset', async () => {
     const resetPw = await request(app).post(`/api/users/${targetUserId}/reset-password`).set('Authorization', `Bearer ${adminToken()}`)
-      .send({ password: 'adminresetpw1' });
+      .send({ password: 'AdminResetPw1' });
     assert.equal(resetPw.status, 200, `ADMIN keeps the admin password reset: ${JSON.stringify(resetPw.body)}`);
 
     const superPw = await request(app).post(`/api/users/${targetUserId}/reset-password`).set('Authorization', `Bearer ${superToken()}`)
-      .send({ password: 'superresetpw1' });
+      .send({ password: 'SuperResetPw1' });
     assert.equal(superPw.status, 200, `SUPERADMIN keeps the admin password reset: ${JSON.stringify(superPw.body)}`);
 
     // ADMIN also keeps the inline password field on the edit endpoint.
     const pwViaEdit = await request(app).put(`/api/users/${targetUserId}`).set('Authorization', `Bearer ${adminToken()}`)
-      .send({ designation: 'Admin Edited', password: 'admininlinepw' });
+      .send({ designation: 'Admin Edited', password: 'AdminInlinePw1' });
     assert.equal(pwViaEdit.status, 200, 'ADMIN keeps the inline password field on PUT /users/:id');
   });
 
@@ -521,7 +521,7 @@ describe('Canonical action permissions — server enforcement on mounted routes'
   it('self-service password change works without any canonical grant (never users.edit)', async () => {
     await grant([]); // explicit no-op: officer has only earlier test grants, none needed here
     const res = await request(app).post('/api/auth/change-password').set('Authorization', `Bearer ${officerToken()}`)
-      .send({ userId: officerUserId, currentPassword: 'x', newPassword: 'brandnewpw1' });
+      .send({ userId: officerUserId, currentPassword: 'x', newPassword: 'BrandNewPw1' });
     assert.equal(res.status, 200, `self-service change must only require authentication + current password: ${JSON.stringify(res.body)}`);
   });
 

@@ -11,11 +11,14 @@ import { formatDateTimeDdMmYyyy } from '../../shared/utils/dateFormat';
  * DangerZoneSecurityPolicy.tsx — the DZ-4 security policy editor.
  * ------------------------------------------------------------------
  * Settings → Danger Zone (super admin only, 10-minute unlock) holds
- * the security policy (audit §2.1 A1/A5/A8/A9): minimum password
- * length, per-account lockout, token lifetime and the login rate
- * limit. Every value is enforced live by the server — a change
- * applies to the very next sign-in, password set or token issued.
- * Length-only: no complexity toggles (owner decision Q3).
+ * the security policy (audit §2.1 A1/A5/A8/A9): the password
+ * policy (Mahadi 2026-12-10 — minimum length, default 6, plus
+ * capital/small/number toggles, on = must include, off =
+ * optional), per-account lockout, token lifetime and the login
+ * rate limit. Standalone only: Settings is Hub-owned, so this
+ * never shows embedded. Every value is enforced live by the
+ * server — a password-policy change applies to the next password
+ * set only; existing passwords keep working.
  *
  * The parent mounts this only while unlocked; a `danger_zone_locked`
  * answer (unlock expired mid-edit) drops back to the password
@@ -28,6 +31,9 @@ function draftFromLoaded(data: SecurityPolicyForEdit): Draft {
   const p = data.policy;
   return {
     passwordMinLength: p.passwordMinLength,
+    passwordRequireUppercase: p.passwordRequireUppercase !== false,
+    passwordRequireLowercase: p.passwordRequireLowercase !== false,
+    passwordRequireNumber: p.passwordRequireNumber !== false,
     lockoutEnabled: p.lockoutEnabled,
     lockoutThreshold: p.lockoutThreshold,
     lockoutMinutes: p.lockoutMinutes,
@@ -40,6 +46,9 @@ function draftFromDefaults(data: SecurityPolicyForEdit): Draft {
   const d = data.defaults;
   return {
     passwordMinLength: d.passwordMinLength,
+    passwordRequireUppercase: d.passwordRequireUppercase !== false,
+    passwordRequireLowercase: d.passwordRequireLowercase !== false,
+    passwordRequireNumber: d.passwordRequireNumber !== false,
     lockoutEnabled: d.lockoutEnabled,
     lockoutThreshold: d.lockoutThreshold,
     lockoutMinutes: d.lockoutMinutes,
@@ -206,6 +215,9 @@ export default function DangerZoneSecurityPolicy({ onLocked }: { onLocked: () =>
           {lastChange.oldValue && (
             <ul className="space-y-0.5">
               {policyLine('Minimum password length', `${lastChange.oldValue.passwordMinLength} → ${lastChange.newValue.passwordMinLength} characters`)}
+              {policyLine('Capital letter in password', `${lastChange.oldValue.passwordRequireUppercase ? 'Required' : 'Optional'} → ${lastChange.newValue.passwordRequireUppercase ? 'Required' : 'Optional'}`)}
+              {policyLine('Small letter in password', `${lastChange.oldValue.passwordRequireLowercase ? 'Required' : 'Optional'} → ${lastChange.newValue.passwordRequireLowercase ? 'Required' : 'Optional'}`)}
+              {policyLine('Number in password', `${lastChange.oldValue.passwordRequireNumber ? 'Required' : 'Optional'} → ${lastChange.newValue.passwordRequireNumber ? 'Required' : 'Optional'}`)}
               {policyLine('Account lockout', `${lastChange.oldValue.lockoutEnabled ? 'On' : 'Off'} → ${lastChange.newValue.lockoutEnabled ? 'On' : 'Off'}`)}
               {policyLine('Lockout threshold', `${lastChange.oldValue.lockoutThreshold} → ${lastChange.newValue.lockoutThreshold} failed sign-ins`)}
               {policyLine('Lockout duration', `${lastChange.oldValue.lockoutMinutes} → ${lastChange.newValue.lockoutMinutes} minutes`)}
@@ -223,15 +235,38 @@ export default function DangerZoneSecurityPolicy({ onLocked }: { onLocked: () =>
       )}
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <NumField
-          label="Minimum password length (A1)"
-          hint={`One floor for first-admin setup, password changes, forced changes and admin resets. Never below ${b.passwordMinLength.min}.`}
-          value={draft.passwordMinLength}
-          defaultValue={loaded.defaults.passwordMinLength}
-          min={b.passwordMinLength.min}
-          max={b.passwordMinLength.max}
-          onChange={n => set({ passwordMinLength: n })}
-        />
+        <div className="space-y-3">
+          <NumField
+            label="Minimum password length"
+            hint={`For first-admin setup, password changes, forced changes, forgot/reset and admin temporary passwords. Never below ${b.passwordMinLength.min}. Existing passwords are not invalidated.`}
+            value={draft.passwordMinLength}
+            defaultValue={loaded.defaults.passwordMinLength}
+            min={b.passwordMinLength.min}
+            max={b.passwordMinLength.max}
+            onChange={n => set({ passwordMinLength: n })}
+          />
+          <div className="space-y-2" aria-label="Password policy rules">
+            {([
+              ['passwordRequireUppercase', 'Must include a capital letter (A-Z)'],
+              ['passwordRequireLowercase', 'Must include a small letter (a-z)'],
+              ['passwordRequireNumber', 'Must include a number (0-9)'],
+            ] as const).map(([key, label]) => (
+              <label key={key} className="flex min-h-11 items-center gap-2 text-[12px] font-bold text-slate-700 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={draft[key]}
+                  onChange={e => set({ [key]: e.target.checked } as Partial<Draft>)}
+                />
+                {label}
+                <span className="text-[10px] font-bold text-slate-400">{draft[key] ? 'required' : 'optional'}</span>
+              </label>
+            ))}
+            <p className="text-[10px] font-bold text-slate-400 leading-relaxed">
+              Ticked = every new password must include it. Unticked = optional. A change applies
+              immediately to new passwords and notifies all admins.
+            </p>
+          </div>
+        </div>
         <NumField
           label="Sign-in token lifetime, days (A5)"
           hint="Newly issued tokens only — a session already signed in keeps its own expiry."

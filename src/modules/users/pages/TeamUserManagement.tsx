@@ -11,6 +11,7 @@ import { useEnterpriseDisplayRole } from '../../../layouts/enterpriseDisplayRole
 import { invalidateTeamOverview } from '../../team/services/teamOverviewService';
 import { scopePeople } from '../../workspace/utils/teamWorkspaceData';
 import { userService } from '../services/userService';
+import { fetchPasswordPolicy, generateCompliantTempPassword } from '../../auth/services/passwordPolicy';
 
 /**
  * TeamUserManagement — User Management for Team Lead / Manager
@@ -25,17 +26,10 @@ import { userService } from '../services/userService';
  * (POST /api/users/employee); no other user-management power
  * comes with it (no edit/delete/role change).
  *
- * The temporary password is generated client-side (the same
- * 10-character generator as the admin form) and shown in the
- * success toast; the new user must change it on first login.
+ * The temporary password is generated client-side to satisfy the
+ * live password policy and shown in the success toast; the new
+ * user must change it on first login.
  */
-
-function genTempPw(): string {
-  const c = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
-  let out = '';
-  for (let i = 0; i < 10; i++) out += c[Math.floor(Math.random() * c.length)];
-  return out;
-}
 
 export default function TeamUserManagement() {
   const user = useAuthStore(state => state.user);
@@ -83,7 +77,7 @@ export default function TeamUserManagement() {
     }
     setSaving(true);
     try {
-      const tempPassword = genTempPw();
+      const tempPassword = generateCompliantTempPassword(await fetchPasswordPolicy());
       const saved = await userService.addEmployee({
         fullName: name,
         employeeId: empId,

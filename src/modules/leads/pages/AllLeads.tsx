@@ -10,6 +10,7 @@ import {
   RefreshCw
 } from 'lucide-react';
 import { useAuthStore } from '../../auth/store/authStore';
+import PasswordField from '../../auth/components/PasswordField';
 import { cn } from '../../../lib/utils';
 import { usePermissions } from '../../shared/hooks/usePermissions';
 import { Lead } from '../../shared/types';
@@ -772,12 +773,12 @@ export default function AllLeads() {
                      
                      <div className="mt-4 space-y-1.5">
                         <label className="text-[9px] font-black text-[#978C21] uppercase tracking-widest italic">Confirm with Login Password *</label>
-                        <input 
-                          type="password"
+                        <PasswordField
                           value={deleteConfirmPassword}
                           onChange={(e) => setDeleteConfirmPassword(e.target.value)}
-                          className="ep-input"
-                          placeholder="ENTER YOUR PASSWORD"
+                          inputClassName="ep-input"
+                          placeholder="Enter your password"
+                          autoComplete="current-password"
                         />
                      </div>
                   </div>

@@ -437,7 +437,7 @@ describe('RBAC / fallback-safety audit — server enforcement', () => {
       ['POST', '/api/users', { fullName: 'X Y', employeeId: 'XNEW', email: 'xnew@test.com' }],
       ['PUT', `/api/users/${bobId}`, { fullName: 'Bob Jr' }],
       ['DELETE', `/api/users/${carolId}`, undefined],
-      ['POST', `/api/users/${bobId}/reset-password`, { password: 'newpass123' }],
+      ['POST', `/api/users/${bobId}/reset-password`, { password: 'NewPass123' }],
       ['POST', '/api/users/bulk/commit', { rows: [{ employeeId: 'ZNEW', fullName: 'Z New', email: 'znew@test.com', role: 'EMP' }], mode: 'createOnly' }],
       ['PUT', `/api/users/${bobId}/permissions`, { permissions: [{ code: 'leads.view', allowed: true }] }],
       ['GET', '/api/audit-logs', undefined],
@@ -604,7 +604,7 @@ describe('RBAC / fallback-safety audit — server enforcement', () => {
     assert.equal(matrix.status, 200, 'admin bypass for role matrix read');
     const put = await request(app).put(`/api/roles/${offRoleId}/permissions`).set('Authorization', `Bearer ${adminT()}`).send({ permissions: [] });
     assert.equal(put.status, 200, 'admin bypass for role matrix write');
-    const reset = await request(app).post(`/api/users/${carolId}/reset-password`).set('Authorization', `Bearer ${adminT()}`).send({ password: 'resetpass123' });
+    const reset = await request(app).post(`/api/users/${carolId}/reset-password`).set('Authorization', `Bearer ${adminT()}`).send({ password: 'ResetPass123' });
     assert.equal(reset.status, 200, 'admin password reset');
     // Org-destruction bypasses (clear-all / campaign purge) are asserted
     // in the FINAL test (D3) so the visibility matrix keeps its fixtures.
@@ -615,7 +615,7 @@ describe('RBAC / fallback-safety audit — server enforcement', () => {
     assert.equal(audit.status, 200, 'superadmin bypass for audit.view');
     const matrix = await request(app).get(`/api/roles/${offRoleId}/permissions`).set('Authorization', `Bearer ${superT()}`);
     assert.equal(matrix.status, 200, 'superadmin bypass for role matrix read');
-    const reset = await request(app).post(`/api/users/${carolId}/reset-password`).set('Authorization', `Bearer ${superT()}`).send({ password: 'resetpass123' });
+    const reset = await request(app).post(`/api/users/${carolId}/reset-password`).set('Authorization', `Bearer ${superT()}`).send({ password: 'ResetPass123' });
     assert.equal(reset.status, 200, 'superadmin password reset');
     // Superadmin visibility: Organization.
     const list = await request(app).get('/api/leads').set('Authorization', `Bearer ${superT()}`);

@@ -584,6 +584,20 @@ export async function syncDirectory(options: { readRange?: SheetReader } = {}): 
     report.warnings.push(
       `${DIRECTORY_TEMP_PASSWORD_ENV} is not set — new users were created with a locked random password and cannot sign in until Mahadi sets the env var and the sync runs again.`
     );
+  } else {
+    // Password policy (Mahadi 2026-12-10): the provisioning temp
+    // is always flagged must-change + password_is_temp, so a
+    // non-compliant env value can still bootstrap sign-in — but
+    // warn loudly so Mahadi rotates it to a compliant one.
+    try {
+      const { validateNewPassword } = await import('./SecurityPolicyService.js');
+      const check = await validateNewPassword(tempPassword);
+      if (!check.ok) {
+        report.warnings.push(
+          `${DIRECTORY_TEMP_PASSWORD_ENV} does not satisfy the password policy (${check.message}) It is issued only as a flagged temporary password (must change at first sign-in) — please set a compliant value.`
+        );
+      }
+    } catch { /* policy read is advisory here; temp flag stands */ }
   }
 
   const pool = getPool();

@@ -83,6 +83,7 @@ import { up as rlsAdvisory } from "./migrations/070_rls_advisory.js";
 import { up as sheetSyncTables } from "./migrations/071_sheet_sync_tables.js";
 import { up as identityUnification } from "./migrations/072_identity_unification.js";
 import { up as sageKb } from "./migrations/073_sage_kb.js";
+import { up as passwordPolicy } from "./migrations/074_password_policy.js";
 
 import {
   loadLedger,
@@ -221,6 +222,7 @@ const migrations: Migration[] = [
     { id: "071_sheet_sync_tables", name: "Sheet Sync: policy + corporate-client mirror tables + sync state", run: sheetSyncTables },
     { id: "072_identity_unification", name: "Identity Unification: token_version + credential_source + Hub access floor", run: identityUnification },
     { id: "073_sage_kb", name: "Sage Knowledge Base: admin-managed Markdown KB documents", run: sageKb },
+    { id: "074_password_policy", name: "Password Policy: admin-editable min length + capital/small/number toggles (no PIN)", run: passwordPolicy },
 
 ];
 
@@ -260,7 +262,7 @@ export async function runMigrations(): Promise<MigrationRunResult> {
     if (ledger.createdNow && ledger.applied.size === 0) {
         // First boot with the ledger: adopt an already-current legacy
         // database instead of replaying 226 round trips of DDL.
-        // Migrations 061, 062, 064, 065, 066, 067, 068, 069, 070, 071, 072 and 073 have no adoption sentinel (the
+        // Migrations 061, 062, 064, 065, 066, 067, 068, 069, 070, 071, 072, 073 and 074 have no adoption sentinel (the
         // sentinels are the leads/roadshows/users tables + the 041
         // index), so legacy adoption must leave them pending and run
         // them once after adopting the pre-existing schema baseline.
@@ -281,8 +283,11 @@ export async function runMigrations(): Promise<MigrationRunResult> {
         // 072 only adds defaulted/nullable users columns + the empty
         // hub_access_defaults table with RLS enabled (IF NOT EXISTS);
         // 073 only creates the empty sage_kb_documents table with
-        // RLS enabled (IF NOT EXISTS).
-        const adoptionIds = MIGRATION_IDS.filter(id => id !== "061_rm_role_grant_scope" && id !== "062_lead_delete_requests" && id !== "064_users_idra_fa_code" && id !== "065_leads_corporate_client" && id !== "066_drop_fine_permissions" && id !== "067_stage_rules_next_action" && id !== "068_lead_targets" && id !== "069_directory_identity" && id !== "070_rls_advisory" && id !== "071_sheet_sync_tables" && id !== "072_identity_unification" && id !== "073_sage_kb");
+        // RLS enabled (IF NOT EXISTS);
+        // 074 only creates the password_policy singleton table with
+        // RLS enabled + one seed row preserving any admin-set
+        // minimum (IF NOT EXISTS / ON CONFLICT DO NOTHING).
+        const adoptionIds = MIGRATION_IDS.filter(id => id !== "061_rm_role_grant_scope" && id !== "062_lead_delete_requests" && id !== "064_users_idra_fa_code" && id !== "065_leads_corporate_client" && id !== "066_drop_fine_permissions" && id !== "067_stage_rules_next_action" && id !== "068_lead_targets" && id !== "069_directory_identity" && id !== "070_rls_advisory" && id !== "071_sheet_sync_tables" && id !== "072_identity_unification" && id !== "073_sage_kb" && id !== "074_password_policy");
         result.adopted = await tryAdoptLegacySchema(adoptionIds);
         if (result.adopted) {
             console.log(

@@ -20,7 +20,10 @@ import {
   checkAccountLockout,
   clearFailedLoginAttempts,
   getLockoutConfig,
-  getPasswordMinLength,
+  checkPasswordAgainstPolicy,
+  getPasswordPolicy,
+  passwordPolicyErrorMessage,
+  validateNewPassword,
   getTokenLifetimeDays,
   recordFailedLoginAttempt,
 } from '../../services/SecurityPolicyService.js';
@@ -303,6 +306,17 @@ router.get('/auth/bootstrap-status', async (_req, res) => {
   }
 });
 
+/**
+ * GET /auth/password-policy — the live password rules, public so
+ * login-adjacent screens (forgot, forced change, change password)
+ * can validate instantly with the same rules the server enforces.
+ * The policy itself is not secret; enforcement stays server-side.
+ */
+router.get('/auth/password-policy', async (_req, res) => {
+  const policy = await getPasswordPolicy();
+  return sendJson(res, 200, { success: true, data: policy });
+});
+
 router.post('/auth/bootstrap-admin', async (req, res) => {
   const payload = req.body || {};
   const fullName = clean(payload.fullName || payload.name);
@@ -310,24 +324,34 @@ router.post('/auth/bootstrap-admin', async (req, res) => {
   const email = clean(payload.email).toLowerCase();
   const password = String(payload.password || '');
 
-  // A1 (DZ-4): the minimum password length is the Danger Zone
-  // security policy's (default 8, code floor 5) — one value for
-  // bootstrap, self change, forced change and admin reset.
-  const minLength = await getPasswordMinLength();
-  if (fullName.length < 3 || employeeId.length < 3 || !EMPLOYEE_ID_RE.test(employeeId) || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || password.length < minLength) {
+  if (fullName.length < 3 || employeeId.length < 3 || !EMPLOYEE_ID_RE.test(employeeId) || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     return sendJson(res, 400, {
       success: false,
-      message: `Valid full name, employee ID, email and a password of at least ${minLength} characters are required.`,
+      message: 'Valid full name, employee ID and email are required.',
+    });
+  }
+  // Misconfiguration refuses before any policy answer: production
+  // without a database must 503, never fall back to memory.
+  if (!useDb() && !demoModeAllowed()) {
+    return sendJson(res, 503, {
+      success: false,
+      message: 'Database is not configured. Cannot create the first admin in production.',
+    });
+  }
+  // A1 password policy (Mahadi 2026-12-10): min length + capital/
+  // small/number toggles, admin-editable — one policy for
+  // bootstrap, self change, forced change, forgot and admin reset.
+  const pwCheck = await validateNewPassword(password);
+  if (!pwCheck.ok) {
+    return sendJson(res, 400, {
+      success: false,
+      message: passwordPolicyErrorMessage(pwCheck),
+      code: 'password_policy',
+      failures: pwCheck.failures,
     });
   }
 
   if (!useDb()) {
-    if (!demoModeAllowed()) {
-      return sendJson(res, 503, {
-        success: false,
-        message: 'Database is not configured. Cannot create the first admin in production.',
-      });
-    }
     // Development demo mode: only allowed while no ADMIN exists.
     const adminExists = fallbackStore.users.some(
       u => normalizeRole(u.role) === 'ADMIN' || normalizeRole(u.roleCode) === 'ADMIN'
@@ -1151,8 +1175,13 @@ const HUB_CHANGE_ERRORS: Record<string, { status: number; message: string }> = {
   locked: { status: 423, message: 'This account is temporarily locked after too many failed attempts. Please try again later.' },
   inactive: { status: 401, message: 'Invalid credentials' },
   same_password: { status: 400, message: 'New password must be different from the current one.' },
-  invalid_format: { status: 400, message: 'Your PIN must be exactly 6 digits.' },
-  weak_password: { status: 400, message: 'Password must be at least 8 characters with at least one letter and one digit.' },
+  // LH-side format/policy refusals: message is built dynamically
+  // in hubPolicyRejectionMessage (never PIN wording — Mahadi
+  // 2026-12-10 removed the PIN track; a legacy 6-digit credential
+  // still verifies, it just cannot be SET as a new password
+  // unless it satisfies the live policy).
+  invalid_format: { status: 400, message: 'This password does not meet the password policy.' },
+  weak_password: { status: 400, message: 'This password does not meet the password policy.' },
   no_email: { status: 400, message: 'No official email is on file for this account. Please contact an administrator.' },
   email_taken: { status: 409, message: 'That official email is already in use by another account.' },
 };
@@ -1181,7 +1210,13 @@ async function delegateCredentialChange(
   if (body.ok !== true) {
     const mapped = HUB_CHANGE_ERRORS[String(body.code || '')]
       || { status: 400, message: 'Password change failed. Please try again.' };
-    return { status: mapped.status, body: { success: false, message: mapped.message, code: body.code, lockedUntil: body.locked_until || undefined } };
+    // LH enforces its own copy of the shared policy; if it refuses
+    // a password LeadFlow's policy allowed, say so plainly (EN+BN)
+    // instead of a generic failure — and never bypass LH.
+    const message = (body.code === 'weak_password' || body.code === 'invalid_format')
+      ? await hubPolicyRejectionMessage(newCredential)
+      : mapped.message;
+    return { status: mapped.status, body: { success: false, message, code: body.code, lockedUntil: body.locked_until || undefined } };
   }
   const hashed = await bcrypt.hash(newCredential, 10);
   await pool.query(
@@ -1207,9 +1242,15 @@ async function delegateCredentialChange(
   return { status: 200, body: { success: true, message: 'Password updated successfully', token } };
 }
 
-/** PIN track sets a 6-digit PIN; password track follows policy. */
-function credentialLengthOk(newCredential: string, minLength: number): boolean {
-  return /^\d{6}$/.test(newCredential) || newCredential.length >= minLength;
+/** Clear EN+BN message when the LH credential store refuses a new
+ * password on policy grounds. Names LeadFlow's unmet rules when
+ * there are any; when LeadFlow's policy passes but LH still
+ * refuses (its copy may be stricter until sync), says exactly that. */
+async function hubPolicyRejectionMessage(newCredential: string): Promise<string> {
+  const check = checkPasswordAgainstPolicy(newCredential, await getPasswordPolicy());
+  if (!check.ok) return passwordPolicyErrorMessage(check);
+  return 'The shared sign-in service rejected this password under its password policy. Please choose a longer password with capital and small letters and a number. '
+    + 'শেয়ার্ড সাইন-ইন সার্ভিস তার পাসওয়ার্ড নীতিমালায় এই পাসওয়ার্ডটি গ্রহণ করেনি। বড় ও ছোট হাতের অক্ষর ও সংখ্যাসহ আরও লম্বা পাসওয়ার্ড দিন।';
 }
 
 /**
@@ -1232,7 +1273,7 @@ router.post('/auth/forgot-password', async (req, res) => {
   else if (iso) dobIso = dobRaw;
   const dobDate = dobIso ? new Date(`${dobIso}T00:00:00Z`) : null;
   if (!identifier || !dobDate || Number.isNaN(dobDate.getTime()) || dobDate.toISOString().slice(0, 10) !== dobIso || !newCredential) {
-    return sendJson(res, 400, { success: false, message: 'Employee ID or email, date of birth (dd/mm/yyyy) and a new password or PIN are required.' });
+    return sendJson(res, 400, { success: false, message: 'Employee ID or email, date of birth (dd/mm/yyyy) and a new password are required.' });
   }
   if (!useDb()) {
     if (!demoModeAllowed()) return sendJson(res, 503, { success: false, message: 'Database is not configured.' });
@@ -1240,6 +1281,18 @@ router.post('/auth/forgot-password', async (req, res) => {
   }
   if (!isHubCredentialConfigured()) {
     return sendJson(res, 503, { success: false, message: 'Forgot password is not configured yet. Please contact an administrator.' });
+  }
+  // Server-authoritative policy check before delegating (the
+  // policy is public via GET /auth/password-policy, so naming the
+  // unmet rule here leaks nothing about the account).
+  const forgotCheck = await validateNewPassword(newCredential);
+  if (!forgotCheck.ok) {
+    return sendJson(res, 400, {
+      success: false,
+      message: passwordPolicyErrorMessage(forgotCheck),
+      code: 'password_policy',
+      failures: forgotCheck.failures,
+    });
   }
   try {
     const result = await hubCredentialForgot(normalizeHubIdentifier(identifier), dobIso, newCredential);
@@ -1258,7 +1311,10 @@ router.post('/auth/forgot-password', async (req, res) => {
       }
       const named = HUB_CHANGE_ERRORS[String(body.code || '')];
       if (named && body.code !== 'invalid_credential' && body.code !== 'inactive') {
-        return sendJson(res, named.status, { success: false, message: named.message, code: body.code });
+        const message = (body.code === 'weak_password' || body.code === 'invalid_format')
+          ? await hubPolicyRejectionMessage(newCredential)
+          : named.message;
+        return sendJson(res, named.status, { success: false, message, code: body.code });
       }
       // reset_failed / anything else: one generic answer.
       return sendJson(res, 400, {
@@ -1306,11 +1362,10 @@ router.post('/auth/change-password', requireAuth, async (req, res) => {
   if (!userId || !currentPassword || !newPassword) {
     return sendJson(res, 400, { success: false, message: 'All password fields are required' });
   }
-  // A1 (DZ-4): the Danger Zone security policy's minimum (default 8,
-  // code floor 5) — one value for every password set.
-  const minLength = await getPasswordMinLength();
-  if (!credentialLengthOk(String(newPassword), minLength)) {
-    return sendJson(res, 400, { success: false, message: `New password must be at least ${minLength} characters (or a 6-digit PIN)` });
+  // A1 password policy (Mahadi 2026-12-10) — server authoritative.
+  const changeCheck = await validateNewPassword(String(newPassword));
+  if (!changeCheck.ok) {
+    return sendJson(res, 400, { success: false, message: passwordPolicyErrorMessage(changeCheck), code: 'password_policy', failures: changeCheck.failures });
   }
   // Self-service only: one authenticated user must not rotate another
   // user's password. Admins use POST /users/:id/reset-password.
@@ -1401,8 +1456,8 @@ router.post('/auth/change-password', requireAuth, async (req, res) => {
  *     required, and another user's password can never be changed here
  *   - the caller must exist AND currently have must_change_password = TRUE;
  *     otherwise 409 and this endpoint does NOT touch the password
- *   - password strength follows the Danger Zone security policy's
- *     minimum (default 8 characters), hashed with the existing
+ *   - password strength follows the admin password policy
+ *     (default min 6 + capital/small/number), hashed with the existing
  *     bcrypt policy (10 rounds)
  *   - the hash update and the flag clear happen in ONE UPDATE (atomic)
  *   - no plaintext password is logged and the hash is never returned
@@ -1412,9 +1467,9 @@ router.post('/auth/change-required-password', requireAuth, async (req: any, res)
   // Identity unification: the forced change delegates to the LH
   // store, which verifies the CURRENT (temporary) credential.
   const currentPassword = String(req.body?.currentPassword ?? '');
-  const minLength = await getPasswordMinLength();
-  if (!credentialLengthOk(newPassword, minLength)) {
-    return sendJson(res, 400, { success: false, message: `Password must be at least ${minLength} characters (or a 6-digit PIN)` });
+  const forcedCheck = await validateNewPassword(newPassword);
+  if (!forcedCheck.ok) {
+    return sendJson(res, 400, { success: false, message: passwordPolicyErrorMessage(forcedCheck), code: 'password_policy', failures: forcedCheck.failures });
   }
 
   // The caller's identity comes from the verified bearer token, never from

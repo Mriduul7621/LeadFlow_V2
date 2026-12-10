@@ -16,17 +16,22 @@ import { waitForShellStartup } from '../../shared/api/startupPriority';
 import AndroidAppDownloadLink from '../../../native/AndroidAppDownloadLink';
 import LanguagePill from '../../../design/LanguagePill';
 import { AGENT_HUB_HOME_URL } from '../services/hubEntry';
+import PasswordField from '../components/PasswordField';
+import { checkPasswordAgainstPolicy, fetchPasswordPolicy, passwordPolicyHint, usePasswordPolicy } from '../services/passwordPolicy';
 
+// Sign-in is never policy-checked (Mahadi 2026-12-10): an existing
+// credential — including an old 6-digit one — signs in as a
+// regular password. The policy applies when a password is SET.
 const loginSchema = z.object({
   username: z.string().min(3, 'Employee ID or FA Code is required'),
-  password: z.string().min(5, 'Password must be at least 5 characters'),
+  password: z.string().min(1, 'Password is required'),
 });
 
 const setupSchema = z.object({
   fullName: z.string().min(3, 'Full name must be at least 3 characters'),
   employeeId: z.string().min(3, 'Employee ID must be at least 3 characters'),
   email: z.string().email('Invalid email address'),
-  password: z.string().min(5, 'Password must be at least 5 characters'),
+  password: z.string().min(1, 'Password is required'),
   confirmPassword: z.string(),
 }).refine((data) => data.password === data.confirmPassword, {
   message: "Passwords don't match",
@@ -189,7 +194,13 @@ export default function Login() {
     );
   };
 
+  const passwordPolicy = usePasswordPolicy();
   const onSetupSubmit = async (data: any) => {
+    const policyCheck = checkPasswordAgainstPolicy(data.password, await fetchPasswordPolicy());
+    if (!policyCheck.ok) {
+      toast.error(`${policyCheck.message} ${policyCheck.messageBn}`);
+      return;
+    }
     try {
       const empId = data.employeeId.toUpperCase().trim();
       const session = await userService.bootstrapAdmin({
@@ -309,14 +320,14 @@ export default function Login() {
                     <div className="leadflow-login-field"><label htmlFor="setup-full-name">Full Name</label><input id="setup-full-name" {...registerSetup('fullName')} type="text" placeholder="Enter your full name" autoComplete="name" />{setupErrors.fullName && <p className="leadflow-field-error">{setupErrors.fullName.message as string}</p>}</div>
                     <div className="leadflow-login-field"><label htmlFor="setup-employee-id">Employee ID</label><input id="setup-employee-id" {...registerSetup('employeeId')} type="text" placeholder="Enter your employee ID" autoComplete="off" />{setupErrors.employeeId && <p className="leadflow-field-error">{setupErrors.employeeId.message as string}</p>}</div>
                     <div className="leadflow-login-field"><label htmlFor="setup-email">Email Address</label><input id="setup-email" {...registerSetup('email')} type="email" placeholder="Enter your email address" autoComplete="email" />{setupErrors.email && <p className="leadflow-field-error">{setupErrors.email.message as string}</p>}</div>
-                    <div className="leadflow-login-field"><label htmlFor="setup-password">Password</label><input id="setup-password" {...registerSetup('password')} type="password" placeholder="Create a password" autoComplete="new-password" />{setupErrors.password && <p className="leadflow-field-error">{setupErrors.password.message as string}</p>}</div>
-                    <div className="leadflow-login-field"><label htmlFor="setup-confirm-password">Confirm Password</label><input id="setup-confirm-password" {...registerSetup('confirmPassword')} type="password" placeholder="Confirm your password" autoComplete="new-password" />{setupErrors.confirmPassword && <p className="leadflow-field-error">{setupErrors.confirmPassword.message as string}</p>}</div>
+                    <div className="leadflow-login-field"><label htmlFor="setup-password">Password</label><PasswordField id="setup-password" {...registerSetup('password')} placeholder="Create a password" autoComplete="new-password" /><p className="leadflow-field-error" style={{ color: '#8a8378' }}>{passwordPolicyHint(passwordPolicy)}</p>{setupErrors.password && <p className="leadflow-field-error">{setupErrors.password.message as string}</p>}</div>
+                    <div className="leadflow-login-field"><label htmlFor="setup-confirm-password">Confirm Password</label><PasswordField id="setup-confirm-password" {...registerSetup('confirmPassword')} placeholder="Confirm your password" autoComplete="new-password" />{setupErrors.confirmPassword && <p className="leadflow-field-error">{setupErrors.confirmPassword.message as string}</p>}</div>
                     <button type="submit" disabled={isSetupSubmitting} className="leadflow-login-submit">{isSetupSubmitting ? <span className="leadflow-spinner" /> : <><ShieldCheck size={16} /> Create Admin Account</>}</button>
                   </form>
                 ) : (
                   <form onSubmit={handleSubmit(onSubmit)} className="leadflow-credentials-form" id="credential-form">
                     <div className="leadflow-login-field"><label htmlFor="employee-id">Employee ID, FA Code or Email</label><input id="employee-id" {...register('username')} type="text" placeholder="Enter your employee ID, FA code or email" autoComplete="username" />{errors.username && <p className="leadflow-field-error">{errors.username.message as string}</p>}</div>
-                    <div className="leadflow-login-field"><label htmlFor="employee-password">Password</label><input id="employee-password" {...register('password')} type="password" placeholder="Enter your password" autoComplete="current-password" />{errors.password && <p className="leadflow-field-error">{errors.password.message as string}</p>}</div>
+                    <div className="leadflow-login-field"><label htmlFor="employee-password">Password</label><PasswordField id="employee-password" {...register('password')} placeholder="Enter your password" autoComplete="current-password" />{errors.password && <p className="leadflow-field-error">{errors.password.message as string}</p>}</div>
                     <button type="submit" disabled={isSubmitting || checkingSetup} className="leadflow-login-submit" id="form-submit-btn">{isSubmitting ? <span className="leadflow-spinner" /> : 'Sign In'}</button>
                   </form>
                 )}

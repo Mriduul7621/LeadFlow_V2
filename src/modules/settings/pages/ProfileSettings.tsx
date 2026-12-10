@@ -13,6 +13,8 @@ import { EnterprisePageHeader } from '../../workspace/components/EnterprisePrimi
 import { UserAvatar } from '../../shared/components/UserAvatar';
 import { removeProfilePhoto, uploadProfilePhoto } from '../../shared/profilePhoto';
 import { ApiError } from '../../shared/api/http';
+import PasswordField from '../../auth/components/PasswordField';
+import { checkPasswordAgainstPolicy, fetchPasswordPolicy, passwordPolicyHint, usePasswordPolicy } from '../../auth/services/passwordPolicy';
 
 export default function ProfileSettings() {
   const { user, login, isOfflineMode } = useAuthStore();
@@ -24,6 +26,7 @@ export default function ProfileSettings() {
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [savingPassword, setSavingPassword] = useState(false);
+  const passwordPolicy = usePasswordPolicy();
   const [pushState, setPushState] = useState<PushReminderState | 'loading'>('loading');
   const [pushBusy, setPushBusy] = useState(false);
   const [photoBusy, setPhotoBusy] = useState(false);
@@ -151,10 +154,10 @@ export default function ProfileSettings() {
       toast.error('Complete all password fields.');
       return;
     }
-    // DZ-4: mirrors the Danger Zone security policy's default
-    // minimum (8); the server enforces the live value.
-    if (!/^\d{6}$/.test(newPassword) && newPassword.length < 8) {
-      toast.error('Use a 6-digit PIN or at least 8 characters for your new password.');
+    // Password policy mirror; the server enforces the live value.
+    const policyCheck = checkPasswordAgainstPolicy(newPassword, await fetchPasswordPolicy());
+    if (!policyCheck.ok) {
+      toast.error(`${policyCheck.message} ${policyCheck.messageBn}`);
       return;
     }
     if (newPassword !== confirmPassword) {
@@ -255,15 +258,16 @@ export default function ProfileSettings() {
         <form onSubmit={savePassword} className="space-y-4">
           <label className="block space-y-1.5">
             <span className="text-xs font-medium text-stone-600">Current password</span>
-            <input type="password" autoComplete="current-password" value={currentPassword} onChange={event => setCurrentPassword(event.target.value)} className="ep-input" required />
+            <PasswordField autoComplete="current-password" value={currentPassword} onChange={event => setCurrentPassword(event.target.value)} inputClassName="ep-input" required />
           </label>
           <label className="block space-y-1.5">
             <span className="text-xs font-medium text-stone-600">New password</span>
-            <input type="password" autoComplete="new-password" value={newPassword} onChange={event => setNewPassword(event.target.value)} className="ep-input" minLength={6} required />
+            <PasswordField autoComplete="new-password" value={newPassword} onChange={event => setNewPassword(event.target.value)} inputClassName="ep-input" required />
+            <span className="block text-[11px] text-stone-400 font-medium">{passwordPolicyHint(passwordPolicy)}</span>
           </label>
           <label className="block space-y-1.5">
             <span className="text-xs font-medium text-stone-600">Confirm new password</span>
-            <input type="password" autoComplete="new-password" value={confirmPassword} onChange={event => setConfirmPassword(event.target.value)} className="ep-input" minLength={6} required />
+            <PasswordField autoComplete="new-password" value={confirmPassword} onChange={event => setConfirmPassword(event.target.value)} inputClassName="ep-input" required />
           </label>
           <button type="submit" disabled={savingPassword} className="ep-btn">
             {savingPassword ? 'Updating…' : 'Update password'}

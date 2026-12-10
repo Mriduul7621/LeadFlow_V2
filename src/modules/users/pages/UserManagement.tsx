@@ -37,6 +37,7 @@ import { useAuthStore } from '../../auth/store/authStore';
 import { RolePermission, User } from '../../shared/types';
 import { formatDateTimeDdMmYyyy } from '../../shared/utils/dateFormat';
 import { resolveEmbeddedHubMode } from '../../auth/services/hubEntry';
+import { checkPasswordAgainstPolicy, fetchPasswordPolicy, generateCompliantTempPassword } from '../../auth/services/passwordPolicy';
 
 
 /* ------------------------------------------------------------------ */
@@ -618,12 +619,18 @@ export default function UserManagement() {
       return;
     }
 
-    const genTempPw = () => {
-      const c = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
-      let out = '';
-      for (let i = 0; i < 10; i++) out += c[Math.floor(Math.random() * c.length)];
-      return out;
-    };
+    // Temporary passwords satisfy the live password policy; an
+    // admin-typed password is checked against it too (the server
+    // enforces authoritatively and flags must-change).
+    const livePolicy = await fetchPasswordPolicy();
+    if (userForm.password) {
+      const typedCheck = checkPasswordAgainstPolicy(userForm.password, livePolicy);
+      if (!typedCheck.ok) {
+        toast.error(`${typedCheck.message} ${typedCheck.messageBn}`);
+        return;
+      }
+    }
+    const genTempPw = () => generateCompliantTempPassword(livePolicy);
 
     // Declared outside the try so the Phase E refusal handler can replay the
     // EXACT body the server rejected (a retry must not rebuild it).

@@ -45,6 +45,8 @@ import {
 import { EnterpriseDisplayRoleProvider } from './enterpriseDisplayRole';
 import DhakaClock from './DhakaClock';
 import { usePermissions } from '../modules/shared/hooks/usePermissions';
+import PasswordField from '../modules/auth/components/PasswordField';
+import { checkPasswordAgainstPolicy, fetchPasswordPolicy, passwordPolicyHint, usePasswordPolicy } from '../modules/auth/services/passwordPolicy';
 
 /**
  * AppLayout — the enterprise shell (Enterprise Preview redesign,
@@ -84,6 +86,7 @@ const NOTIFICATION_REFRESH_MS = 60_000;
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   const { user, logout, token } = useAuthStore();
+  const passwordPolicy = usePasswordPolicy();
   // Agent Hub entry (Phase 4): when the session was exchanged from
   // the Hub, profile/settings/user-management belong to the Hub —
   // hide them here and render in the Hub's theme (Addenda 1+3).
@@ -385,10 +388,11 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     const handleForcedPasswordReset = async (e: React.FormEvent) => {
       e.preventDefault();
       const trimmed = newPassword.trim();
-      // Identity unification: PIN track sets a 6-digit PIN,
-      // password track follows the policy minimum (8).
-      if (!/^\d{6}$/.test(trimmed) && trimmed.length < 8) {
-        toast.error("Use a 6-digit PIN or a password of at least 8 characters.");
+      // Password policy (Mahadi 2026-12-10): regular password
+      // only, live admin rules; server enforces authoritatively.
+      const policyCheck = checkPasswordAgainstPolicy(trimmed, await fetchPasswordPolicy());
+      if (!policyCheck.ok) {
+        toast.error(`${policyCheck.message} ${policyCheck.messageBn}`);
         return;
       }
       if (trimmed !== confirmPassword.trim()) {
@@ -432,37 +436,37 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           <form onSubmit={handleForcedPasswordReset} className="space-y-4">
             <div className="space-y-2">
               <label className="text-sm font-medium text-stone-600">Current (Temporary) Password</label>
-              <input
-                type="password"
+              <PasswordField
                 required
                 value={currentPassword}
                 onChange={(e) => setCurrentPassword(e.target.value)}
                 placeholder="The temporary password you signed in with"
                 autoComplete="current-password"
-                className="w-full px-4 py-3 bg-[#FFFCF8] border border-stone-200 focus:border-[#978C21] outline-none text-sm rounded-[10px] transition-all"
+                inputClassName="w-full px-4 py-3 bg-[#FFFCF8] border border-stone-200 focus:border-[#978C21] outline-none text-sm rounded-[10px] transition-all"
               />
             </div>
             <div className="space-y-2">
-              <label className="text-sm font-medium text-stone-600">New Password or 6-digit PIN</label>
-              <input
-                type="password"
+              <label className="text-sm font-medium text-stone-600">New Password</label>
+              <PasswordField
                 required
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
-                placeholder="Minimum 8 characters, or 6-digit PIN"
-                className="w-full px-4 py-3 bg-[#FFFCF8] border border-stone-200 focus:border-[#978C21] outline-none text-sm rounded-[10px] transition-all"
+                placeholder="Create a new password"
+                autoComplete="new-password"
+                inputClassName="w-full px-4 py-3 bg-[#FFFCF8] border border-stone-200 focus:border-[#978C21] outline-none text-sm rounded-[10px] transition-all"
               />
+              <p className="text-[11px] text-stone-400 font-medium">{passwordPolicyHint(passwordPolicy)}</p>
             </div>
 
             <div className="space-y-2">
               <label className="text-sm font-medium text-slate-700">Confirm Password</label>
-              <input
-                type="password"
+              <PasswordField
                 required
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 placeholder="Re-enter new password"
-                className="w-full px-4 py-3 bg-[#FFFCF8] border border-stone-200 focus:border-[#978C21] outline-none text-sm rounded-[10px] transition-all"
+                autoComplete="new-password"
+                inputClassName="w-full px-4 py-3 bg-[#FFFCF8] border border-stone-200 focus:border-[#978C21] outline-none text-sm rounded-[10px] transition-all"
               />
             </div>
 

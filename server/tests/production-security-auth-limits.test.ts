@@ -44,7 +44,7 @@ const ADMIN = {
   fullName: 'Security Admin',
   employeeId: 'SECADMIN1',
   email: 'sec-admin@leadflow.test',
-  password: 'security-test-pass',
+  password: 'SecurityTestPass1',
 };
 
 describe('Production HTTP security — auth limiter behaviour', () => {

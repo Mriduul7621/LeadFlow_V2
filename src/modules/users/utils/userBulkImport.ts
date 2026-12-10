@@ -325,10 +325,15 @@ export function parseUserImportFile(file: File): Promise<{ rows: ParsedUserBulkR
           if (!fullName) issues.push('Full Name is required');
           if (!department) issues.push('Department is required');
           if (!role) issues.push('Role is required');
-          // DZ-4: mirrors the Danger Zone security policy's default
-          // minimum (8); the server enforces the live value.
-          if (temporaryPassword && temporaryPassword.length > 0 && temporaryPassword.length < 8) {
-            issues.push('Temporary password must be at least 8 characters');
+          // Mirrors the default password policy (min 6 + capital/
+          // small/number); the server enforces the live value.
+          if (temporaryPassword) {
+            const missing: string[] = [];
+            if (temporaryPassword.length < 6) missing.push('at least 6 characters');
+            if (!/[A-Z]/.test(temporaryPassword)) missing.push('one capital letter');
+            if (!/[a-z]/.test(temporaryPassword)) missing.push('one small letter');
+            if (!/[0-9]/.test(temporaryPassword)) missing.push('one number');
+            if (missing.length) issues.push(`Temporary password must have ${missing.join(', ')}`);
           }
 
           return {

@@ -529,15 +529,17 @@ process.env.JWT_SECRET = JWT_SECRET;
     const idx070 = runner.indexOf('070_rls_advisory');
     assert.ok(idx070 > idx069, '070 must come after 069');
     // 071 (sheet sync tables) follows 070; 072 (identity
-    // unification) follows 071; 073 (Sage KB) is the tail now.
+    // unification) follows 071; 074 (password policy) is the tail now.
     const idx071 = runner.indexOf('071_sheet_sync_tables');
     assert.ok(idx071 > idx070, '071 must come after 070');
     const idx072 = runner.indexOf('072_identity_unification');
     assert.ok(idx072 > idx071, '072 must come after 071');
     const idx073 = runner.indexOf('073_sage_kb');
     assert.ok(idx073 > idx072, '073 must come after 072');
-    const tail = runner.slice(idx073);
-    assert.ok(!/0(7[4-9]|[89]\d\d)_/.test(tail), 'no migration after 073');
+    const idx074 = runner.indexOf('074_password_policy');
+    assert.ok(idx074 > idx073, '074 must come after 073');
+    const tail = runner.slice(idx074);
+    assert.ok(!/0(7[5-9]|[89]\d\d)_/.test(tail), 'no migration after 074');
   });
 
   /* ---- Autocomplete: service + endpoint ---- */

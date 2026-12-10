@@ -3,10 +3,12 @@ import { Link, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { ApiError } from '../../shared/api/http';
 import LanguagePill from '../../../design/LanguagePill';
+import PasswordField from '../components/PasswordField';
+import { checkPasswordAgainstPolicy, fetchPasswordPolicy, passwordPolicyHint, usePasswordPolicy } from '../services/passwordPolicy';
 
 /**
  * Forgot password (identity unification, Mahadi 2026-12-09):
- * identifier + date of birth + new password/PIN in one step,
+ * identifier + date of birth + new password in one step,
  * delegated server-side to the shared LH credential store — the
  * new credential then works in LeadFlow, Learning Hub and Agent
  * Hub alike. DOB enters dd/mm/yyyy (Mahadi date rule) and is
@@ -21,6 +23,7 @@ export default function ForgotPassword() {
   const [confirmPassword, setConfirmPassword] = React.useState('');
   const [submitting, setSubmitting] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  const passwordPolicy = usePasswordPolicy();
 
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -31,8 +34,9 @@ export default function ForgotPassword() {
       setError('Enter your date of birth as dd/mm/yyyy.');
       return;
     }
-    if (!/^\d{6}$/.test(newPassword) && newPassword.length < 8) {
-      setError('Use a 6-digit PIN or a password of at least 8 characters.');
+    const policyCheck = checkPasswordAgainstPolicy(newPassword, await fetchPasswordPolicy());
+    if (!policyCheck.ok) {
+      setError(`${policyCheck.message} ${policyCheck.messageBn}`);
       return;
     }
     if (newPassword !== confirmPassword) {
@@ -105,22 +109,21 @@ export default function ForgotPassword() {
                 />
               </div>
               <div className="leadflow-login-field">
-                <label htmlFor="forgot-new-password">New Password or 6-digit PIN</label>
-                <input
+                <label htmlFor="forgot-new-password">New Password</label>
+                <PasswordField
                   id="forgot-new-password"
-                  type="password"
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
-                  placeholder="Minimum 8 characters, or 6-digit PIN"
+                  placeholder="Create a new password"
                   autoComplete="new-password"
                   required
                 />
+                <p className="leadflow-field-error" style={{ color: '#8a8378' }}>{passwordPolicyHint(passwordPolicy)}</p>
               </div>
               <div className="leadflow-login-field">
                 <label htmlFor="forgot-confirm-password">Confirm New Password</label>
-                <input
+                <PasswordField
                   id="forgot-confirm-password"
-                  type="password"
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   placeholder="Re-enter new password"
