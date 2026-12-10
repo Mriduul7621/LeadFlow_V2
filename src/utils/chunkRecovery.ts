@@ -224,3 +224,79 @@ export function _resetChunkRecoveryForTests(): void {
     /* nothing to reset */
   }
 }
+
+/* ====================================================================
+   Update visibility — self-reload on a new deployment (Mahadi,
+   2026-12-10): when a new version is live, the open app notices
+   and reloads itself; the user never clears cache to see a
+   change. Fetches index.html fresh (no-store), compares its
+   hashed entry asset with the one this session booted from;
+   different → one guarded reload (marker per new asset, so a
+   broken deployment can never reload-loop). Checks on focus /
+   visibility return and every 10 minutes. Lives beside chunk
+   recovery: that reacts after a stale chunk fails, this moves
+   the session before it breaks.
+==================================================================== */
+
+const RELOAD_MARKER_KEY = 'lf:update-reloaded-for';
+const CHECK_INTERVAL_MS = 10 * 60 * 1000;
+
+/** The hashed entry asset (`/assets/index-<hash>.js`) named in
+ *  an index.html document, or null when not found. */
+export function entryAssetFromHtml(html: string): string | null {
+  const match = String(html || '').match(/\/assets\/index-[A-Za-z0-9_-]+\.js/);
+  return match ? match[0] : null;
+}
+
+/** The entry asset this session booted from (its own script tag). */
+export function currentEntryAsset(doc: Document = document): string | null {
+  const scripts = Array.from(doc.querySelectorAll('script[src]'));
+  for (const script of scripts) {
+    const src = script.getAttribute('src') || '';
+    const found = entryAssetFromHtml(src);
+    if (found) return found;
+  }
+  return null;
+}
+
+export function shouldReloadForUpdate(
+  currentAsset: string | null,
+  liveAsset: string | null,
+  alreadyReloadedFor: string | null,
+): boolean {
+  if (!currentAsset || !liveAsset) return false;
+  if (currentAsset === liveAsset) return false;
+  return alreadyReloadedFor !== liveAsset;
+}
+
+async function checkForNewVersion(): Promise<void> {
+  try {
+    const current = currentEntryAsset();
+    if (!current) return;
+    const res = await fetch(`/?lf-update-check=${Date.now()}`, {
+      cache: 'no-store',
+      headers: { Accept: 'text/html' },
+    });
+    if (!res.ok) return;
+    const live = entryAssetFromHtml(await res.text());
+    let marker: string | null = null;
+    try {
+      marker = sessionStorage.getItem(RELOAD_MARKER_KEY);
+    } catch { /* storage unavailable — reload once anyway below */ }
+    if (!shouldReloadForUpdate(current, live, marker)) return;
+    try {
+      sessionStorage.setItem(RELOAD_MARKER_KEY, String(live));
+    } catch { /* in-memory guard is the reload itself */ }
+    window.location.reload();
+  } catch { /* offline / transient — next check retries */ }
+}
+
+export function installUpdateVisibility(): void {
+  if (typeof window === 'undefined') return;
+  const onVisible = () => {
+    if (document.visibilityState === 'visible') void checkForNewVersion();
+  };
+  document.addEventListener('visibilitychange', onVisible);
+  window.addEventListener('focus', onVisible);
+  window.setInterval(() => void checkForNewVersion(), CHECK_INTERVAL_MS);
+}

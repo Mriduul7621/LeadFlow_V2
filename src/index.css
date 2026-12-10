@@ -3222,3 +3222,56 @@ a.ep-atrisk-row:hover strong { color: var(--ep-deep); }
 @media (prefers-reduced-motion: reduce) {
   .lf-fade-in, .lf-rise-in, .lf-pop-in { animation: none; }
 }
+
+/* --- Sage side avatar (Mahadi 2026-12-10, Agent Hub placement) ---
+   Sage sits at the side of every app page, above the mobile
+   bottom bar (62px + safe area) and clear of the update bar
+   overlay (z 70) and drawer (z 20): z 12 rides above content
+   and the bottom nav (10), below the drawer scrim. */
+.lf-sage-avatar-btn {
+  position: fixed;
+  right: 14px;
+  bottom: calc(24px + env(safe-area-inset-bottom));
+  z-index: 12;
+  width: 58px; height: 58px;
+  border-radius: 999px;
+  display: grid; place-items: center;
+  background: #FBF6EC;
+  border: 2px solid #978C21;
+  box-shadow: 0 8px 22px rgba(40, 48, 30, 0.22);
+  overflow: hidden;
+  -webkit-tap-highlight-color: transparent;
+}
+.lf-sage-avatar-btn img {
+  width: 100%; height: 100%;
+  object-fit: cover;
+  border-radius: 999px;
+  pointer-events: none;
+}
+.lf-sage-avatar-btn:active { transform: scale(0.96); }
+@media (max-width: 720px) {
+  .lf-sage-avatar-btn {
+    right: 12px;
+    /* Above the ~62px bottom nav + safe area, never covering it. */
+    bottom: calc(62px + 14px + env(safe-area-inset-bottom));
+    width: 54px; height: 54px;
+  }
+}
+[data-theme='dark'] .lf-sage-avatar-btn {
+  background: #23263A;
+  border-color: #C9BE4A;
+}
+
+/* Sage composer icons (Mahadi 2026-12-10): plain icons, no
+   circle — black in light mode, white in dark mode. */
+.lf-sage-icon-btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 38px; height: 38px; flex-shrink: 0;
+  border: 0; background: none; padding: 0; cursor: pointer;
+  color: #111111;
+  -webkit-tap-highlight-color: transparent;
+}
+.lf-sage-icon-btn:disabled { opacity: 0.35; cursor: default; }
+.lf-sage-icon-btn.listening { color: #F37021; }
+[data-theme='dark'] .lf-sage-icon-btn { color: #FFFFFF; }
+[data-theme='dark'] .lf-sage-icon-btn.listening { color: #F37021; }

@@ -4,6 +4,7 @@ import App from './App.tsx';
 import './index.css';
 import { installAuthenticatedFetch } from './lib/apiClient';
 import { installGlobalChunkRecovery } from './utils/chunkRecovery';
+import { installUpdateVisibility } from './utils/chunkRecovery';
 import { registerPushServiceWorker } from './modules/notifications/services/pushService';
 import { installFollowUpOutboxSync } from './modules/leads/services/followUpSync';
 import { initAndroidBackButton } from './native/backButton';
@@ -41,6 +42,11 @@ installFollowUpOutboxSync();
 // a cached index.html, imports outside the route tree). One guarded
 // reload, cooldown-protected — see utils/chunkRecovery.ts.
 installGlobalChunkRecovery();
+
+// Self-reload on a new deployment (Mahadi 2026-12-10): an open
+// session notices the new version and reloads itself — no cache
+// clearing to see a change.
+installUpdateVisibility();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
