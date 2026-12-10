@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Send, Sparkles } from 'lucide-react';
+import { ArrowRight, Download, FileSpreadsheet, FileText, Image as ImageIcon, Send, Sparkles } from 'lucide-react';
 import { useAuthStore } from '../../auth/store/authStore';
 import { useLanguageStore } from '../../../store/languageStore';
 import {
@@ -30,11 +30,94 @@ import { resolveEmbeddedHubMode } from '../../auth/services/hubEntry';
  * swept on sign-out) and every new answer is written back.
  */
 
+interface SageReportPayload {
+  dataset: string;
+  title: string;
+  columns: string[];
+  rows: Array<Array<string | number>>;
+}
+
 interface SageMessage {
   role: 'user' | 'sage';
   text: string;
   action?: { label: string; to: string } | null;
   suggestions?: string[] | null;
+  report?: SageReportPayload | null;
+}
+
+/** Image export: branded PNG card drawn on canvas so Bangla text
+ *  uses the phone's real fonts (server PDF is Latin-only). */
+function downloadReportImage(report: SageReportPayload) {
+  const width = 900;
+  const rowH = 44;
+  const headerH = 150;
+  const rows = report.rows.slice(0, 20);
+  const height = headerH + 56 + Math.max(1, rows.length) * rowH + 70;
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillRect(0, 0, width, height);
+  ctx.fillStyle = '#978C21';
+  ctx.fillRect(0, 0, width, 96);
+  ctx.fillStyle = '#F37021';
+  ctx.fillRect(0, 96, width, 8);
+  ctx.fillStyle = '#FFFFFF';
+  ctx.font = 'bold 34px sans-serif';
+  ctx.fillText('Shanta Life — LeadFlow', 40, 58);
+  ctx.font = '22px sans-serif';
+  ctx.fillText('Sage report', 40, 86);
+  ctx.fillStyle = '#F37021';
+  ctx.font = 'bold 30px sans-serif';
+  ctx.fillText(report.title.slice(0, 52), 40, 142);
+  const colW = (width - 80) / Math.max(1, report.columns.length);
+  let y = headerH + 18;
+  ctx.fillStyle = '#F37021';
+  ctx.fillRect(40, y - 30, width - 80, 44);
+  ctx.fillStyle = '#FFFFFF';
+  ctx.font = 'bold 20px sans-serif';
+  report.columns.forEach((col, i) => ctx.fillText(String(col).slice(0, 22), 52 + i * colW, y));
+  y += 22;
+  ctx.font = '20px sans-serif';
+  rows.forEach((row, r) => {
+    y += rowH;
+    if (r % 2 === 1) {
+      ctx.fillStyle = '#FBF6EC';
+      ctx.fillRect(40, y - 30, width - 80, rowH);
+    }
+    ctx.fillStyle = '#1C1917';
+    row.forEach((cell, i) => ctx.fillText(String(cell).slice(0, 26), 52 + i * colW, y));
+  });
+  if (report.rows.length > rows.length) {
+    y += rowH;
+    ctx.fillStyle = '#78716C';
+    ctx.fillText(`...and ${report.rows.length - rows.length} more rows — use Excel for the full list.`, 40, y);
+  }
+  ctx.fillStyle = '#78716C';
+  ctx.font = '18px sans-serif';
+  ctx.fillText('LeadFlow Sage · Shanta Life Insurance PLC', 40, height - 24);
+  const link = document.createElement('a');
+  link.href = canvas.toDataURL('image/png');
+  link.download = `sage-${report.dataset}.png`;
+  link.click();
+}
+
+async function downloadReportFile(report: SageReportPayload, format: 'xlsx' | 'pdf', lang: 'en' | 'bn') {
+  const res = await fetch('/api/sage/export', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ dataset: report.dataset, format, lang }),
+  });
+  if (!res.ok) throw new Error('export failed');
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `sage-${report.dataset}.${format}`;
+  link.click();
+  URL.revokeObjectURL(url);
 }
 
 const CACHE_RESOURCE = 'sage-chat';
@@ -253,6 +336,7 @@ export default function SagePage() {
         setMemory(payload.data.memory);
         writePersistentCache(user?.id, MEMORY_RESOURCE, payload.data.memory);
       }
+      const report = payload.data.report || null;
       setMessages((prev) => [
         ...prev,
         {
@@ -260,8 +344,14 @@ export default function SagePage() {
           text: String(payload.data.answer || ''),
           action: payload.data.action || null,
           suggestions: payload.data.suggestions || null,
+          report,
         },
       ].slice(-MAX_MESSAGES));
+      // User named a format ("Excel dao") — deliver that format now.
+      if (report && payload.data.exportFormat === 'png') downloadReportImage(report);
+      else if (report && (payload.data.exportFormat === 'xlsx' || payload.data.exportFormat === 'pdf')) {
+        void downloadReportFile(report, payload.data.exportFormat, lang).catch(() => undefined);
+      }
     } catch {
       setMessages((prev) => [
         ...prev,
@@ -330,6 +420,35 @@ export default function SagePage() {
                   {message.action.label}
                   <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                 </Link>
+              ) : null}
+              {message.report ? (
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => void downloadReportFile(message.report!, 'xlsx', lang).catch(() => undefined)}
+                    className="inline-flex items-center gap-1 rounded-full border border-[#978C21] bg-white px-3 py-1.5 text-xs font-semibold text-stone-700"
+                  >
+                    <FileSpreadsheet className="h-3.5 w-3.5" aria-hidden="true" /> Excel
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void downloadReportFile(message.report!, 'pdf', lang).catch(() => undefined)}
+                    className="inline-flex items-center gap-1 rounded-full border border-[#978C21] bg-white px-3 py-1.5 text-xs font-semibold text-stone-700"
+                  >
+                    <FileText className="h-3.5 w-3.5" aria-hidden="true" /> PDF
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => downloadReportImage(message.report!)}
+                    className="inline-flex items-center gap-1 rounded-full border border-[#978C21] bg-white px-3 py-1.5 text-xs font-semibold text-stone-700"
+                  >
+                    <ImageIcon className="h-3.5 w-3.5" aria-hidden="true" /> Image
+                  </button>
+                  <span className="inline-flex items-center gap-1 px-1 py-1.5 text-xs text-stone-400">
+                    <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                    {lang === 'bn' ? 'ডাউনলোড' : 'Download'}
+                  </span>
+                </div>
               ) : null}
               {message.suggestions?.length ? (
                 <div className="mt-3 flex flex-wrap gap-2">

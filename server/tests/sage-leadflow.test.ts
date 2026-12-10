@@ -97,10 +97,18 @@ describe('Sage — knowledge base coverage', () => {
     assert.equal(matchSageKb('zxqw vbnm'), null);
   });
 
-  it('suggested questions all resolve to real intents', () => {
+  it('suggested questions all resolve to real intents', async () => {
+    // Comparison/export suggestions resolve through sageSkills
+    // (Mahadi 2026-12-10) — combined detection, same guarantee.
+    const { detectComparison, detectExportFormat } =
+      await import('../../src/modules/sage/sageSkills');
+    const resolves = (q: string) =>
+      detectSageIntent(q).kind !== 'fallback' ||
+      detectComparison(q) !== null ||
+      detectExportFormat(q) !== null;
     for (const s of SAGE_SUGGESTIONS) {
-      assert.notEqual(detectSageIntent(s.en).kind, 'fallback', s.en);
-      assert.notEqual(detectSageIntent(s.bn).kind, 'fallback', s.bn);
+      assert.ok(resolves(s.en), s.en);
+      assert.ok(resolves(s.bn), s.bn);
     }
   });
 });
