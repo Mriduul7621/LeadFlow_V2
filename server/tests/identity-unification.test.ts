@@ -253,7 +253,7 @@ describe('Identity unification (072)', () => {
     const oldToken = sign({ id: faId, employeeId: '2025001', role: 'EMPLOYEE', email: 'fa.one@shantalife.com', name: 'FA One', tv: before.rows[0].token_version });
     const res = await request(app).post('/api/auth/change-password')
       .set('Authorization', `Bearer ${oldToken}`)
-      .send({ userId: faId, currentPassword: '123456', newPassword: '654321' });
+      .send({ userId: faId, currentPassword: '123456', newPassword: 'NewPass1' });
     assert.equal(res.status, 200, JSON.stringify(res.body));
     assert.ok(res.body.token, 'fresh token returned for this session');
     const afterRow = await pool.query(`SELECT token_version FROM users WHERE id=$1`, [faId]);
@@ -273,12 +273,12 @@ describe('Identity unification (072)', () => {
         : { ok: false, code: 'reset_failed' };
     };
     const bad = await request(app).post('/api/auth/forgot-password')
-      .send({ identifier: 'NOPE99', dob: '04/03/1995', newPassword: '111222' });
+      .send({ identifier: 'NOPE99', dob: '04/03/1995', newPassword: 'NewPass1' });
     assert.equal(bad.status, 400);
     assert.match(bad.body.message, /could not reset/);
     const before = await pool.query(`SELECT token_version FROM users WHERE id=$1`, [faId]);
     const ok = await request(app).post('/api/auth/forgot-password')
-      .send({ identifier: '110101', dob: '04/03/1995', newPassword: '111222' });
+      .send({ identifier: '110101', dob: '04/03/1995', newPassword: 'NewPass1' });
     assert.equal(ok.status, 200, JSON.stringify(ok.body));
     const afterRow = await pool.query(`SELECT token_version FROM users WHERE id=$1`, [faId]);
     assert.equal(afterRow.rows[0].token_version, before.rows[0].token_version + 1);

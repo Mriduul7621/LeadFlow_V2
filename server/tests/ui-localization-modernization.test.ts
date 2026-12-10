@@ -110,7 +110,8 @@ describe('UI English-only & Design Modernization — source guards', () => {
     assert.ok(visible.includes('For security, create a new password before continuing.'), 'forced reset must show For security copy');
     assert.ok(visible.includes('New Password'), 'forced reset must have New Password');
     assert.ok(visible.includes('Confirm Password'), 'forced reset must have Confirm Password');
-    assert.ok(visible.includes('Minimum 8 characters, or 6-digit PIN'), 'forced reset must show the PIN/password minimum');
+    assert.ok(visible.includes('passwordPolicyHint(passwordPolicy)'), 'forced reset must show the live password-policy hint');
+    assert.ok(!visible.includes('6-digit PIN'), 'forced reset must not mention a PIN (Mahadi 2026-12-10)');
     assert.ok(visible.includes('Re-enter new password'), 'forced reset must show Re-enter new password');
     assert.ok(visible.includes('Updating password...'), 'forced reset must show Updating password...');
     assert.ok(visible.includes('Update Password & Continue'), 'forced reset must show Update Password & Continue');

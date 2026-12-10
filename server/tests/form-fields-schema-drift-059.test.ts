@@ -386,6 +386,6 @@ describe('059 — form_fields schema drift repair', () => {
   it('059 is registered (070 is now the migration tail)', () => {
     assert.ok(MIGRATION_IDS.includes('059_form_fields_timestamps'));
     assert.ok(MIGRATION_IDS.includes('058_user_designation_backfill'));
-    assert.equal(MIGRATION_IDS[MIGRATION_IDS.length - 1], '073_sage_kb');
+    assert.equal(MIGRATION_IDS[MIGRATION_IDS.length - 1], '074_password_policy');
   });
 });

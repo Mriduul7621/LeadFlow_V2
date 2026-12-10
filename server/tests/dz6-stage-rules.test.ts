@@ -863,7 +863,7 @@ describe('DZ-6 — Stage rules & terminal unification', () => {
       assert.equal(lq.status, 200, JSON.stringify(lq.body).slice(0, 200));
       const sp = await dz('get', '/security-policy', superAdmin);
       assert.equal(sp.status, 200, JSON.stringify(sp.body).slice(0, 200));
-      assert.equal(sp.body.data.policy.passwordMinLength, 8);
+      assert.equal(sp.body.data.policy.passwordMinLength, 6);
       const rd = await dz('get', '/role-defaults', superAdmin);
       assert.equal(rd.status, 200, JSON.stringify(rd.body).slice(0, 200));
       assert.equal(rd.body.data.version, 0);

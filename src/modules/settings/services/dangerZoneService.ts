@@ -110,11 +110,15 @@ export interface LeadQualityConfigInput {
  * policy: minimum password length, per-account lockout (on/off +
  * threshold + duration), token lifetime in days (newly issued
  * tokens only) and the failed-sign-in limit per 15 min per IP.
- * Length-only — no complexity toggles (owner decision Q3).
+ * Password policy (Mahadi 2026-12-10): minimum length (default 6)
+ * + capital/small/number toggles, all on by default.
  */
 export interface SecurityPolicy {
   version: number;
   passwordMinLength: number;
+  passwordRequireUppercase: boolean;
+  passwordRequireLowercase: boolean;
+  passwordRequireNumber: boolean;
   lockoutEnabled: boolean;
   lockoutThreshold: number;
   lockoutMinutes: number;
@@ -148,6 +152,9 @@ export interface SecurityPolicyForEdit {
 
 export interface SecurityPolicyInput {
   passwordMinLength: number;
+  passwordRequireUppercase: boolean;
+  passwordRequireLowercase: boolean;
+  passwordRequireNumber: boolean;
   lockoutEnabled: boolean;
   lockoutThreshold: number;
   lockoutMinutes: number;

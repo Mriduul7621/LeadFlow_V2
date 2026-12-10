@@ -138,17 +138,17 @@ What you see follows your role and reporting line: you see your own leads, leade
 ## sign-in | Sign in
 Keywords: sign in, login, log in, dhukte, সাইন ইন, লগইন
 ### EN
-Sign in with your Employee ID, FA code or email plus your password/PIN. Email works in any capital/small mix. One identity works across Agent Hub, Learning Hub and LeadFlow — the same password everywhere.
+Sign in with your Employee ID, FA code or email plus your password. Email works in any capital/small mix. One identity works across Agent Hub, Learning Hub and LeadFlow — the same password everywhere.
 ### BN
-Employee ID, FA কোড বা ইমেইল আর পাসওয়ার্ড/PIN দিয়ে সাইন ইন করুন। একই পরিচয় Agent Hub, Learning Hub ও LeadFlow — সবখানে একই পাসওয়ার্ড।
+Employee ID, FA কোড বা ইমেইল আর পাসওয়ার্ড দিয়ে সাইন ইন করুন। একই পরিচয় Agent Hub, Learning Hub ও LeadFlow — সবখানে একই পাসওয়ার্ড।
 
-## forgot-password | Forgot password / PIN
+## forgot-password | Forgot password
 Keywords: forgot, password bhule, pin bhule, reset password, পাসওয়ার্ড ভুলে
 Action: /login/forgot | Reset password | পাসওয়ার্ড রিসেট
 ### EN
-On the login page tap "Forgot PIN / password?", enter your Employee ID (or email) and date of birth (dd/mm/yyyy), then set a new password/PIN. Wrong details show one generic message — for security, no reason is given.
+On the login page tap "Forgot password?", enter your Employee ID (or email) and date of birth (dd/mm/yyyy), then set a new password. Wrong details show one generic message — for security, no reason is given.
 ### BN
-লগইন পেজে "Forgot PIN / password?"-এ চাপ দিয়ে Employee ID ও জন্মতারিখ (dd/mm/yyyy) দিন, তারপর নতুন পাসওয়ার্ড/PIN সেট করুন।
+লগইন পেজে "Forgot password?"-এ চাপ দিয়ে Employee ID ও জন্মতারিখ (dd/mm/yyyy) দিন, তারপর নতুন পাসওয়ার্ড সেট করুন।
 
 ## app-update | App download and update
 Keywords: app update, download app, apk, install, আপডেট, ডাউনলোড

@@ -233,7 +233,10 @@ describe('DZ-4 — Security policy in the Danger Zone', () => {
   /** Full PUT body from the code defaults. */
   function defaultPolicyInput(overrides: Partial<SecurityPolicyInput> = {}): SecurityPolicyInput {
     return {
-      passwordMinLength: 8,
+      passwordMinLength: 6,
+      passwordRequireUppercase: true,
+      passwordRequireLowercase: true,
+      passwordRequireNumber: true,
       lockoutEnabled: true,
       lockoutThreshold: 10,
       lockoutMinutes: 30,
@@ -269,17 +272,18 @@ describe('DZ-4 — Security policy in the Danger Zone', () => {
      (a) Policy GET/PUT + gating + validation + audit
   ================================================================== */
   describe('policy read/write + gating', () => {
-    it('GET defaults: 8 / on / 10 / 30 / 7d / 20, with bounds and version 0', async () => {
+    it('GET defaults: password min 6 + capital/small/number on / lockout on / 10 / 30 / 7d / 20, with bounds and version 0', async () => {
       await unlockAs(superAdmin);
       const res = await dz('get', '/security-policy', superAdmin);
       assert.equal(res.status, 200, JSON.stringify(res.body));
       const d = res.body.data;
       assert.equal(d.version, 0);
       assert.deepEqual(d.policy, {
-        version: 0, passwordMinLength: 8, lockoutEnabled: true,
+        version: 0, passwordMinLength: 6, passwordRequireUppercase: true,
+        passwordRequireLowercase: true, passwordRequireNumber: true, lockoutEnabled: true,
         lockoutThreshold: 10, lockoutMinutes: 30, tokenLifetimeDays: 7, authRateLimitAttempts: 20,
       });
-      assert.equal(d.defaults.passwordMinLength, 8);
+      assert.equal(d.defaults.passwordMinLength, 6);
       assert.equal(d.defaults.tokenLifetimeDays, 7);
       assert.deepEqual(d.bounds.passwordMinLength, { min: 5, max: 32 });
       assert.deepEqual(d.bounds.tokenLifetimeDays, { min: 1, max: 30 });
@@ -328,7 +332,7 @@ describe('DZ-4 — Security policy in the Danger Zone', () => {
         assert.equal(res.status, 400, `expected 400 for ${JSON.stringify(patch)}: ${JSON.stringify(res.body)}`);
         assert.match(res.body.message || '', re);
       }
-      const missing = await dz('put', '/security-policy', superAdmin, { passwordMinLength: 8 } as any);
+      const missing = await dz('put', '/security-policy', superAdmin, { passwordMinLength: 6 } as any);
       assert.equal(missing.status, 400);
       assert.match(missing.body.message || '', /is required/);
       // Nothing was saved by the rejected PUTs.
@@ -347,7 +351,7 @@ describe('DZ-4 — Security policy in the Danger Zone', () => {
       assert.equal(rows.length, 1);
       assert.equal(rows[0].metadata.key, 'securityPolicy');
       assert.equal(rows[0].metadata.version, 1);
-      assert.equal(rows[0].metadata.oldValue.passwordMinLength, 8);
+      assert.equal(rows[0].metadata.oldValue.passwordMinLength, 6);
       assert.equal(rows[0].metadata.newValue.passwordMinLength, 10);
       assert.equal(rows[0].metadata.oldValue.tokenLifetimeDays, 7);
       assert.equal(rows[0].metadata.newValue.tokenLifetimeDays, 14);
@@ -357,7 +361,7 @@ describe('DZ-4 — Security policy in the Danger Zone', () => {
       assert.equal(again.body.data.version, 1);
       assert.equal(again.body.data.policy.passwordMinLength, 10);
       assert.equal(again.body.data.lastChange.version, 1);
-      assert.equal(again.body.data.lastChange.oldValue.passwordMinLength, 8);
+      assert.equal(again.body.data.lastChange.oldValue.passwordMinLength, 6);
       assert.equal(again.body.data.lastChange.newValue.passwordMinLength, 10);
       assert.equal(again.body.data.lastChange.actorUserId, superAdmin.id);
       // A second save bumps the version.
@@ -372,7 +376,7 @@ describe('DZ-4 — Security policy in the Danger Zone', () => {
       assert.equal(resolvePasswordMinLength(5), 5);
       assert.equal(resolvePasswordMinLength(8), 8);
       assert.equal(resolvePasswordMinLength(99), 32);
-      assert.equal(resolvePasswordMinLength(undefined), 8);
+      assert.equal(resolvePasswordMinLength(undefined), 6);
       assert.equal(resolveAuthRateLimitAttempts(200), 100);
       assert.equal(resolveAuthRateLimitAttempts(2), 5);
       assert.equal(resolveAuthRateLimitAttempts(undefined), 20);
@@ -384,21 +388,21 @@ describe('DZ-4 — Security policy in the Danger Zone', () => {
   /* ==================================================================
      (b) Password length actually enforced (7 fails, 8 passes)
   ================================================================== */
-  describe('password minimum — one value, every password set', () => {
-    it('bootstrap: 7 chars refused, 8 chars accepted', async () => {
+  describe('password policy — min 6 + capital/small/number, every password set', () => {
+    it('bootstrap: 5 chars refused, compliant 6 accepted', async () => {
       // With admins present the floor still answers first (400, not 409).
       const short = await request(app).post('/api/auth/bootstrap-admin').send({
-        fullName: 'Boot Short', employeeId: 'BOOTSHORT', email: 'bootshort@test.com', password: 'short7!',
+        fullName: 'Boot Short', employeeId: 'BOOTSHORT', email: 'bootshort@test.com', password: 'Ab1!x',
       });
       assert.equal(short.status, 400);
-      assert.match(short.body.message || '', /at least 8 characters/);
+      assert.match(short.body.message || '', /at least 6 characters/);
       // The 8-char path needs zero admins: remove the admin rows (and
       // their unlocks), bootstrap, then restore the harness admins.
       await pool.query(`DELETE FROM danger_zone_unlocks WHERE user_id IN (SELECT id FROM users WHERE role_id IN ($1, $2))`, [adminRoleId, superAdminRoleId]);
       await pool.query(`DELETE FROM users WHERE role_id IN ($1, $2)`, [adminRoleId, superAdminRoleId]);
       try {
         const ok = await request(app).post('/api/auth/bootstrap-admin').send({
-          fullName: 'Boot Eight', employeeId: 'BOOT1', email: 'boot1@test.com', password: 'eight888',
+          fullName: 'Boot Eight', employeeId: 'BOOT1', email: 'boot1@test.com', password: 'Abcde1',
         });
         assert.equal(ok.status, 201, JSON.stringify(ok.body));
         assert.ok(ok.body.token);
@@ -420,49 +424,49 @@ describe('DZ-4 — Security policy in the Danger Zone', () => {
       assert.equal((await loginAs('DZ4ADMIN', ADMIN_PASSWORD)).status, 200);
     });
 
-    it('self change: 7 fails, 8 passes and signs in', async () => {
+    it('self change: 5 fails, compliant 6 passes and signs in', async () => {
       const victim = await mkVictim();
       const login = await loginAs(victim.employeeId, victim.password);
       assert.equal(login.status, 200);
       const token = login.body.token;
       const short = await request(app).post('/api/auth/change-password')
         .set('Authorization', `Bearer ${token}`)
-        .send({ userId: victim.id, currentPassword: victim.password, newPassword: 'short7!' });
+        .send({ userId: victim.id, currentPassword: victim.password, newPassword: 'Ab1!x' });
       assert.equal(short.status, 400);
-      assert.match(short.body.message || '', /at least 8 characters/);
+      assert.match(short.body.message || '', /at least 6 characters/);
       const ok = await request(app).post('/api/auth/change-password')
         .set('Authorization', `Bearer ${token}`)
-        .send({ userId: victim.id, currentPassword: victim.password, newPassword: 'eight888' });
+        .send({ userId: victim.id, currentPassword: victim.password, newPassword: 'Abcde1' });
       assert.equal(ok.status, 200, JSON.stringify(ok.body));
-      assert.equal((await loginAs(victim.employeeId, 'eight888')).status, 200);
+      assert.equal((await loginAs(victim.employeeId, 'Abcde1')).status, 200);
       assert.equal((await loginAs(victim.employeeId, victim.password)).status, 401);
     });
 
-    it('forced change: 7 fails, 8 passes and clears the flag', async () => {
+    it('forced change: 5 fails, compliant 6 passes and clears the flag', async () => {
       const victim = await mkVictim('TempPass1', true);
       const login = await loginAs(victim.employeeId, victim.password);
       assert.equal(login.status, 200);
       const token = login.body.token;
       const short = await request(app).post('/api/auth/change-required-password')
         .set('Authorization', `Bearer ${token}`)
-        .send({ newPassword: 'short7!' });
+        .send({ newPassword: 'Ab1!x' });
       assert.equal(short.status, 400);
-      assert.match(short.body.message || '', /at least 8 characters/);
+      assert.match(short.body.message || '', /at least 6 characters/);
       const ok = await request(app).post('/api/auth/change-required-password')
         .set('Authorization', `Bearer ${token}`)
-        .send({ newPassword: 'eight888' });
+        .send({ newPassword: 'Abcde1' });
       assert.equal(ok.status, 200, JSON.stringify(ok.body));
       assert.equal((await userRow(victim.employeeId)).must_change_password, false);
-      assert.equal((await loginAs(victim.employeeId, 'eight888')).status, 200);
+      assert.equal((await loginAs(victim.employeeId, 'Abcde1')).status, 200);
     });
 
-    it('admin reset: 7 fails, 8 passes and signs in', async () => {
+    it('admin reset: 5 fails, compliant passes and signs in', async () => {
       const victim = await mkVictim();
       const short = await request(app).post(`/api/users/${victim.id}/reset-password`)
         .set('Authorization', `Bearer ${tokenFor(superAdmin)}`)
-        .send({ password: 'short7!' });
+        .send({ password: 'Ab1!x' });
       assert.equal(short.status, 400);
-      assert.match(short.body.message || '', /at least 8 characters/);
+      assert.match(short.body.message || '', /at least 6 characters/);
       const ok = await request(app).post(`/api/users/${victim.id}/reset-password`)
         .set('Authorization', `Bearer ${tokenFor(superAdmin)}`)
         .send({ password: 'ResetPass1' });
@@ -475,10 +479,10 @@ describe('DZ-4 — Security policy in the Danger Zone', () => {
         .set('Authorization', `Bearer ${tokenFor(superAdmin)}`)
         .send({
           fullName: 'Create Short', employeeId: 'DZ4NEW1', email: 'dz4new1@test.com',
-          role: 'EMPLOYEE', departmentId: deptId, managerId: mgr.employeeId, password: 'short7!',
+          role: 'EMPLOYEE', departmentId: deptId, managerId: mgr.employeeId, password: 'Ab1!x',
         });
       assert.equal(short.status, 400);
-      assert.match(short.body.message || '', /at least 8 characters/);
+      assert.match(short.body.message || '', /at least 6 characters/);
       const created = await request(app).post('/api/users')
         .set('Authorization', `Bearer ${tokenFor(superAdmin)}`)
         .send({
@@ -489,9 +493,9 @@ describe('DZ-4 — Security policy in the Danger Zone', () => {
       const victim = await mkVictim();
       const editShort = await request(app).put(`/api/users/${victim.id}`)
         .set('Authorization', `Bearer ${tokenFor(superAdmin)}`)
-        .send({ password: 'short7!' });
+        .send({ password: 'Ab1!x' });
       assert.equal(editShort.status, 400);
-      assert.match(editShort.body.message || '', /at least 8 characters/);
+      assert.match(editShort.body.message || '', /at least 6 characters/);
       const editOk = await request(app).put(`/api/users/${victim.id}`)
         .set('Authorization', `Bearer ${tokenFor(superAdmin)}`)
         .send({ password: 'EditPass12' });
@@ -500,11 +504,13 @@ describe('DZ-4 — Security policy in the Danger Zone', () => {
     });
 
     it('bulk import temporary passwords follow the floor (pure + wired)', async () => {
-      assert.match(validatePasswordPolicy('short7!', 8) || '', /at least 8 characters/);
-      assert.equal(validatePasswordPolicy('eight888', 8), null);
-      assert.equal(validatePasswordPolicy('', 8), null);
-      // The live value, not the default: a policy of 12 refuses 8.
-      assert.match(validatePasswordPolicy('eight888', 12) || '', /at least 12 characters/);
+      assert.match(validatePasswordPolicy('Ab1!x', 6) || '', /at least 6 characters/);
+      assert.equal(validatePasswordPolicy('Abcde1', 6), null);
+      assert.equal(validatePasswordPolicy('', 6), null);
+      // Capital/small/number are part of the policy, not length-only.
+      assert.match(validatePasswordPolicy('abcdef1', 6) || '', /capital/);
+      // The live value, not the default: a policy of 12 refuses 6.
+      assert.match(validatePasswordPolicy('Abcde1', 12) || '', /at least 12 characters/);
     });
 
     it('code floor of 5: a stored value below 5 still enforces 5', async () => {
@@ -525,7 +531,7 @@ describe('DZ-4 — Security policy in the Danger Zone', () => {
       assert.match(four.body.message || '', /at least 5 characters/);
       const five = await request(app).post('/api/auth/change-password')
         .set('Authorization', `Bearer ${token}`)
-        .send({ userId: victim.id, currentPassword: victim.password, newPassword: 'five5' });
+        .send({ userId: victim.id, currentPassword: victim.password, newPassword: 'Abcd1' });
       assert.equal(five.status, 200, JSON.stringify(five.body));
     });
   });

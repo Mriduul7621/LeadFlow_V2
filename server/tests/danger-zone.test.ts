@@ -243,9 +243,9 @@ describe('Danger Zone DZ-0 — super-admin gate, password step-up, shell', () =>
     return r.rows;
   }
 
-  it('migration 057 is registered and creates danger_zone_unlocks (idempotent; 067 is the tail)', async () => {
+  it('migration 057 is registered and creates danger_zone_unlocks (idempotent; 074 is the tail)', async () => {
     assert.ok(MIGRATION_IDS.includes('057_danger_zone_unlocks'));
-    assert.equal(MIGRATION_IDS[MIGRATION_IDS.length - 1], '073_sage_kb', '073 is the migration tail (057 stays registered)');
+    assert.equal(MIGRATION_IDS[MIGRATION_IDS.length - 1], '074_password_policy', '074 is the migration tail (057 stays registered)');
     assert.ok(readFileSync('server/database/runMigrations.ts', 'utf8').includes('057_danger_zone_unlocks'), 'runner names migration 057');
     const cols: any = await pool.query(
       `SELECT column_name FROM information_schema.columns WHERE table_name = 'danger_zone_unlocks' ORDER BY column_name`
@@ -364,27 +364,27 @@ describe('Danger Zone DZ-0 — super-admin gate, password step-up, shell', () =>
     const changed = await request(app)
       .post('/api/auth/change-password')
       .set('Authorization', `Bearer ${tokenFor(superAdmin)}`)
-      .send({ userId: superAdmin.id, currentPassword: ADMIN_PASSWORD, newPassword: 'brand-new-pass-456' });
+      .send({ userId: superAdmin.id, currentPassword: ADMIN_PASSWORD, newPassword: 'BrandNewPass456' });
     assert.equal(changed.status, 200);
     const status = await dz('get', '/status', superAdmin);
     assert.equal(status.body.unlocked, false);
     // The old password is gone for the unlock too; the new one works.
     assert.equal((await dz('post', '/unlock', superAdmin, { password: ADMIN_PASSWORD })).status, 401);
-    assert.equal((await dz('post', '/unlock', superAdmin, { password: 'brand-new-pass-456' })).status, 200);
+    assert.equal((await dz('post', '/unlock', superAdmin, { password: 'BrandNewPass456' })).status, 200);
     await dz('post', '/lock', superAdmin);
   });
 
   it('an admin password reset kills the target unlock (re-lock trigger)', async () => {
-    const unlock = await dz('post', '/unlock', superAdmin, { password: 'brand-new-pass-456' });
+    const unlock = await dz('post', '/unlock', superAdmin, { password: 'BrandNewPass456' });
     assert.equal(unlock.status, 200);
     const reset = await request(app)
       .post(`/api/users/${superAdmin.id}/reset-password`)
       .set('Authorization', `Bearer ${tokenFor(superAdmin)}`)
-      .send({ password: 'reset-pass-789' });
+      .send({ password: 'ResetPass789' });
     assert.equal(reset.status, 200);
     const status = await dz('get', '/status', superAdmin);
     assert.equal(status.body.unlocked, false);
-    assert.equal((await dz('post', '/unlock', superAdmin, { password: 'reset-pass-789' })).status, 200);
+    assert.equal((await dz('post', '/unlock', superAdmin, { password: 'ResetPass789' })).status, 200);
     await dz('post', '/lock', superAdmin);
   });
 

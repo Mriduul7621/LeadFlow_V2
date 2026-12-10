@@ -637,7 +637,7 @@ describe('DZ-5 — Role defaults in the Danger Zone', () => {
       assert.equal(lq.status, 200, JSON.stringify(lq.body).slice(0, 200));
       const sp = await dz('get', '/security-policy', superAdmin);
       assert.equal(sp.status, 200, JSON.stringify(sp.body).slice(0, 200));
-      assert.equal(sp.body.data.policy.passwordMinLength, 8);
+      assert.equal(sp.body.data.policy.passwordMinLength, 6);
     });
   });
 });

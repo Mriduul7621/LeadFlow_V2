@@ -28,9 +28,9 @@ import { USER_BULK_IMPORT_MAX_ROWS_CEILING } from '../services/operationsLimits.
 // this module at the top level, before their before() sets
 // process.env.JWT_SECRET, so a static edge here would load the
 // shared module with the wrong secret and every Bearer token would
-// verify as invalid. The literal 8 below mirrors
-// DEFAULT_SECURITY_POLICY.passwordMinLength (the code default); the
-// live policy value is always passed in by the route handlers.
+// verify as invalid. The literal defaults below mirror
+// DEFAULT_PASSWORD_POLICY (Mahadi 2026-12-10: min 6 + capital/
+// small/number required); the live policy is passed in by routes.
 
 /**
  * DZ-2 (audit §4, G2): the ceiling for the user bulk-import row cap.
@@ -166,24 +166,65 @@ export function normalizeEmail(value: any): string {
   return clean(value).toLowerCase();
 }
 
-export function generateTempPassword(length = 10): string {
-  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
-  // crypto secure
-  const bytes = crypto.randomBytes(length);
-  let out = '';
-  for (let i = 0; i < length; i++) {
-    out += chars[bytes[i] % chars.length];
-  }
-  return out;
+/** Shared password-policy shape (mirror of SecurityPolicyService's
+ * PasswordPolicy — duplicated here only to avoid the static import
+ * cycle noted above; routes pass the live value in). */
+export interface BulkPasswordPolicy {
+  minLength: number;
+  requireUppercase: boolean;
+  requireLowercase: boolean;
+  requireNumber: boolean;
 }
 
-export function validatePasswordPolicy(pw: string, minLength: number = 8): string | null {
+export const DEFAULT_BULK_PASSWORD_POLICY: BulkPasswordPolicy = {
+  minLength: 6,
+  requireUppercase: true,
+  requireLowercase: true,
+  requireNumber: true,
+};
+
+function resolveBulkPolicy(policy?: number | BulkPasswordPolicy): BulkPasswordPolicy {
+  if (typeof policy === 'number') return { ...DEFAULT_BULK_PASSWORD_POLICY, minLength: policy };
+  return policy ?? { ...DEFAULT_BULK_PASSWORD_POLICY };
+}
+
+/**
+ * Server-generated temporary password: always satisfies the live
+ * policy (length at least max(10, minLength), one of each required
+ * class guaranteed, crypto-random, unambiguous charset) and is
+ * flagged must-change by the caller.
+ */
+export function generateTempPassword(length = 10, policy?: BulkPasswordPolicy): string {
+  const pol = resolveBulkPolicy(policy);
+  const size = Math.max(length, pol.minLength, 10);
+  const upper = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+  const lower = 'abcdefghijkmnpqrstuvwxyz';
+  const digits = '23456789';
+  const all = upper + lower + digits;
+  const pick = (set: string) => set[crypto.randomInt(set.length)];
+  const chars: string[] = [];
+  if (pol.requireUppercase) chars.push(pick(upper));
+  if (pol.requireLowercase) chars.push(pick(lower));
+  if (pol.requireNumber) chars.push(pick(digits));
+  while (chars.length < size) chars.push(pick(all));
+  // Fisher-Yates with crypto randomness so guaranteed classes
+  // are not in predictable positions.
+  for (let i = chars.length - 1; i > 0; i--) {
+    const j = crypto.randomInt(i + 1);
+    [chars[i], chars[j]] = [chars[j], chars[i]];
+  }
+  return chars.join('');
+}
+
+export function validatePasswordPolicy(pw: string, policy: number | BulkPasswordPolicy = DEFAULT_BULK_PASSWORD_POLICY): string | null {
   if (!pw) return null; // blank allowed, will be generated
-  // A1 (DZ-4): a bulk-import temporary password follows the same
-  // Danger Zone security policy minimum as every other password set
-  // (default 8, code floor 5). Callers pass the live value; the
-  // default above is only the fallback when they do not.
-  if (pw.length < minLength) return `Temporary password must be at least ${minLength} characters`;
+  const pol = resolveBulkPolicy(policy);
+  const missing: string[] = [];
+  if (pw.length < pol.minLength) missing.push(`at least ${pol.minLength} characters`);
+  if (pol.requireUppercase && !/[A-Z]/.test(pw)) missing.push('at least one capital letter (A-Z)');
+  if (pol.requireLowercase && !/[a-z]/.test(pw)) missing.push('at least one small letter (a-z)');
+  if (pol.requireNumber && !/[0-9]/.test(pw)) missing.push('at least one number (0-9)');
+  if (missing.length) return `Temporary password must have ${missing.join(', ')}`;
   return null;
 }
 
@@ -400,8 +441,9 @@ export function validateBulkRows(opts: {
   maps: ReferenceMaps;
   mode: ImportMode;
   permissions: { canCreate: boolean; canEdit: boolean };
-  /** A1 (DZ-4): the live policy minimum; defaults to the code default (8). */
+  /** A1: the live password policy; defaults to min 6 + capital/small/number. */
   passwordMinLength?: number;
+  passwordPolicy?: BulkPasswordPolicy;
   /**
    * DZ-7: the live hierarchy knobs; defaults to the code defaults
    * (gap 2, same-department flagged). Link SHAPE is a warning here,
@@ -412,7 +454,7 @@ export function validateBulkRows(opts: {
   hierarchyRules?: HierarchyRulesShape;
 }): BulkPreviewResult {
   const { rows, maps, mode, permissions } = opts;
-  const passwordMinLength = opts.passwordMinLength ?? 8;
+  const passwordPolicy = opts.passwordPolicy ?? resolveBulkPolicy(opts.passwordMinLength);
   const hierarchyRules = opts.hierarchyRules ?? DEFAULT_HIERARCHY_RULES;
 
   // duplicate detection within file
@@ -507,7 +549,7 @@ export function validateBulkRows(opts: {
     if (statusParsed.error) errors.push(statusParsed.error);
 
     // Temporary password validation
-    const pwError = validatePasswordPolicy(row.temporaryPassword, passwordMinLength);
+    const pwError = validatePasswordPolicy(row.temporaryPassword, passwordPolicy);
     if (pwError) errors.push(pwError);
 
     // Resolve Role

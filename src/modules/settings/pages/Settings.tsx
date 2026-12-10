@@ -58,6 +58,8 @@ import { cn } from '../../../lib/utils';
 import { OverviewHeading } from '../../workspace/components/EnterprisePrimitives';
 import { downloadBlob } from '../../shared/utils/downloadBlob';
 import DateField from '../../shared/components/DateField';
+import PasswordField from '../../auth/components/PasswordField';
+import { checkPasswordAgainstPolicy, fetchPasswordPolicy, passwordPolicyHint, usePasswordPolicy } from '../../auth/services/passwordPolicy';
 import { resolveEmbeddedHubMode } from '../../auth/services/hubEntry';
 
 const WEEKDAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -147,6 +149,7 @@ export default function Settings({ variant = 'system' }: { variant?: SettingsVar
 
   // Password management states
   const [currentPassword, setCurrentPassword] = useState('');
+  const passwordPolicy = usePasswordPolicy();
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [passwordLoading, setPasswordLoading] = useState(false);
@@ -801,10 +804,10 @@ export default function Settings({ variant = 'system' }: { variant?: SettingsVar
       toast.error('All password fields are required');
       return;
     }
-    // DZ-4: mirrors the Danger Zone security policy's default
-    // minimum (8); the server enforces the live value.
-    if (!/^\d{6}$/.test(newPassword) && newPassword.length < 8) {
-      toast.error('Use a 6-digit PIN or a password of at least 8 characters');
+    // Password policy mirror; the server enforces the live value.
+    const policyCheck = checkPasswordAgainstPolicy(newPassword, await fetchPasswordPolicy());
+    if (!policyCheck.ok) {
+      toast.error(`${policyCheck.message} ${policyCheck.messageBn}`);
       return;
     }
     if (newPassword !== confirmPassword) {
@@ -1996,34 +1999,35 @@ export default function Settings({ variant = 'system' }: { variant?: SettingsVar
                   <div className="space-y-4">
                     <div className="space-y-2">
                       <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest italic">Previous Password *</label>
-                      <input 
-                        type="password"
+                      <PasswordField
                         value={currentPassword}
                         onChange={(e) => setCurrentPassword(e.target.value)}
-                        className="w-full px-5 py-4 bg-[#FBFAF8] border border-slate-100 rounded-sm text-sm font-black uppercase tracking-tight focus:ring-2 focus:ring-[#978C21]/20 focus:border-[#978C21] outline-none"
-                        placeholder="ENTER PREVIOUS PASSWORD"
+                        inputClassName="w-full px-5 py-4 bg-[#FBFAF8] border border-slate-100 rounded-sm text-sm font-bold focus:ring-2 focus:ring-[#978C21]/20 focus:border-[#978C21] outline-none"
+                        placeholder="Enter your current password"
+                        autoComplete="current-password"
                       />
                     </div>
 
                     <div className="space-y-2">
                       <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest italic">New Password *</label>
-                      <input 
-                        type="password"
+                      <PasswordField
                         value={newPassword}
                         onChange={(e) => setNewPassword(e.target.value)}
-                        className="w-full px-5 py-4 bg-[#FBFAF8] border border-slate-100 rounded-sm text-sm font-black uppercase tracking-tight focus:ring-2 focus:ring-[#978C21]/20 focus:border-[#978C21] outline-none"
-                        placeholder="ENTER NEW PASSWORD"
+                        inputClassName="w-full px-5 py-4 bg-[#FBFAF8] border border-slate-100 rounded-sm text-sm font-bold focus:ring-2 focus:ring-[#978C21]/20 focus:border-[#978C21] outline-none"
+                        placeholder="Create a new password"
+                        autoComplete="new-password"
                       />
+                      <p className="text-[11px] font-bold text-slate-400">{passwordPolicyHint(passwordPolicy)}</p>
                     </div>
 
                     <div className="space-y-2">
                       <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest italic">Confirm New Password *</label>
-                      <input 
-                        type="password"
+                      <PasswordField
                         value={confirmPassword}
                         onChange={(e) => setConfirmPassword(e.target.value)}
-                        className="w-full px-5 py-4 bg-[#FBFAF8] border border-slate-100 rounded-sm text-sm font-black uppercase tracking-tight focus:ring-2 focus:ring-[#978C21]/20 focus:border-[#978C21] outline-none"
-                        placeholder="REPEAT NEW PASSWORD"
+                        inputClassName="w-full px-5 py-4 bg-[#FBFAF8] border border-slate-100 rounded-sm text-sm font-bold focus:ring-2 focus:ring-[#978C21]/20 focus:border-[#978C21] outline-none"
+                        placeholder="Re-enter new password"
+                        autoComplete="new-password"
                       />
                     </div>
                     
@@ -2814,14 +2818,13 @@ export default function Settings({ variant = 'system' }: { variant?: SettingsVar
                         </div>
                       </div>
                       <div className="flex flex-wrap items-center gap-3">
-                        <input
-                          type="password"
+                        <PasswordField
                           value={dzPassword}
                           onChange={e => setDzPassword(e.target.value)}
                           onKeyDown={e => { if (e.key === 'Enter') void handleDzUnlock(); }}
                           placeholder="Your login password"
                           autoComplete="current-password"
-                          className="px-4 py-2.5 bg-white border border-red-200 rounded-[10px] text-sm font-bold text-slate-700 w-72"
+                          inputClassName="px-4 py-2.5 bg-white border border-red-200 rounded-[10px] text-sm font-bold text-slate-700 w-72"
                         />
                         <button
                           type="button"

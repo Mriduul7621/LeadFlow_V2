@@ -79,7 +79,9 @@ import { bumpTokenVersion, identitySchema } from '../../services/HubAccessServic
 import {
   USER_UNLOCK_AUDIT_ACTION,
   clearFailedLoginAttempts,
-  getPasswordMinLength,
+  getPasswordPolicy,
+  passwordPolicyErrorMessage,
+  validateNewPassword,
 } from '../../services/SecurityPolicyService.js';
 import { logAuthAdminPasswordReset } from '../../observability/events.js';
 import { getDhakaBusinessDayBounds, storedTimestampIso } from '../../utils/businessTime.js';
@@ -1481,15 +1483,14 @@ async function createUserHandler(
     return sendJson(res, 400, { success: false, message: 'IDRA FA Code may only contain letters, numbers, dot, dash and underscore (2-30 chars).' });
   }
 
-  // A1 (DZ-4): an admin-set initial password follows the same policy
-  // minimum as every other password set (blank stays blank — the
-  // client auto-generates a 10-character temporary password, and the
-  // server stores an empty value for a password-less create exactly
-  // as before).
+  // A1 password policy (Mahadi 2026-12-10): an admin-set initial /
+  // temporary password must satisfy the live policy (blank stays
+  // blank — the client auto-generates a compliant temporary
+  // password, flagged must-change).
   if (payload.password && String(payload.password).length > 0) {
-    const createMinLength = await getPasswordMinLength();
-    if (String(payload.password).length < createMinLength) {
-      return sendJson(res, 400, { success: false, message: `Password must be at least ${createMinLength} characters` });
+    const createCheck = await validateNewPassword(String(payload.password));
+    if (!createCheck.ok) {
+      return sendJson(res, 400, { success: false, message: passwordPolicyErrorMessage(createCheck), code: 'password_policy', failures: createCheck.failures });
     }
   }
 
@@ -1732,12 +1733,12 @@ router.put('/users/:id', requireAuth, requirePermissionCode('users.edit'), async
     return sendJson(res, 403, { success: false, message: 'Only administrators can unlock a locked account.' });
   }
 
-  // A1 (DZ-4): the admin inline password set on this route follows
-  // the same policy minimum as every other password set.
+  // A1 password policy: the admin inline password set follows the
+  // same live policy as every other password set.
   if (payload.password && String(payload.password).length > 0) {
-    const editMinLength = await getPasswordMinLength();
-    if (String(payload.password).length < editMinLength) {
-      return sendJson(res, 400, { success: false, message: `Password must be at least ${editMinLength} characters` });
+    const editCheck = await validateNewPassword(String(payload.password));
+    if (!editCheck.ok) {
+      return sendJson(res, 400, { success: false, message: passwordPolicyErrorMessage(editCheck), code: 'password_policy', failures: editCheck.failures });
     }
   }
 
@@ -2272,11 +2273,12 @@ router.delete('/users/:id', requireAuth, requirePermissionCode('users.delete'), 
 // POST /auth/change-password and never requires any admin capability.)
 router.post('/users/:id/reset-password', requireAuth, requireAdmin, async (req, res) => {
   const password = String(req.body?.password || '');
-  // A1 (DZ-4): the Danger Zone security policy's minimum (default 8,
-  // code floor 5) — one value for every password set.
-  const resetMinLength = await getPasswordMinLength();
-  if (password.length < resetMinLength) {
-    return sendJson(res, 400, { success: false, message: `Password must be at least ${resetMinLength} characters` });
+  // A1 password policy: an admin-reset temporary password must
+  // satisfy the live policy; it is flagged must-change below, so
+  // the user replaces it at next sign-in.
+  const resetCheck = await validateNewPassword(password);
+  if (!resetCheck.ok) {
+    return sendJson(res, 400, { success: false, message: passwordPolicyErrorMessage(resetCheck), code: 'password_policy', failures: resetCheck.failures });
   }
   if (!useDb()) {
     if (!demoModeAllowed()) return sendJson(res, 503, { success: false, message: 'Database is not configured.' });
@@ -2497,8 +2499,8 @@ router.post('/users/bulk/validate', requireAuth, async (req: any, res) => {
     const refData = await loadUserBulkReferenceData(pool, batchEmpIds, batchEmails, batchMgrIds, batchFaCodes);
     const maps = buildReferenceMaps(refData);
 
-    // A1 (DZ-4): bulk-import temporary passwords follow the live policy minimum.
-    const bulkMinLength = await getPasswordMinLength();
+    // A1: bulk-import temporary passwords follow the live password policy.
+    const bulkPolicy = await getPasswordPolicy();
     // DZ-7: link-shape warnings follow the live hierarchy knobs.
     const bulkHierarchyRules = await getHierarchyRules();
     const preview = validateBulkRows({
@@ -2506,7 +2508,7 @@ router.post('/users/bulk/validate', requireAuth, async (req: any, res) => {
       maps,
       mode,
       permissions: { canCreate, canEdit },
-      passwordMinLength: bulkMinLength,
+      passwordPolicy: bulkPolicy,
       hierarchyRules: bulkHierarchyRules,
     });
 
@@ -2558,13 +2560,13 @@ router.post('/users/bulk/commit', requireAuth, async (req: any, res) => {
     return sendJson(res, 400, { success: false, message: `Too many rows: ${rawRows.length} exceeds maximum ${maxRows}` });
   }
 
-  // A1 (DZ-4): bulk-import temporary passwords follow the live policy
-  // minimum. Read BEFORE BEGIN: the policy read runs on the pool, and
+  // A1: bulk-import temporary passwords follow the live password
+  // policy. Read BEFORE BEGIN: the policy read runs on the pool, and
   // on a single-connection store (PGlite in tests) a failing policy
   // query would abort the open transaction below. The value is still
   // read fresh at request time; it only has to be fixed for the
   // duration of this one import.
-  const bulkMinLength = await getPasswordMinLength();
+  const bulkPolicy = await getPasswordPolicy();
   // DZ-7: same read-before-BEGIN rule for the hierarchy knobs — the
   // commit re-validation flags link shapes against the live values.
   const bulkHierarchyRules = await getHierarchyRules();
@@ -2609,7 +2611,7 @@ router.post('/users/bulk/commit', requireAuth, async (req: any, res) => {
       maps,
       mode,
       permissions: { canCreate, canEdit },
-      passwordMinLength: bulkMinLength,
+      passwordPolicy: bulkPolicy,
       hierarchyRules: bulkHierarchyRules,
     });
 
@@ -2663,9 +2665,9 @@ router.post('/users/bulk/commit', requireAuth, async (req: any, res) => {
           let plainPassword = row.temporaryPassword;
           const generated = !plainPassword;
           if (!plainPassword) {
-            plainPassword = generateTempPassword(10);
+            plainPassword = generateTempPassword(10, bulkPolicy);
           }
-          const pwErr = validatePasswordPolicy(plainPassword, bulkMinLength);
+          const pwErr = validatePasswordPolicy(plainPassword, bulkPolicy);
           if (pwErr) throw new Error(pwErr);
 
           const hash = await bcrypt.hash(plainPassword, 10);
