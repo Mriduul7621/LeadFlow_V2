@@ -58,6 +58,7 @@ import { cn } from '../../../lib/utils';
 import { OverviewHeading } from '../../workspace/components/EnterprisePrimitives';
 import { downloadBlob } from '../../shared/utils/downloadBlob';
 import DateField from '../../shared/components/DateField';
+import { resolveEmbeddedHubMode } from '../../auth/services/hubEntry';
 
 const WEEKDAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MONTH_LABELS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -1458,7 +1459,7 @@ export default function Settings({ variant = 'system' }: { variant?: SettingsVar
     { id: 'operations', label: 'Operations & Limits', icon: SlidersHorizontal, desc: 'Import row caps and image upload limit', value: `Import cap ${opsSettings.leadBulkImportMaxRows} rows`, allowed: isSystemAdmin || canAccess('settings_control', 'view_system') },
     { id: 'calendar', label: 'Calendar', icon: CalendarDays, desc: 'Weekend days and government holidays', value: '', allowed: isSystemAdmin || canAccess('settings_control', 'view_system') },
     { id: 'whatsapp', label: 'WhatsApp Templates', icon: MessageCircle, desc: 'Suggested messages agents send from a lead', value: waTemplates.length > 0 ? `${waTemplates.filter(t => t.status === 'Active').length} active` : '', allowed: isSystemAdmin || canAccess('admin_settings', 'configure_global_metadata') },
-    { id: 'sync', label: 'Network & Sync', icon: Globe, desc: 'Check integration health and connection mode', value: dbStatus ? (dbStatus.connected ? 'Connected' : 'Not connected') : 'Not checked', allowed: isSystemAdmin || canAccess('settings_control', 'view_sync') },
+    { id: 'sync', label: 'Network & Sync', icon: Globe, desc: 'Check integration health and connection mode', value: dbStatus ? (dbStatus.connected ? 'Connected' : 'Not connected') : 'Not checked', allowed: !resolveEmbeddedHubMode() && (isSystemAdmin || canAccess('settings_control', 'view_sync')) },
     { id: 'danger-zone', label: 'Danger Zone', icon: ShieldAlert, desc: 'System rules — super admin only, password required', value: 'Locked', allowed: isSystemAdmin },
   ].filter(section => section.allowed);
 

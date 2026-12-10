@@ -57,7 +57,16 @@ export function applyHubEntryDom(claims: HubEntryClaims): void {
   }
 }
 
-/** Nav paths the Hub owns in Hub-entry mode (profile/settings/users). */
+/**
+ * Nav paths the Hub owns in Hub-entry mode (profile/settings/users).
+ * Data Sync lives in Agent Hub (Mahadi, 2026-12-10): its LeadFlow
+ * surfaces — Settings "Network & Sync", directory sync in User
+ * Management, the Administration directory's System entry — sit on
+ * these Hub-owned paths, so nav/directory filtering plus the route
+ * redirect hide them embedded; the pages also guard their sync
+ * sections directly. Standalone keeps Data Sync exactly as-is, and
+ * background auto-sync is untouched (UI surfaces only).
+ */
 export function isHubOwnedPath(path: string): boolean {
   const p = String(path || '');
   return p === '/settings' || p.startsWith('/settings/') || p === '/users' || p.startsWith('/users/');

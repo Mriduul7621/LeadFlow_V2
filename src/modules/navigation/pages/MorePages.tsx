@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuthStore } from '../../auth/store/authStore';
-import { AGENT_HUB_HOME_URL, resolveEmbeddedHubMode } from '../../auth/services/hubEntry';
+import { AGENT_HUB_HOME_URL, resolveEmbeddedHubMode, visibleNavItems } from '../../auth/services/hubEntry';
 import { DIAGNOSTICS_ADMIN_ROLES } from '../../auth/components/AdminRoute';
 import { usePermissions } from '../../shared/hooks/usePermissions';
 import type { SystemNotification } from '../../shared/types';
@@ -92,13 +92,20 @@ export function AdministrationPage() {
       : []),
   ];
 
+  // Embedded via Agent Hub (Mahadi 2026-12-10): Data Sync lives in
+  // Agent Hub, and User Management / System settings are Hub-owned —
+  // those directory entries leave entirely (direct URLs already
+  // redirect home). Standalone keeps every entry exactly as-is.
+  const embeddedHub = resolveEmbeddedHubMode();
   return (
     <div className="ep-page" style={{ maxWidth: 720 }}>
       <PageHeading path="/administration" />
       <p className="ep-muted" style={{ marginBottom: 16 }}>
-        Manage access and lead operations. System settings are grouped separately from your personal profile.
+        {embeddedHub
+          ? 'Manage lead operations for your team.'
+          : 'Manage access and lead operations. System settings are grouped separately from your personal profile.'}
       </p>
-      <DirectoryList items={items} />
+      <DirectoryList items={visibleNavItems(items, embeddedHub)} />
     </div>
   );
 }
