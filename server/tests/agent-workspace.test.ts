@@ -373,6 +373,8 @@ describe('Agent workspace — sidebar', () => {
         ['NCP Progress', '/ncp-progress'],
         ['Task Calendar', '/task-calendar'],
         ['Roadshow', '/roadshows'],
+        // Sage (Mahadi 2026-12-10): LeadFlow's own assistant.
+        ['Sage', '/sage'],
       ],
     );
   });

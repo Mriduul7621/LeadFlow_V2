@@ -403,7 +403,7 @@ describe('Directory identity (migration 069 + Phase 4)', () => {
     const { MIGRATION_IDS } = await import('../database/runMigrations.js');
     assert.ok(MIGRATION_IDS.includes('069_directory_identity'));
     assert.ok(MIGRATION_IDS.indexOf('069_directory_identity') > MIGRATION_IDS.indexOf('068_lead_targets'));
-    assert.equal(MIGRATION_IDS[MIGRATION_IDS.length - 1], '072_identity_unification');
+    assert.equal(MIGRATION_IDS[MIGRATION_IDS.length - 1], '073_sage_kb');
     const runner = read('server/database/runMigrations.ts');
     assert.ok(runner.includes('id !== "069_directory_identity"'), '069 excluded from adoption ids');
   });

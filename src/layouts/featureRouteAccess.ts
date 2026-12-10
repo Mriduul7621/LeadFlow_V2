@@ -138,6 +138,9 @@ export const FEATURE_ROUTES: Record<string, FeatureRouteEntry> = {
   '/leads/delete-requests': { route: '/leads/delete-requests', path: '/leads/delete-requests', roles: DIAGNOSTICS_ADMIN_ROLES },
   '/notifications': { route: '/notifications', path: '/notifications', roles: EVERYONE },
   '/help': { route: '/help', path: '/help', roles: EVERYONE },
+  // Sage (Mahadi 2026-12-10): LeadFlow's own assistant — every
+  // authenticated role, embedded Hub mode included.
+  '/sage': { route: '/sage', path: '/sage', roles: EVERYONE },
   '/about': { route: '/about', path: '/about', roles: EVERYONE },
   '/roadshows': { route: '/roadshows', path: '/roadshows', roles: ROADSHOW_ROLES },
   '/sales-pipeline': { route: '/sales-pipeline', path: '/sales-pipeline', roles: EVERYONE },

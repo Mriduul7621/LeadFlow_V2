@@ -90,7 +90,7 @@ describe('RLS advisory fix (migration 070)', () => {
       MIGRATION_IDS.indexOf('070_rls_advisory') > MIGRATION_IDS.indexOf('069_directory_identity'),
       '070 must come after 069',
     );
-    assert.equal(MIGRATION_IDS[MIGRATION_IDS.length - 1], '072_identity_unification');
+    assert.equal(MIGRATION_IDS[MIGRATION_IDS.length - 1], '073_sage_kb');
     const runner = read('server/database/runMigrations.ts');
     assert.ok(runner.includes('id !== "070_rls_advisory"'), '070 excluded from adoption ids');
   });
