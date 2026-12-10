@@ -28,6 +28,7 @@ import { useCallerTeam } from '../../team/hooks/useCallerTeam';
 import { callerHasTeam } from '../../team/services/teamOverviewService';
 import { EnterprisePageHeader } from '../../workspace/components/EnterprisePrimitives';
 import { REAL_SHEET_HEADERS, mapRowForPreview, formatSheetCellForDisplay, isDateColumn, type PreviewRow } from '../utils/leadUploadMapping';
+import { resolveEmbeddedHubMode } from '../../auth/services/hubEntry';
 
 /** Display formatting for preview cells (never mutates the submitted data). */
 /**
@@ -630,6 +631,9 @@ export default function LeadUpload() {
                </p>
             </div>
 
+            {/* Data Sync lives in Agent Hub (Mahadi 2026-12-10): no
+                sync surface shows embedded. Standalone unchanged. */}
+            {!resolveEmbeddedHubMode() && (
             <div className="ep-card">
                <div className="flex items-center justify-between mb-6">
                   <span className="text-[10px] font-black text-slate-300 uppercase tracking-widest italic">Database Sync</span>
@@ -639,6 +643,7 @@ export default function LeadUpload() {
                   Rows commit directly to PostgreSQL in a single transaction. Nothing is reported as saved unless the database confirmed it.
                </p>
             </div>
+            )}
          </div>
       </div>
     </div>

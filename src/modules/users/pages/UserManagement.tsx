@@ -36,6 +36,7 @@ import { ApiError } from '../../shared/api/http';
 import { useAuthStore } from '../../auth/store/authStore';
 import { RolePermission, User } from '../../shared/types';
 import { formatDateTimeDdMmYyyy } from '../../shared/utils/dateFormat';
+import { resolveEmbeddedHubMode } from '../../auth/services/hubEntry';
 
 
 /* ------------------------------------------------------------------ */
@@ -1244,7 +1245,11 @@ export default function UserManagement() {
       {activeTab === 'employees' && (
         <div className="space-y-4">
           {/* Employee Directory sync (Mahadi 2026-12-06): LeadFlow
-              follows the directory sheet for user creation. */}
+              follows the directory sheet for user creation. Data Sync
+              lives in Agent Hub (2026-12-10) — hidden embedded; the
+              /users route already redirects home embedded, this is
+              defense in depth. Background auto-sync unchanged. */}
+          {!resolveEmbeddedHubMode() && (
           <div className="ep-card flex flex-col md:flex-row md:items-center gap-3" style={{ padding: 12 }}>
             <div className="flex-1">
               <p className="text-sm font-semibold text-slate-800">Employee Directory</p>
@@ -1264,6 +1269,7 @@ export default function UserManagement() {
               {syncingDirectory ? 'Syncing…' : 'Sync from Directory'}
             </button>
           </div>
+          )}
           {/* Filters */}
           <div className="ep-card flex flex-col md:flex-row gap-3" style={{ padding: 12 }}>
             <div className="flex-1 flex items-center gap-2 bg-white border border-[#d9d9d2] rounded-[10px] px-3 py-2">
