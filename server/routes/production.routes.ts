@@ -13,6 +13,7 @@ import directorySyncRouter from './production/directorySync.routes.js';
 import targetsRouter from './production/targets.routes.js';
 import leadsRouter from './production/leads.routes.js';
 import dashboardRouter from './production/dashboard.routes.js';
+import sageRouter from './production/sage.routes.js';
 import {
   demoModeAllowed,
   sendJson,
@@ -193,5 +194,13 @@ router.use(roadshowsRouter);
 ==================================================================== */
 
 router.use(dashboardRouter);
+
+/* ===================================================================
+   SAGE — ./production/sage.routes.ts (Mahadi 2026-12-10): LeadFlow's
+   own assistant with its app-wise knowledge base. Read-only; data
+   answers are role-scoped server-side. New path (/sage/ask).
+==================================================================== */
+
+router.use(sageRouter);
 
 export default router;

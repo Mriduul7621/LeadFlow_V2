@@ -77,6 +77,7 @@ const NotificationsPage = lazy(() => import('./modules/navigation/pages/MorePage
 const HelpPage = lazy(() => import('./modules/navigation/pages/MorePages').then(module => ({ default: module.HelpPage })));
 const AboutPage = lazy(() => import('./modules/navigation/pages/MorePages').then(module => ({ default: module.AboutPage })));
 const RoadshowPage = lazy(() => import('./modules/roadshows/pages/RoadshowPage'));
+const SagePage = lazy(() => import('./modules/sage/pages/SagePage'));
 const SalesPipelinePage = lazy(() => import('./modules/dashboard/pages/SalesPipelinePage'));
 // Admin-only diagnostics page (its own lazy chunk, like every
 // other feature page — see the route map below).
@@ -166,6 +167,13 @@ const router = createBrowserRouter([
   {
     path: '/roadshows',
     element: <ProtectedRoute><FeatureGate route="/roadshows"><LazyPage page={<RoadshowPage />} /></FeatureGate></ProtectedRoute>,
+  },
+  {
+    // Sage (Mahadi 2026-12-10): LeadFlow's own assistant with its
+    // app-wise knowledge base. Every role; embedded Hub mode too
+    // (Sage is LeadFlow's own, not Hub-controlled).
+    path: '/sage',
+    element: <ProtectedRoute><FeatureGate route="/sage"><LazyPage page={<SagePage />} /></FeatureGate></ProtectedRoute>,
   },
   {
     path: '/leads/new',

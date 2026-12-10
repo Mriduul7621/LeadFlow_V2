@@ -68,7 +68,7 @@ describe('buildEnterpriseNavGroups — Admin', () => {
     ]);
   });
 
-  it('WORKSPACE carries the fifteen items in Mahadi\'s exact order', () => {
+  it('WORKSPACE carries the sixteen items in Mahadi\'s exact order', () => {
     const work = groupsFor('admin').find(g => g.title === 'WORKSPACE')!;
     assert.deepEqual(
       work.items.map(i => [i.label, i.path]),
@@ -90,6 +90,8 @@ describe('buildEnterpriseNavGroups — Admin', () => {
         ['NCP Progress', '/ncp-progress'],
         ['Task Calendar', '/task-calendar'],
         ['Roadshow', '/roadshows'],
+        // Sage (Mahadi 2026-12-10): LeadFlow's own assistant.
+        ['Sage', '/sage'],
         ['Activities', '/activities'],
         ['Users & Roles', '/users'],
       ],
@@ -155,7 +157,7 @@ describe('buildEnterpriseNavGroups — Manager', () => {
     assert.deepEqual(titles(groupsFor('manager')), ['WORKSPACE']);
   });
 
-  it('WORKSPACE carries the fourteen items in Mahadi\'s exact order (User Management is grant-gated)', () => {
+  it('WORKSPACE carries the fifteen items in Mahadi\'s exact order (User Management is grant-gated)', () => {
     const work = groupsFor('manager').find(g => g.title === 'WORKSPACE')!;
     assert.deepEqual(
       work.items.map(i => [i.label, i.path]),
@@ -177,6 +179,8 @@ describe('buildEnterpriseNavGroups — Manager', () => {
         ['NCP Progress', '/ncp-progress'],
         ['Task Calendar', '/task-calendar'],
         ['Roadshow', '/roadshows'],
+        // Sage (Mahadi 2026-12-10): LeadFlow's own assistant.
+        ['Sage', '/sage'],
         ['Activities', '/activities'],
       ],
     );
@@ -217,7 +221,7 @@ describe('buildEnterpriseNavGroups — Team Lead', () => {
     assert.deepEqual(titles(groupsFor('teamLead')), ['WORKSPACE']);
   });
 
-  it('WORKSPACE carries the fourteen items in Mahadi\'s exact order (User Management is grant-gated)', () => {
+  it('WORKSPACE carries the fifteen items in Mahadi\'s exact order (User Management is grant-gated)', () => {
     const work = groupsFor('teamLead').find(g => g.title === 'WORKSPACE')!;
     assert.deepEqual(
       work.items.map(i => [i.label, i.path]),
@@ -238,6 +242,8 @@ describe('buildEnterpriseNavGroups — Team Lead', () => {
         ['NCP Progress', '/ncp-progress'],
         ['Task Calendar', '/task-calendar'],
         ['Roadshow', '/roadshows'],
+        // Sage (Mahadi 2026-12-10): LeadFlow's own assistant.
+        ['Sage', '/sage'],
         ['Activities', '/activities'],
       ],
     );
@@ -287,7 +293,7 @@ describe('buildEnterpriseNavGroups — Agent', () => {
     assert.deepEqual(titles(groupsFor('agent')), ['WORKSPACE']);
   });
 
-  it('WORKSPACE carries the ten items in Mahadi\'s exact order', () => {
+  it('WORKSPACE carries the eleven items in Mahadi\'s exact order', () => {
     const work = groupsFor('agent').find(g => g.title === 'WORKSPACE')!;
     assert.deepEqual(
       work.items.map(i => [i.label, i.path]),
@@ -305,6 +311,8 @@ describe('buildEnterpriseNavGroups — Agent', () => {
         ['NCP Progress', '/ncp-progress'],
         ['Task Calendar', '/task-calendar'],
         ['Roadshow', '/roadshows'],
+        // Sage (Mahadi 2026-12-10): LeadFlow's own assistant.
+        ['Sage', '/sage'],
       ],
     );
   });
