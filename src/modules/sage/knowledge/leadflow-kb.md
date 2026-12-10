@@ -238,3 +238,10 @@ Action: /help | Open Help | Help খুলুন
 The Help page explains the main workflows. For account or access problems, contact your manager or the Training & Development team. You can also ask me about any LeadFlow feature.
 ### BN
 Help পেজে মূল কাজগুলোর ব্যাখ্যা আছে। অ্যাকাউন্ট সমস্যায় ম্যানেজার বা Training & Development টিমকে জানান।
+
+## sage-exports | Sage comparison and export
+Keywords: sage export, export kivabe, excel download, pdf download, image download, compare kivabe, এক্সপোর্ট
+### EN
+Ask me for a comparison — "Compare this month with last month" — or ask for any list in a format: "Overdue list Excel dao", "Team summary PDF dao", "My leads image dao". Under every report answer you will also find Excel, PDF and Image buttons. Files contain only your own scope data.
+### BN
+তুলনা চাইলে বলুন "এই মাস আর গত মাসের তুলনা করো"। লিস্ট ফাইলে চাইলে বলুন "Overdue list Excel dao" বা "Team summary PDF dao"। রিপোর্ট উত্তরের নিচে Excel, PDF, Image বাটনও থাকবে। ফাইলে শুধু আপনার স্কোপের ডেটা থাকবে।

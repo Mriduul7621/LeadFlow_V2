@@ -57,6 +57,8 @@ export const SAGE_SUGGESTIONS: Array<{ en: string; bn: string }> = [
   { en: 'How do I add a new lead?', bn: 'নতুন লিড কিভাবে যোগ করবো?' },
   { en: 'How does the Follow-up Queue work?', bn: 'ফলো-আপ কিউ কিভাবে কাজ করে?' },
   { en: 'Show my team summary', bn: 'আমার টিমের সারাংশ দেখাও' },
+  { en: 'Compare this month with last month', bn: 'এই মাস আর গত মাসের তুলনা করো' },
+  { en: 'Overdue follow-ups Excel dao', bn: 'ওভারডিউ ফলো-আপ Excel dao' },
 ];
 
 export const SAGE_KB: SageKbEntry[] = [
@@ -325,6 +327,14 @@ export const SAGE_KB: SageKbEntry[] = [
       bn: 'Help পেজে মূল কাজগুলোর ব্যাখ্যা আছে। অ্যাকাউন্ট সমস্যায় ম্যানেজার বা Training & Development টিমকে জানান।',
     },
     action: { label: { en: 'Open Help', bn: 'Help খুলুন' }, to: '/help' },
+  },
+  {
+    id: 'sage-exports', topic: 'Sage comparison and export',
+    keywords: ['sage export', 'export kivabe', 'excel download', 'pdf download', 'image download', 'compare kivabe', 'এক্সপোর্ট'],
+    answer: {
+      en: 'Ask me for a comparison — "Compare this month with last month" — or ask for any list in a format: "Overdue list Excel dao", "Team summary PDF dao", "My leads image dao". Under every report answer you will also find Excel, PDF and Image buttons. Files contain only your own scope data.',
+      bn: 'তুলনা চাইলে বলুন "এই মাস আর গত মাসের তুলনা করো"। লিস্ট ফাইলে চাইলে বলুন "Overdue list Excel dao" বা "Team summary PDF dao"। রিপোর্ট উত্তরের নিচে Excel, PDF, Image বাটনও থাকবে। ফাইলে শুধু আপনার স্কোপের ডেটা থাকবে।',
+    },
   },
 ];
 
