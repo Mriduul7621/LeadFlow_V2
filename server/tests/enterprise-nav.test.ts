@@ -90,8 +90,8 @@ describe('buildEnterpriseNavGroups — Admin', () => {
         ['NCP Progress', '/ncp-progress'],
         ['Task Calendar', '/task-calendar'],
         ['Roadshow', '/roadshows'],
-        // Sage (Mahadi 2026-12-10): LeadFlow's own assistant.
-        ['Sage', '/sage'],
+        // Sage has NO nav entry (Mahadi 2026-12-10 placement:
+        // side avatar like Agent Hub, never a nav item).
         ['Activities', '/activities'],
         ['Users & Roles', '/users'],
       ],
@@ -179,8 +179,8 @@ describe('buildEnterpriseNavGroups — Manager', () => {
         ['NCP Progress', '/ncp-progress'],
         ['Task Calendar', '/task-calendar'],
         ['Roadshow', '/roadshows'],
-        // Sage (Mahadi 2026-12-10): LeadFlow's own assistant.
-        ['Sage', '/sage'],
+        // Sage has NO nav entry (Mahadi 2026-12-10 placement:
+        // side avatar like Agent Hub, never a nav item).
         ['Activities', '/activities'],
       ],
     );
@@ -242,8 +242,8 @@ describe('buildEnterpriseNavGroups — Team Lead', () => {
         ['NCP Progress', '/ncp-progress'],
         ['Task Calendar', '/task-calendar'],
         ['Roadshow', '/roadshows'],
-        // Sage (Mahadi 2026-12-10): LeadFlow's own assistant.
-        ['Sage', '/sage'],
+        // Sage has NO nav entry (Mahadi 2026-12-10 placement:
+        // side avatar like Agent Hub, never a nav item).
         ['Activities', '/activities'],
       ],
     );
@@ -311,8 +311,8 @@ describe('buildEnterpriseNavGroups — Agent', () => {
         ['NCP Progress', '/ncp-progress'],
         ['Task Calendar', '/task-calendar'],
         ['Roadshow', '/roadshows'],
-        // Sage (Mahadi 2026-12-10): LeadFlow's own assistant.
-        ['Sage', '/sage'],
+        // Sage has NO nav entry (Mahadi 2026-12-10 placement:
+        // side avatar like Agent Hub, never a nav item).
       ],
     );
   });

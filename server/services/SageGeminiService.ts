@@ -23,6 +23,10 @@ export interface SageGeminiInput {
   groundedAnswer: string;
   /** Matched KB topics text, already scoped to LeadFlow. */
   kbContext: string;
+  /** Optional image for Gemini vision (Mahadi 2026-12-10):
+   *  base64 bytes + mime type. Only set when the user attached
+   *  an image in the Sage composer. */
+  image?: { mimeType: string; dataBase64: string };
 }
 
 type FetchFn = typeof fetch;
@@ -65,6 +69,7 @@ export function buildSageGeminiPrompt(input: SageGeminiInput): string {
     '3. Premium calculation: never calculate. Guide to PremiumPulse / Agent Hub calculator.',
     '4. Keep it short (under 120 words), friendly, one clear next step. No markdown headings.',
     '5. Keep every number from the grounded answer exactly as given.',
+    '6. If an image is attached, describe only what is clearly visible in it and answer the question from it. Never guess personal data (names, numbers) that is not clearly readable.',
     '',
     `USER QUESTION: ${input.question.slice(0, 500)}`,
     '',
@@ -96,7 +101,15 @@ export async function composeWithGemini(
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
         body: JSON.stringify({
-          contents: [{ role: 'user', parts: [{ text: buildSageGeminiPrompt(input) }] }],
+          contents: [{
+            role: 'user',
+            parts: [
+              { text: buildSageGeminiPrompt(input) },
+              ...(input.image
+                ? [{ inlineData: { mimeType: input.image.mimeType, data: input.image.dataBase64 } }]
+                : []),
+            ],
+          }],
           generationConfig: { temperature: 0.4, maxOutputTokens: MAX_OUTPUT_TOKENS },
         }),
         signal: controller.signal,

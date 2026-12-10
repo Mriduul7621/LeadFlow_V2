@@ -1,7 +1,4 @@
 import { lazy, Suspense } from 'react';
-import { Link } from 'react-router-dom';
-import { ArrowRight, Sparkles } from 'lucide-react';
-import { useLanguageStore } from '../../../store/languageStore';
 import { useEnterpriseDisplayRole } from '../../../layouts/enterpriseDisplayRole';
 import { HomeSkeleton } from '../components/EnterprisePrimitives';
 
@@ -31,35 +28,11 @@ const AgentHome = lazy(() => import('./AgentHome').then(m => ({ default: m.Agent
 
 export default function EnterpriseHome() {
   const { role, loading } = useEnterpriseDisplayRole();
-  const language = useLanguageStore((state) => state.language);
 
   if (loading) return <HomeSkeleton label="Loading your workspace" />;
 
   return (
     <>
-      {/* Sage (Mahadi 2026-12-10): LeadFlow's own assistant — one
-          home entry for every role, above the role overview. */}
-      <Link
-        to="/sage"
-        className="mb-4 flex items-center gap-3 rounded-2xl border border-stone-200 bg-white p-4"
-      >
-        <span
-          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-white"
-          style={{ background: 'linear-gradient(135deg, #978C21, #F37021)' }}
-          aria-hidden="true"
-        >
-          <Sparkles className="h-5 w-5" />
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="block text-sm font-bold text-stone-900">Sage</span>
-          <span className="block truncate text-xs text-stone-500">
-            {language === 'bn'
-              ? 'লিড, ফলো-আপ, টার্গেট ও টিম নিয়ে জিজ্ঞেস করুন'
-              : 'Ask about your leads, follow-ups, target and team'}
-          </span>
-        </span>
-        <ArrowRight className="h-4 w-4 shrink-0 text-stone-400" aria-hidden="true" />
-      </Link>
     <Suspense fallback={<HomeSkeleton label="Loading your workspace" />}>
       {role === 'admin' ? (
         <AdminHome />

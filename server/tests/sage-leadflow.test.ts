@@ -270,10 +270,11 @@ describe('Sage — wiring', () => {
     assert.match(read('server/routes/production.routes.ts'), /router\.use\(sageRouter\)/);
   });
 
-  it('nav item in all four role workspaces + home tile', () => {
+  it('NO nav item, NO home tile — side avatar placement (Mahadi 2026-12-10)', () => {
     const nav = read('src/layouts/enterpriseNav.ts');
-    assert.equal((nav.match(/label: 'Sage', path: '\/sage'/g) || []).length, 4);
-    assert.match(read('src/modules/workspace/pages/EnterpriseHome.tsx'), /to="\/sage"/);
+    assert.equal((nav.match(/label: 'Sage', path: '\/sage'/g) || []).length, 0);
+    assert.doesNotMatch(read('src/modules/workspace/pages/EnterpriseHome.tsx'), /\/sage/);
+    assert.match(read('src/layouts/AppLayout.tsx'), /SageFloatingAvatar/);
   });
 
   it('embedded mode keeps Sage (not Hub-owned)', () => {

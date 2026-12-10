@@ -32,6 +32,12 @@ import { resolveFeatureRouteAccess } from './featureRouteAccess';
 import { UserAvatar } from '../modules/shared/components/UserAvatar';
 import { buildEnterpriseBottomNavTabs, buildEnterpriseNavGroups, enterpriseActivePath, enterpriseBottomNavActivePath, enterpriseLabelForPath } from './enterpriseNav';
 import EnterpriseBottomNav from './EnterpriseBottomNav';
+// Sage placement (Mahadi 2026-12-10): side avatar like Agent
+// Hub / Learning Hub — never a tile, never a nav entry. Lazy so
+// the avatar asset stays out of the entry chunk.
+const SageFloatingAvatar = React.lazy(
+  () => import('../modules/sage/components/SageFloatingAvatar'),
+);
 import LanguagePill from '../design/LanguagePill';
 import ThemeToggle from '../design/ThemeToggle';
 import { ENTERPRISE_ROLE_LABELS, type EnterpriseRole } from './enterpriseRole';
@@ -953,6 +959,12 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         </main>
       </div>
       <EnterpriseBottomNav tabs={bottomNavTabs} activePath={bottomNavActivePath} />
+      {/* Sage side avatar — every app page, embedded + standalone;
+          AppLayout never wraps login/intro, and the component
+          hides itself on /sage. */}
+      <React.Suspense fallback={null}>
+        <SageFloatingAvatar />
+      </React.Suspense>
     </div>
   );
 }

@@ -93,6 +93,7 @@ import {
   type SageReportDataset,
 } from '../../../src/modules/sage/sageSkills.js';
 import { composeWithGemini, sageGeminiRateAllowed } from '../../services/SageGeminiService.js';
+import { sageAttachmentAck } from '../../../src/modules/sage/sageChatUx.js';
 import { buildSageExcel, buildSagePdf } from '../../services/SageExportService.js';
 
 const router = Router();
@@ -656,6 +657,29 @@ router.post('/sage/ask', requireAuth, async (req: any, res) => {
     const kb = await activeKb();
     const exportFormat = detectExportFormat(question);
 
+    // Composer attachment (Mahadi 2026-12-10): image bytes may go
+    // to Gemini vision; video bytes never leave the phone and get
+    // an honest acknowledgement. Size/type re-validated here —
+    // the client check is never trusted.
+    const rawAttachment = req.body?.attachment;
+    const attachment = rawAttachment && typeof rawAttachment === 'object'
+      ? {
+          name: String(rawAttachment.name || '').slice(0, 120),
+          mimeType: String(rawAttachment.mimeType || ''),
+          kind: rawAttachment.kind === 'video' ? 'video' as const : 'image' as const,
+          dataBase64: typeof rawAttachment.dataBase64 === 'string'
+            ? rawAttachment.dataBase64.slice(0, 12 * 1024 * 1024)
+            : undefined,
+        }
+      : null;
+    const attachmentValid = !attachment || (
+      (attachment.kind === 'image' && attachment.mimeType.startsWith('image/')) ||
+      (attachment.kind === 'video' && attachment.mimeType.startsWith('video/'))
+    );
+    if (!attachmentValid) {
+      return sendJson(res, 400, { success: false, message: 'Only image or video files can be attached.' });
+    }
+
     let scopeCache: { canViewLeads: boolean; visibility: CallerVisibilityResult } | null = null;
     const scope = async () => {
       if (!scopeCache) {
@@ -730,10 +754,37 @@ router.post('/sage/ask', requireAuth, async (req: any, res) => {
     let answerText = kept.map((r) => r.answer.text).join('\n\n');
     let source: 'deterministic' | 'gemini' = 'deterministic';
 
+    // Attachment answer: image → Gemini vision when available,
+    // otherwise the honest acknowledgement. A generic "look at
+    // this file" question gets the ack/vision answer alone; a
+    // real question keeps its deterministic answer too.
+    let attachmentHandled = false;
+    if (attachment) {
+      const genericFileQuestion = /look at this file|fileta dekhun|এই ফাইলটা দেখুন/i.test(question);
+      let visionAnswer: string | null = null;
+      if (attachment.kind === 'image' && attachment.dataBase64 && sageGeminiRateAllowed(caller.id)) {
+        visionAnswer = await composeWithGemini({
+          question,
+          lang,
+          groundedAnswer: genericFileQuestion ? '(no grounded answer — answer from the image)' : answerText,
+          kbContext: '',
+          image: { mimeType: attachment.mimeType, dataBase64: attachment.dataBase64 },
+        }).catch(() => null);
+      }
+      if (visionAnswer) {
+        answerText = genericFileQuestion ? visionAnswer : `${visionAnswer}\n\n${answerText}`;
+        source = 'gemini';
+      } else {
+        const ack = sageAttachmentAck(lang, attachment.name, attachment.kind);
+        answerText = genericFileQuestion ? ack : `${ack}\n\n${answerText}`;
+      }
+      attachmentHandled = true;
+    }
+
     // Gemini composition: free-form (fallback) or advice/explain
     // questions only, grounded on the deterministic answer + KB.
     // Premium/greeting stay deterministic. Any failure → keep facts.
-    const wantsGemini = kept.length === 1 &&
+    const wantsGemini = !attachmentHandled && kept.length === 1 &&
       last.intentLabel !== 'premium' && last.intentLabel !== 'greeting' &&
       (last.isFallback || wantsAdvice(question));
     if (wantsGemini && sageGeminiRateAllowed(caller.id)) {
