@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../modules/auth/store/authStore';
-import { AGENT_HUB_HOME_URL, applyHubEntryDom, isHubOwnedPath, readHubEntryClaims, resolveEmbeddedHubMode, visibleNavItems } from '../modules/auth/services/hubEntry';
+import { AGENT_HUB_HOME_URL, applyHubEntryDom, isHubOwnedPath, readHubEntryClaims, redirectToAgentHubLogin, resolveEmbeddedHubMode, visibleNavItems } from '../modules/auth/services/hubEntry';
 import { unregisterPush } from '../native/pushNotifications';
 import { SystemNotification, RolePermission } from '../modules/shared/types';
 import { cn } from '../lib/utils';
@@ -489,7 +489,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           {/* Logout stays usable even while the forced-change flag is set. */}
           <button
             type="button"
-            onClick={() => { void unregisterPush(); logout(); navigate('/login'); }}
+            onClick={() => { void unregisterPush(); logout(); redirectToAgentHubLogin(); }}
             className="w-full text-center text-xs font-medium text-stone-400 hover:text-red-600 transition-colors cursor-pointer"
           >
             Log out
@@ -559,13 +559,11 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     // expired session keeps its device subscription).
     void unregisterPush();
     logout();
-    // Sign-out inside the embed returns to Agent Hub home —
-    // never a stranded LeadFlow login screen (Mahadi 2026-12-10).
-    if (hubEntry) {
-      window.location.assign(AGENT_HUB_HOME_URL);
-      return;
-    }
-    navigate('/login');
+    // Sign-out — standalone or embedded — lands on the Agent Hub
+    // login, never the LeadFlow login (Mahadi 2026-12-25).
+    // Embedded postMessages the parent Hub to end its session
+    // too, with top-level navigation as the fallback.
+    redirectToAgentHubLogin();
   };
 
   return (
