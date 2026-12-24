@@ -32,7 +32,11 @@ function apply(theme: ThemeName) {
 /** Call once before first render (main.tsx). */
 export function initTheme(): void {
   const media = window.matchMedia('(prefers-color-scheme: dark)');
-  apply(resolveTheme(savedTheme(), media.matches));
+  /* Hub fragment theme wins first paint (Mahadi 2026-12-25). */
+  let fromHub: ThemeName | null = null;
+  try { const t = new URLSearchParams(window.location.hash.replace(/^#/, '')).get('theme'); if (t==='dark'||t==='light') fromHub=t; } catch { /* ignore */ }
+  if (fromHub) { try { localStorage.setItem(THEME_STORAGE_KEY, fromHub); } catch { /* ignore */ } }
+  apply(fromHub ?? resolveTheme(savedTheme(), media.matches));
   media.addEventListener?.('change', (e) => {
     if (!savedTheme()) apply(resolveTheme(null, e.matches));
   });

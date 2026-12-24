@@ -3275,3 +3275,9 @@ a.ep-atrisk-row:hover strong { color: var(--ep-deep); }
 .lf-sage-icon-btn.listening { color: #F37021; }
 [data-theme='dark'] .lf-sage-icon-btn { color: #FFFFFF; }
 [data-theme='dark'] .lf-sage-icon-btn.listening { color: #F37021; }
+
+/* Dark surfaces + light contrast (Mahadi 2026-12-25): hard-coded
+   white cards must flip with text, else light-on-light. */
+[data-theme='dark'] .bg-white { background-color: #1E2130 !important; color: #F3F4F6; }
+[data-theme='dark'] input, [data-theme='dark'] select, [data-theme='dark'] textarea { background-color:#1E2130; color:#F3F4F6; border-color:#2E3247; }
+[data-theme='light'] .bg-white { box-shadow: inset 0 0 0 1px #E9E2D7; }

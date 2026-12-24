@@ -51,9 +51,15 @@ export function applyHubEntryDom(claims: HubEntryClaims): void {
   if (claims.entry === 'hub') {
     root.dataset.entry = 'hub';
     root.dataset.theme = claims.theme;
+    try { localStorage.setItem('leadflow-theme', claims.theme); } catch { /* ignore */ }
   } else {
     delete root.dataset.entry;
-    delete root.dataset.theme;
+    /* Standalone keeps saved/device theme (Mahadi 2026-12-25):
+       deleting data-theme forced light, breaking Hub sync. */
+    let saved: string | null = null;
+    try { saved = localStorage.getItem('leadflow-theme'); } catch { /* ignore */ }
+    root.dataset.theme = saved === 'dark' || saved === 'light' ? saved
+      : (window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
   }
 }
 
@@ -168,4 +174,70 @@ export function hubOwnedRouteRedirect(pathname: string, embedded: boolean): '/' 
  */
 export function embeddedAuthFailureTarget(embedded: boolean): string | null {
   return embedded ? AGENT_HUB_HOME_URL : null;
+}
+
+/**
+ * Explicit sign-out → Agent Hub login (Mahadi, 2026-12-25):
+ * signing out of LeadFlow — standalone OR embedded in Agent Hub —
+ * lands on the Agent Hub login, never the LeadFlow login. The Hub
+ * root IS its login when no Hub session exists.
+ *
+ * Embedded, the LeadFlow session ending is not enough: the parent
+ * Hub session must end too, or the user lands back inside a
+ * signed-in Hub. So the embed first postMessages the parent
+ * ({ type: 'leadflow:sign-out' }, exact Hub origin — the Hub signs
+ * itself out and shows its login), then falls back to top-level
+ * navigation to the Hub root if the parent does not act on it.
+ * Standalone navigates straight there.
+ */
+export const AGENT_HUB_LOGIN_URL = AGENT_HUB_HOME_URL;
+export const AGENT_HUB_ORIGIN = 'https://agenthub-sli.vercel.app';
+export const HUB_SIGN_OUT_MESSAGE_TYPE = 'leadflow:sign-out';
+/** Grace for the parent Hub to handle the sign-out message. */
+export const HUB_SIGN_OUT_FALLBACK_MS = 400;
+
+export interface SignOutWindowLike {
+  parent?: SignOutWindowLike | null;
+  top?: SignOutWindowLike | null;
+  location: { assign: (url: string) => void };
+  postMessage?: (message: unknown, targetOrigin: string) => void;
+}
+
+export type SignOutRedirectRoute = 'postMessage+top-fallback' | 'top' | 'self';
+
+/**
+ * Leave LeadFlow for the Agent Hub login after an explicit
+ * sign-out. Call AFTER the local session is cleared. Returns the
+ * route taken (tests / diagnostics).
+ */
+export function redirectToAgentHubLogin(
+  win: SignOutWindowLike = window as unknown as SignOutWindowLike,
+  schedule: (fn: () => void, ms: number) => void = (fn, ms) => { setTimeout(fn, ms); },
+): SignOutRedirectRoute {
+  const embedded = Boolean(win.parent) && win.parent !== win;
+  if (embedded) {
+    try {
+      win.parent!.postMessage?.(
+        { type: HUB_SIGN_OUT_MESSAGE_TYPE, source: 'leadflow', redirect: AGENT_HUB_LOGIN_URL },
+        AGENT_HUB_ORIGIN,
+      );
+    } catch {
+      // Parent unreachable — the top-nav fallback below still runs.
+    }
+    schedule(() => {
+      try {
+        (win.top ?? win).location.assign(AGENT_HUB_LOGIN_URL);
+      } catch {
+        win.location.assign(AGENT_HUB_LOGIN_URL);
+      }
+    }, HUB_SIGN_OUT_FALLBACK_MS);
+    return 'postMessage+top-fallback';
+  }
+  try {
+    (win.top ?? win).location.assign(AGENT_HUB_LOGIN_URL);
+    return win.top && win.top !== win ? 'top' : 'self';
+  } catch {
+    win.location.assign(AGENT_HUB_LOGIN_URL);
+    return 'self';
+  }
 }
