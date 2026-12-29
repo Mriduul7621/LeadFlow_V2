@@ -1,5 +1,6 @@
 import React, { createContext, useContext } from 'react';
 import type { EnterpriseRole } from './enterpriseRole';
+import type { EnterpriseNavItem } from './enterpriseNav';
 import { useEnterpriseRole } from './useEnterpriseRole';
 
 /**
@@ -31,6 +32,15 @@ export interface EnterpriseDisplayRoleValue {
   isPreviewing: boolean;
   /** The caller's real derived role (for the "Back to my view" label). */
   realRole: EnterpriseRole;
+  /**
+   * Home quick actions (design alignment 2026-12-30): the SAME
+   * access-filtered nav destinations the sidebar shows (home
+   * itself excluded, nav order kept, embedded Hub-owned paths
+   * already removed by AppLayout), rendered as the prototype's
+   * 4x2 tile grid on the role homes. Display only — every tile
+   * is an existing route the caller can already open.
+   */
+  quickActions?: EnterpriseNavItem[];
 }
 
 const EnterpriseDisplayRoleContext = createContext<EnterpriseDisplayRoleValue | null>(null);

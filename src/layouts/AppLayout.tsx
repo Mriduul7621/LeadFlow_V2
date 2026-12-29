@@ -950,6 +950,9 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
               loading: roleLoading,
               isPreviewing,
               realRole: enterpriseRole,
+              quickActions: sidebarGroups
+                .flatMap(group => group.items)
+                .filter(item => item.path !== '/'),
             }}
           >
             {children}

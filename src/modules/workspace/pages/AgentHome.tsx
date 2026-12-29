@@ -22,6 +22,7 @@ import {
 import { getLeadStatusColorClasses } from '../../workflow/utils/leadStatusMeta';
 import { HomeSkeleton, KpiCard, OverviewHeading } from '../components/EnterprisePrimitives';
 import { CacheFreshness } from '../../shared/components/CacheFreshness';
+import { HomeQuickActions } from '../components/HomeQuickActions';
 import { TargetProgressCard } from '../../targets/components/TargetProgressCard';
 import type { FollowUpQueueItem } from '../../leads/services/leadService';
 
@@ -187,6 +188,7 @@ export function AgentHome() {
           alone; Add Lead is the full-width button below. */}
       <OverviewHeading title={greeting} sub="" />
       <CacheFreshness updatedAt={data.updatedAt} refreshing={data.refreshing} />
+      <HomeQuickActions />
 
       {metricsError && (
         <div className="ep-banner" role="alert">
